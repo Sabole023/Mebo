@@ -12,8 +12,8 @@ App Windows nhẹ để dựng video cùng AI. Bạn khai brief và source, AI p
 
 | Bạn có | Cài gì | Tình trạng |
 |---|---|---|
-| Tài khoản Google (miễn phí, AI Pro hoặc Ultra) | [Antigravity CLI](https://antigravity.google/docs/install/), mở một lần và đăng nhập | **Thử nghiệm.** Viết theo tài liệu của Google, chưa chạy với tài khoản thật |
-| Gemini API key | Antigravity CLI, làm theo mục [Using a Gemini API key](https://antigravity.google/docs/install/) | Thử nghiệm, như trên |
+| Tài khoản Google (miễn phí, AI Pro hoặc Ultra) | [Antigravity CLI](https://antigravity.google/docs/install/), mở một lần và đăng nhập | **Thử nghiệm.** Đã chạy thật bước đọc brief và phân loại với 3 clip giả ngắn (Antigravity CLI 1.6.4). Bước dựng, màu và xuất chưa thử |
+| Gemini API key | Antigravity CLI, làm theo mục [Using a Gemini API key](https://antigravity.google/docs/install/) | Thử nghiệm, chưa chạy thật |
 | Claude API key | [Claude Code](https://code.claude.com/docs) và biến môi trường `ANTHROPIC_API_KEY` | Đang dùng thật |
 
 Gói tháng không kèm API key; API tính tiền riêng theo lượng dùng. Google Flow không dựng phim: tạo clip ở đó, tải về rồi thêm vào source.
@@ -32,10 +32,18 @@ python cai_dat.py
 **Dùng Antigravity:** mở `%USERPROFILE%\.gemini\antigravity-cli\settings.json` và cho phép ba lệnh mà quy trình cần:
 
 ```json
-{ "permissions": { "allow": ["command(python)", "command(ffmpeg)", "command(ffprobe)"] } }
+{
+  "permissions": {
+    "allow": [
+      "command(regex:python( ([^;|&$`\"'<>\\r\\n]|\"[^\"`$\\r\\n]*\"|'[^'\\r\\n]*')*)?)",
+      "command(regex:ffmpeg( ([^;|&$`\"'<>\\r\\n]|\"[^\"`$\\r\\n]*\"|'[^'\\r\\n]*')*)?)",
+      "command(regex:ffprobe( ([^;|&$`\"'<>\\r\\n]|\"[^\"`$\\r\\n]*\"|'[^'\\r\\n]*')*)?)"
+    ]
+  }
+}
 ```
 
-Cho chạy `python` là quyền rộng: AI có thể chạy mọi đoạn mã Python. Chỉ thêm khi bạn chấp nhận điều đó.
+Mẫu này chặn việc nối thêm lệnh khác sau ba lệnh trên. Dù vậy, cho chạy `python` vẫn là quyền rộng: AI có thể chạy mọi đoạn mã Python, kể cả đọc và sửa file ngoài dự án. Chỉ thêm khi bạn chấp nhận điều đó.
 
 ## Cập nhật
 
@@ -57,7 +65,9 @@ Khi mở, Mebo hỏi GitHub xem có bản mới không. Có thì hiện nút **C
 | **Tiết kiệm token** (mặc định) | khoảng 1,2 USD | 4 phút |
 | Chất lượng cao nhất | khoảng 2,4 USD | 5 phút |
 
-Mỗi chế độ mới đo một, hai lượt nên con số chỉ để ước lượng. Bước dựng và màu tốn hơn và chưa đo; ở đó hai chế độ dùng cùng một model mạnh. Rê chuột vào dấu **?** ở góc trên bên phải để xem dự án đã dùng bao nhiêu token.
+Mỗi chế độ mới đo một, hai lượt nên con số chỉ để ước lượng. Bước dựng và màu tốn hơn và chưa đo; ở đó hai chế độ dùng cùng một model mạnh. Antigravity tính theo hạn mức tuần, không theo USD; Google không công bố con số. Xem phần còn lại bằng lệnh `agy usage --json`. Trong buổi thử của chúng tôi, khoảng 30 lượt hỏi ngắn cùng hai lượt chạy 3 clip giả đã dùng gần nửa hạn mức tuần, nên một dự án thật có thể không vừa.
+
+Rê chuột vào dấu **?** ở góc trên bên phải để xem dự án đã dùng bao nhiêu token.
 
 ## Giới hạn đã biết
 

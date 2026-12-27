@@ -1,6 +1,8 @@
 """Gọi Antigravity CLI (agy) nguyên bản ở chế độ headless. Viết theo tài liệu
-https://antigravity.google/docs/cli/headless/ ngày 27/12/2026. CHƯA chạy với chương trình thật."""
+https://antigravity.google/docs/cli/headless/ và đã chạy thật
+G0, G1 với clip giả trên bản 1.6.4 ngày 27/12/2026. CHƯA chạy G2 đến G5, CHƯA thử với Gemini API key."""
 import json
+import os
 import shutil
 from pathlib import Path
 
@@ -8,12 +10,18 @@ from .claude_code import NANG
 
 TEN, GOI = "Antigravity CLI", "Antigravity"
 CAI_DAT = Path.home() / ".gemini/antigravity-cli/settings.json"
-QUYEN = ("command(python)", "command(ffmpeg)", "command(ffprobe)")
+# Trên Windows agy so khớp cả dòng lệnh. Mẫu này nhận mọi tham số nhưng không nhận ; | & > $ ` ngoài dấu nháy, nên không nối thêm được lệnh khác.
+_THAM_SO = r"""( ([^;|&$`"'<>\r\n]|"[^"`$\r\n]*"|'[^'\r\n]*')*)?"""
+QUYEN = tuple(f"command(regex:{x}{_THAM_SO})" for x in ("python", "ffmpeg", "ffprobe"))
 QUY_TRINH = "Project/Docs/quy-trinh"
+LAM_TIEP_KHI_CHAN = 3  # chạy ngầm mà bị chặn một lệnh thì agy kết thúc luôn cả lượt, nên phải mở lại hội thoại
 
 
 def duong(cd: dict) -> str | None:
-    return cd.get("agy") or shutil.which("agy")
+    if p := cd.get("agy") or shutil.which("agy"):
+        return p
+    mac_dinh = Path(os.environ.get("LOCALAPPDATA", "")) / "agy/bin/agy.exe"  # trình cài không phải lúc nào cũng thêm vào PATH
+    return str(mac_dinh) if mac_dinh.is_file() else None
 
 
 def model(cd: dict, tu: str, den: str) -> str | None:
@@ -23,7 +31,8 @@ def model(cd: dict, tu: str, den: str) -> str | None:
 
 
 def lenh(cd: dict, phien: str | None, quy_uoc: Path, model: str | None = None) -> list[str]:
-    l = [duong(cd) or "agy", "--input-format", "stream-json", "--output-format", "stream-json"]
+    # accept-edits: được ghi file trong folder dự án; lệnh ngoài QUYEN và file ngoài dự án vẫn bị chặn
+    l = [duong(cd) or "agy", "--mode", "accept-edits", "--input-format", "stream-json", "--output-format", "stream-json"]
     return l + (["--model", model] if model else []) + (["--conversation", phien] if phien else [])
 
 
@@ -34,7 +43,9 @@ def vao(nhan: str) -> bytes:
 def mo_dau(cd: dict) -> str:
     return (f"Đọc trọn {QUY_TRINH}/quy-uoc-app.md rồi {QUY_TRINH}/SKILL.md và làm đúng cả hai. "
             f"Trong đó, ${{CLAUDE_SKILL_DIR}} là {QUY_TRINH}, mọi đường dẫn quy-trinh/, kho-tang/, scripts/ tính từ đó; "
-            "công cụ Read, Glob, Grep, PowerShell là công cụ đọc file, tìm file và chạy lệnh của bạn. Không có skill Auto Editor và Superpowers thì bỏ qua. ")
+            "công cụ Read, Glob, Grep, PowerShell là công cụ đọc file, tìm file và chạy lệnh của bạn. "
+            "Khác với quy ước: chỉ lệnh python, ffmpeg, ffprobe được phép, Get-ChildItem KHÔNG được phép. Một lệnh bị chặn là cả lượt dừng. "
+            "Công cụ đọc, tìm và ghi file chỉ dùng trong folder dự án; source và thư viện nằm ngoài thì xem bằng vedit.py hoặc ffprobe. Không có skill Auto Editor và Superpowers thì bỏ qua. ")
 
 
 def chuan_bi(cd: dict, du_an: Path, quy_uoc: Path) -> None:
@@ -48,7 +59,7 @@ class Dich:
     """Đổi sự kiện của agy về dạng của Claude Code."""
 
     def __init__(self):
-        self._chu = {}
+        self._chu, self._chan = {}, []
 
     def __call__(self, d: dict) -> list[dict]:
         loai = d.get("event")
@@ -58,10 +69,11 @@ class Dich:
             return [{"type": "system", "subtype": "init", **ss}]
         if loai == "result":
             loi = p.get("status") != "SUCCESS"
-            return [{"type": "result", "is_error": loi, "result": p.get("response") or p.get("error") or str(p.get("status") or ""), **ss}]
+            return [{"type": "result", "is_error": loi, "result": p.get("response") or p.get("error") or str(p.get("status") or ""),
+                     "permission_denials": self._chan, **ss}]
         if loai != "step_update":
             return []
-        i, xong = p.get("step_index"), p.get("state") == "DONE"
+        i, xong = p.get("step_index"), p.get("state") in ("DONE", "ERROR")
         if p.get("text_delta"):
             self._chu[i] = self._chu.get(i, "") + p["text_delta"]
         if not xong:
@@ -70,6 +82,8 @@ class Dich:
         if p.get("step_type") == "tool":
             t = p.get("tool_info") or {}
             ts = t.get("parameters") or {}
+            if "permission check failed" in str((t.get("error") or {}).get("message")):
+                self._chan.append({"tool_name": p.get("tool_name"), "tool_input": ts})
             khoi.append({"type": "tool_use", "name": "PowerShell", "input": {"command": ts["CommandLine"]}} if ts.get("CommandLine")
                         else {"type": "tool_use", "name": p.get("tool_name") or "Dùng công cụ", "input": {}})
         elif chu := self._chu.pop(i, ""):
@@ -79,7 +93,7 @@ class Dich:
             return []
         m = {"id": f"buoc-{i}", "content": khoi}
         if u:
-            m["usage"] = {"input_tokens": max(0, (u.get("input_tokens") or 0) - (u.get("cache_read_tokens") or 0)),
+            m["usage"] = {"input_tokens": u.get("input_tokens") or 0,
                           "cache_read_input_tokens": u.get("cache_read_tokens") or 0, "output_tokens": u.get("output_tokens") or 0}
         return [{"type": "assistant", "message": m, **ss}]
 

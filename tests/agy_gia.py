@@ -1,5 +1,5 @@
 """Thay Antigravity CLI trong test. Dạng sự kiện chép từ https://antigravity.google/docs/cli/headless/ (27/12/2026),
-CHƯA đối chiếu với chương trình thật."""
+đã đối chiếu với agy 1.6.4 thật."""
 import json
 import os
 import re
@@ -30,6 +30,12 @@ ra("step_update", step_index=1, state="DONE", step_type="tool", tool_name="run_c
 ra("step_update", step_index=2, state="ACTIVE", step_type="agent_response", text_delta="Đang ")
 ra("step_update", step_index=2, state="DONE", step_type="agent_response", text_delta="làm",
    usage={"input_tokens": 10302, "output_tokens": 582, "thinking_tokens": 551, "cache_read_tokens": 8113, "total_tokens": 10884})
+if gia == "bi_chan_mai" or gia == "bi_chan" and "--conversation" not in a:  # agy 1.6.4: bị chặn một lệnh là hết lượt
+    ra("step_update", step_index=3, state="ERROR", step_type="tool", tool_name="run_command",
+       tool_info={"name": "run_command", "parameters": {"CommandLine": "Get-ChildItem Project"},
+                  "error": {"type": "TOOL_ERROR", "message": "permission check failed for unsandboxed \"Get-ChildItem Project\": user denied permission"}})
+    ra("result", status="SUCCESS", response="", num_turns=1, usage={})
+    sys.exit(0)
 if "TRẢ LỜI NHANH" not in nhan:
     cong = re.findall(r"cổng (G\d)", nhan)[-1]
     Path("Project/Docs/app/cho-duyet.json").write_text(

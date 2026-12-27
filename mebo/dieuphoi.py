@@ -31,6 +31,10 @@ class DangBan(LoiDieuPhoi):
     pass
 
 
+def _bi_chan(k) -> str:
+    return "; ".join(dict.fromkeys(str(next(iter((x.get("tool_input") or {}).values()), "") or x.get("tool_name"))[:200] for x in k.bi_tu_choi[-3:]))
+
+
 class DieuPhoi:
     def __init__(self, cd: dict, khi_doi: Callable[[], None], tao_lenh=None):
         self.cd, self._khi_doi, self.bm = cd, khi_doi, bo_may.chon(cd)
@@ -257,7 +261,16 @@ class DieuPhoi:
                 t.update(session_id=None, phien_giai_doan=None)
                 self._luot, dem = self._mo_luot(du_an, t, nhan, cau_hoi, self.nhat_ky[du_an.name])
                 k = self._luot.cho()
-            token_dem.ghi(du_an, "hoi" if cau_hoi is not None else t["giai_doan"], k.session_id, dem.model, dem.tong())
+            muc = "hoi" if cau_hoi is not None else t["giai_doan"]
+            for _ in range(getattr(self.bm, "LAM_TIEP_KHI_CHAN", 0)):
+                if k.loi or not k.bi_tu_choi or cau_hoi is not None or (du_an / APP / "cho-duyet.json").exists():
+                    break
+                token_dem.ghi(du_an, muc, k.session_id, dem.model, dem.tong())
+                self._luot, dem = self._mo_luot(du_an, t, f"Bị chặn quyền: {_bi_chan(k)}. App không cấp thêm quyền này; đừng thử lại và đừng tìm cách "
+                                                "khác để làm đúng việc bị chặn. Làm tiếp phần còn lại bằng công cụ và lệnh được phép. Việc nào thật sự "
+                                                "cần quyền đó thì bỏ qua và ghi vào tom_tat. " + self._giao(t), None, self.nhat_ky[du_an.name])
+                k = self._luot.cho()
+            token_dem.ghi(du_an, muc, k.session_id, dem.model, dem.tong())
             self.han_muc = k.han_muc or self.han_muc
             try:
                 t = self._ket_thuc(du_an, t, truoc, cau_hoi, k)
@@ -286,7 +299,7 @@ class DieuPhoi:
         try:
             kq = trangthai.doc_cho_duyet(du_an, t["luot_bat_dau"])
         except trangthai.KetQuaLoi as e:
-            return {**t, "trang_thai": "loi", "viec": None, "thong_bao": f"Claude dừng mà chưa gửi kết quả: {e}. Bấm Chạy tiếp để thử lại."}
+            return {**t, "trang_thai": "loi", "viec": None, "thong_bao": f"Claude dừng mà chưa gửi kết quả: {e}. {f'Bị chặn quyền: {_bi_chan(k)}. ' if k.bi_tu_choi else ''}Bấm Chạy tiếp để thử lại."}
         if not t["giai_doan"] <= kq["cong"] <= self._dich(t["giai_doan"], t["muc_duyet"]):
             return {**t, "trang_thai": "loi", "viec": None, "thong_bao": f"Claude gửi kết quả sai giai đoạn ({kq['cong']})."}
         ghichu.danh_dau(du_an, t["viec"]["ghi_chu"])
