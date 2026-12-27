@@ -15,7 +15,9 @@ async function chupKhung(src, giay, nhan, con = () => true) { // gọi nhan(i, c
     for (const [g, i] of thieu) {
       if (!con()) break;
       if (g > v.duration + .5) continue;
-      const den = cho("seeked"); v.currentTime = Math.max(0, Math.min(g, v.duration - .05)); await den;
+      const toi = Math.max(0, Math.min(g, v.duration - .05)), den = cho("seeked");
+      const hien = new Promise(r => { const xem = (_, m) => Math.abs(m.mediaTime - toi) < .2 ? r() : v.requestVideoFrameCallback(xem); v.requestVideoFrameCallback(xem); });
+      v.currentTime = toi; await den; await Promise.race([hien, new Promise(r => setTimeout(r, 400))]); // tua xong chưa chắc khung hình đã hiện, chép ngay thì được hình trống
       const a = h("canvas", { "aria-hidden": "true" }); a.height = 240; a.width = Math.max(1, Math.round(240 * v.videoWidth / v.videoHeight));
       a.getContext("2d").drawImage(v, 0, 0, a.width, a.height); khungDaLay.set(`${src}|${g}`, a); nhan(i, a);
     }
@@ -85,7 +87,7 @@ function veLayer(noi, v) {
   thay(trong, h("div", { class: "l-hang l-ghi" }, h("div", { class: "l-ten" }), h("div", { class: "l-day" })), hang, h("i", { class: "l-kim" }));
   trong.style.gridTemplateRows = "auto " + track.map(t => `minmax(${t.ma === "V1" ? 44 : 28}px, ${CAO[t.ten]}fr)`).join(" ");
   let z = 1;
-  const phong = moi => { const giua = v.currentTime / n; z = Math.min(8, Math.max(1, moi)); trong.style.setProperty("--z", z); bot.disabled = z === 1; themZ.disabled = z === 8; const d = cuon.clientWidth - 124; cuon.scrollLeft = giua * d * z - d / 2; };
+  const phong = moi => { const giua = v.currentTime / n; z = Math.min(8, Math.max(1, moi)); trong.style.setProperty("--z", z); bot.disabled = z === 1; themZ.disabled = z === 8; const d = cuon.clientWidth - 134; cuon.scrollLeft = giua * d * z - d / 2; };
   const bot = h("button", { type: "button", "aria-label": "Thu nhỏ", title: "Thu nhỏ", onclick: () => phong(z / 2) }, hinh("M5 12h14")), themZ = h("button", { type: "button", "aria-label": "Phóng to", title: "Phóng to (Ctrl và lăn chuột)", onclick: () => phong(z * 2) }, hinh("M5 12h14M12 5v14"));
   cuon.addEventListener("wheel", e => { if (e.ctrlKey) { e.preventDefault(); phong(e.deltaY < 0 ? z * 1.25 : z / 1.25); } }, { passive: false });
   keoTua(trong, v, e => { const r = $(".l-day", trong).getBoundingClientRect(); return (e.clientX - r.left) / r.width; });
@@ -101,7 +103,7 @@ function veLayer(noi, v) {
 function nhipLayer(v) {
   const p = v.duration ? v.currentTime / v.duration : 0;
   for (const e of document.querySelectorAll(".l-trong")) {
-    e.style.setProperty("--p", p); const c = e.parentNode, d = c.clientWidth - 124, x = p * (e.clientWidth - 124);
+    e.style.setProperty("--p", p); const c = e.parentNode, d = c.clientWidth - 134, x = p * (e.clientWidth - 134);
     if (!v.paused && e.clientWidth > c.clientWidth + 2 && (x < c.scrollLeft || x > c.scrollLeft + d - 20)) c.scrollLeft = x - 40;
   }
   const g = $("#lop-gio"); if (g) g.textContent = `${phut(v.currentTime)} / ${phut(v.duration)}`;

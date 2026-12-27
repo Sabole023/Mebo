@@ -20,12 +20,12 @@ function traCau(c, v, khac = false) { go.chon[c.id] = v; go.khac[c.id] = khac; s
 
 function veCauHoi() {
   const ds = D.ket_qua.cau_hoi, c = ds[cauDang], n = c.lua_chon.length, daKhac = !!go.khac[c.id], chon = go.chon[c.id], coHinh = c.hinh.some(Boolean);
-  const dai = (chu, nguong) => chu.length > nguong ? " dai" : ""; // AI viết dài thì chữ nhỏ lại, vẫn hiện đủ
+  const dai = (chu, nguong) => chu.length > nguong ? " chu-dai" : ""; // AI viết dài thì chữ nhỏ lại, vẫn hiện đủ
   const link = i => c.link[i] || c.lua_chon[i].match(/https?:\/\/[^\s|<>"]+/)?.[0];
   const the = c.lua_chon.map((v, i) => {
     const o = c.hinh[i], anh = coHinh && h("div", { class: "lc-hinh" + (o?.anh && !o.anh.includes("/scan/sheets/") ? " nguyen" : "") });
     if (o?.anh) nen(anh, D.ten, o.anh);
-    return h("div", { class: "lc-o" }, h("button", { type: "button", class: "lc-the" + (coHinh ? "" : " khong-hinh"), "aria-pressed": String(!daKhac && chon === v), onclick: () => traCau(c, v) },
+    return h("div", { class: "lc-o" + (link(i) ? " co-link" : "") }, h("button", { type: "button", class: "lc-the" + (coHinh ? "" : " khong-hinh"), "aria-pressed": String(!daKhac && chon === v), onclick: () => traCau(c, v) },
       anh, h("span", { class: "lc-so", "aria-hidden": "true" }, String(i + 1)), i === c.de_xuat && h("span", { class: "lc-nhan" }, `${CH.ai} chọn`), h("b", { class: "lc-ten" + dai(v, 26) }, v), c.phu[i] && h("small", {}, c.phu[i])),
       link(i) && h("button", { type: "button", class: "lc-link", title: link(i), onclick: () => goi("mo_link", { url: link(i) }) }, "Nghe, xem thử ↗"));
   });
