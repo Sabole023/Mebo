@@ -50,7 +50,14 @@ Khi mở, Mebo hỏi GitHub xem có bản mới không. Có thì hiện nút **C
 
 ## Tốn bao nhiêu
 
-Phép thử nhỏ (3 clip giả, hai bước đầu) với Claude: khoảng 0,6 USD tính theo giá API. Dự án nhiều clip tốn hơn; rê chuột vào dấu **?** ở góc trên bên phải để xem dự án đã dùng bao nhiêu token. Chế độ **Tiết kiệm token** dùng model nhẹ cho các bước nhẹ.
+Đo với Claude trên một dự án thật (29 video dài 32 phút và 56 ảnh), từ đọc brief tới phân loại xong, quy ra giá API:
+
+| Chế độ | Chi phí | Thời gian |
+|---|---|---|
+| **Tiết kiệm token** (mặc định) | khoảng 1,2 USD | 4 phút |
+| Chất lượng cao nhất | khoảng 2,4 USD | 5 phút |
+
+Mỗi chế độ mới đo một, hai lượt nên con số chỉ để ước lượng. Bước dựng và màu tốn hơn và chưa đo; ở đó hai chế độ dùng cùng một model mạnh. Rê chuột vào dấu **?** ở góc trên bên phải để xem dự án đã dùng bao nhiêu token.
 
 ## Giới hạn đã biết
 
