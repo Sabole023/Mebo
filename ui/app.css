@@ -441,6 +441,13 @@ dialog .tep { width: min(700px, 80vw); margin-top: 0; }
 .tin { overflow-y: auto; min-height: 60px; display: flex; flex-direction: column; gap: 8px; }
 .tin div { flex: none; padding: 9px 13px; border-radius: 8px; white-space: pre-wrap; overflow-wrap: anywhere; max-width: 88%; background: var(--noi); align-self: flex-start; }
 .tin .ban { background: var(--do-toi); align-self: flex-end; margin: 0; width: auto; font-size: inherit; }
+.ba-the button[aria-pressed=true] { outline: 2px solid var(--do); outline-offset: -2px; }
+.xuat, .tin-xuat { grid-template-columns: minmax(0, 1fr); }
+.xuat { display: grid; gap: 18px; width: min(680px, 80vw); }
+.tin-xuat { display: grid; gap: 8px; }
+.noi-luu { display: flex; align-items: center; justify-content: space-between; gap: 14px; }
+.noi-luu span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.noi-luu button { flex: none; }
 .luu-moc { display: grid; gap: 12px; width: min(480px, 80vw); overflow-wrap: anywhere; }
 .luu-moc ul { max-height: 40vh; overflow-y: auto; display: grid; gap: 6px; }
 .luu-moc li { display: flex; align-items: center; justify-content: space-between; gap: 12px; background: var(--noi); border-radius: 8px; padding: 9px 12px; }

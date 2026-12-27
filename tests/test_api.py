@@ -265,5 +265,36 @@ class TatDotNgot(Nen):
         self.assertFalse(con_song(pid))
 
 
+
+class XuatProject(unittest.TestCase):
+    def setUp(self):
+        self.t = Path(self.enterContext(tempfile.TemporaryDirectory()))
+        self.api = Api(self.t / "cd.json")
+        self.api.folder = lambda ten: self.t if ten == "a" else None
+        (self.t / "Export/Preview").mkdir(parents=True)
+        (self.t / "Export/Preview/x.mp4").write_bytes(b"x")
+
+    def test_xuat_bao_tien_do_roi_mo_duoc_folder(self):
+        thay = []
+
+        def gia(da, video, pm, dich, ten, bao, huy):
+            bao(.5, "chep"); thay.append(self.api.dang_chep); bao(1, "xuat"); thay.append(self.api.dang_chep)
+            self.assertEqual((da, video, pm, dich), (self.t, "Export/Preview/x.mp4", "CapCut", None))
+            return self.t / "ra"
+        with mock.patch("mebo.xuat.xuat", gia):
+            r = self.api.goi("xuat", {"ten": "a", "video": "Export/Preview/x.mp4", "phan_mem": "CapCut"})
+        self.assertEqual(r, {"ok": True, "du_lieu": "ra"})
+        self.assertEqual([(x["phan"], x["viec"]) for x in thay], [(.5, "chep"), (1, "xuat")])
+        self.assertIsNone(self.api.dang_chep)
+        with mock.patch("subprocess.Popen") as p:
+            self.assertTrue(self.api.goi("mo_xuat", {})["ok"])
+        self.assertIn(str(self.t / "ra"), p.call_args[0][0])
+
+    def test_loi_va_duong_dan_la(self):
+        self.assertIn("kế hoạch", self.api.goi("do_xuat", {"ten": "a", "video": "Export/Preview/x.mp4"})["loi"])
+        self.assertFalse(self.api.goi("xuat", {"ten": "a", "video": "../x.mp4", "phan_mem": "CapCut"})["ok"])
+        self.assertFalse(self.api.goi("mo_xuat", {})["ok"])
+
+
 if __name__ == "__main__":
     unittest.main()

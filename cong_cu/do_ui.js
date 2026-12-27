@@ -20,5 +20,6 @@ window.doUi = () => {
   const doDo = nut.filter(([e]) => e.matches(".chinh") && getComputedStyle(e).backgroundColor === "rgb(211, 32, 42)"); if (doDo.length > 1) loi.push("nhiều nút đỏ: " + doDo.map(([e]) => ten(e)).join(", "));
   const v = goc.querySelector("#giua-man .khung"); if (v && v.clientHeight < 160) loi.push("phim thấp: " + v.clientHeight);
   if (document.documentElement.scrollWidth > innerWidth) loi.push("trang cuộn ngang");
+  if (goc !== document.body && goc.scrollWidth > goc.clientWidth + 1) loi.push("hộp cuộn ngang");
   return loi;
 };

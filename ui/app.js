@@ -52,7 +52,7 @@ const VE = { phat: "M7 4.5v15l12.5-7.5z", dung: "M8.5 5v14M15.5 5v14", loa: "M4 
   to: "M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5", nho: "M9 4v5H4M20 9h-5V4M15 20v-5h5M4 15h5v5", ghi: "M4 5h16v11H10l-5 4v-4H4z", luu: "M5 4h11l3 3v13H5zM8 4v5h7V4M8 20v-6h8v6", vao: "M3 6h6l2 2h10v11H3zM12 11v5M9.500 13.500L12 16l2.500-2.500",
   lop: "M12 3l9 5l-9 5l-9-5zM4 12.500l8 4.500l8-4.500M4 16.500l8 4.500l8-4.500", nhac: "M9 18V6l10-2v12M9 18a2.500 2.500 0 1 1-5 0a2.500 2.500 0 0 1 5 0zM19 16a2.500 2.500 0 1 1-5 0a2.500 2.500 0 0 1 5 0z", ai: "M12 3l2.200 6.800L21 12l-6.800 2.200L12 21l-2.200-6.800L3 12l6.800-2.200z",
   mo: "M13 4h7v7M20 4l-9 9M18 14v6H4V6h6", folder: "M3 6h6l2 2h10v11H3z", but: "M4 20l1-4L16.500 4.500l3 3L8 19zM14 7l3 3", ve: "M9 14l-5-5l5-5M4 9h10a6 6 0 0 1 0 12h-3",
-  copy: "M9 9h11v11H9zM5 15H4V4h11v1", lui: "M15 5l-7 7l7 7", moi: "M20 11a8 8 0 0 0-14.300-4L3.500 9.500M3.500 4.500v5h5M4 13a8 8 0 0 0 14.300 4l2.200-2.500M20.500 19.500v-5h-5" };
+  xuat: "M12 15V4M7.5 8.5L12 4l4.500 4.500M5 13v7h14v-7", copy: "M9 9h11v11H9zM5 15H4V4h11v1", lui: "M15 5l-7 7l7 7", moi: "M20 11a8 8 0 0 0-14.300-4L3.500 9.500M3.500 4.500v5h5M4 13a8 8 0 0 0 14.300 4l2.200-2.500M20.500 19.500v-5h-5" };
 const THICH = "M7 10v11H3V10zM9 21h8.5a2 2 0 0 0 2-1.6l1.4-7A2 2 0 0 0 18.9 10H14l.8-4.2A2.3 2.3 0 0 0 12.6 3L9 10z";
 const DANG = { G0: "Đang đọc brief", G1: "Đang phân loại source", G2: "Đang phân tích cảnh", G3: "Đang dựng", G4: "Đang chỉnh màu", G5: "Đang xuất video" };
 const XEM = { G0: "Xem lại kế hoạch", G1: "Xem lại phân loại", G2: "Xem phân tích", G3: "Xem bản dựng", G4: "Xem màu", G5: "Xem bản cuối" };
@@ -168,10 +168,28 @@ async function saoChep(vao) {
   if (vao && xem.ten === ten) await moDuAn(moi);
   bao(vao ? "Đã lưu vào nơi mới" : `Đã tạo bản copy ${moi}`);
 }
+const PHAN_MEM = [["Premiere", "Sửa từng đoạn cắt"], ["DaVinci", "Sửa từng đoạn cắt, làm màu"], ["CapCut", "Mỗi layer một file, thả vào là khớp"]];
+async function moXuat() {
+  const ten = D.ten, ban = video; let pm = TEN_PM() || "Premiere", dich = null, d = await goi("do_xuat", { ten, video: ban }); if (!d) return;
+  const the = h("div", { class: "ba-the", role: "group", "aria-label": "Phần mềm" }), tin = h("div", { class: "tin-xuat" });
+  const ve = () => {
+    thay(the, PHAN_MEM.map(([k, phu]) => h("button", { type: "button", "aria-pressed": String(k === pm), onclick: () => { pm = k; ve(); [...the.children].find(x => x.ariaPressed === "true")?.focus(); } }, h("b", {}, k), h("small", {}, phu))));
+    const chan = d.thieu.length > 0 || !d.du_cho, x = $("#hop .hang .chinh"); if (x) x.disabled = chan;
+    thay(tin, h("p", {}, `${d.so_file} file, ${gb(d.dung_luong)}. Ổ đích còn ${gb(d.trong)}.`),
+      d.thieu.length > 0 && h("p", { class: "loi" }, `Không còn thấy ${d.thieu.length} file`, hoi(d.thieu.join(", "), "File nào")), !d.du_cho && h("p", { class: "loi" }, "Ổ đích không đủ chỗ."),
+      pm !== "CapCut" && d.co_mau && h("p", {}, "Màu chưa gắn vào hình", hoi("Hình giữ màu gốc nên sẽ khác bản xem thử. File LUT và bảng ghi LUT nào cho đoạn nào nằm trong folder 06 Màu.", "Màu")),
+      h("div", { class: "noi-luu" }, h("span", { class: "mo", title: d.dich }, dich ? d.dich : "Lưu trong dự án, folder Export"), h("button", { type: "button", onclick: async () => { const f = await goi("chon_folder"); if (!f?.length) return; const m = await goi("do_xuat", { ten, video: ban, dich: f[0] }); if (m) { d = m; dich = f[0]; ve(); } } }, "Đổi chỗ lưu")));
+  };
+  const cho = hop(`Xuất project ${tenFile(ban).replace(/\.mp4$/i, "")}`, h("div", { class: "xuat" }, the, tin), ["Đóng", null], ["Xuất", true, "chinh"]);
+  ve();
+  if (!await cho) return;
+  const ra = await goi("xuat", { ten, video: ban, phan_mem: pm, dich }); if (!ra) return;
+  if (await hop("Đã xuất project", h("div", { class: "luu-moc" }, h("p", {}, ra), h("p", { class: "mo" }, pm === "CapCut" ? "Kéo mọi file trong folder 00 vào đầu timeline CapCut." : `Trong ${pm}, chọn File, Import rồi mở “Mở file này.xml”.`)), ["Đóng", null], ["Mở folder", true, "chinh"])) goi("mo_xuat");
+}
 function veChep() {
   const e = $("#chep"); e.hidden = !dangChep; if (!dangChep) return thay(e);
   if (!e.firstChild) thay(e, h("span", {}), h("i", {}, h("b")), h("button", { type: "button", class: "phang", onclick: () => goi("huy_chep") }, "Hủy"));
-  const p = Math.round(dangChep.phan * 100); e.firstChild.textContent = `Đang chép và so khớp dự án, ${p}%`; $("b", e).style.width = p + "%";
+  const p = Math.round(dangChep.phan * 100); e.firstChild.textContent = dangChep.viec === "xuat" ? "Đang tạo project, chờ một chút" : `${dangChep.viec === "chep" ? "Đang gom file" : "Đang chép và so khớp dự án"}, ${p}%`; $("b", e).style.width = p + "%";
 }
 document.addEventListener("keydown", e => { if (e.ctrlKey && !e.altKey && !e.shiftKey && e.key.toLowerCase() === "s") { e.preventDefault(); if (!$("dialog[open]") && $("#nut-luu:not(:disabled)")) moLuu(); } });
 
@@ -455,7 +473,7 @@ async function moiMoLai() {
 
 // ---------- Tin từ app ----------
 async function hoiDong() {
-  if (dangChep) { if (await hop("Đang chép dự án", h("p", {}, "Thoát bây giờ thì bản chép dở bị bỏ. Dự án gốc vẫn còn nguyên."), ["Quay lại", null], ["Bỏ chép và thoát", true, "chinh"])) goi("dong_app", { kieu: "thoat" }); return; }
+  if (dangChep) { if (await hop("Đang chép dự án", h("p", {}, "Thoát bây giờ thì phần đang chép bị bỏ. Dự án gốc vẫn còn nguyên."), ["Quay lại", null], ["Bỏ chép và thoát", true, "chinh"])) goi("dong_app", { kieu: "thoat" }); return; }
   const v = await hop(`${CH.ai} đang làm việc`, h("p", {}, "Tạm dừng thì lần sau vẫn làm tiếp được."), ["Quay lại", null], ["Thu nhỏ, cứ chạy", "thu_nho"], ["Tạm dừng và thoát", "thoat", "chinh"]);
   if (v) goi("dong_app", { kieu: v });
 }

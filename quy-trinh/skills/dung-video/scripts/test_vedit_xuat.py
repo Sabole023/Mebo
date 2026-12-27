@@ -1,0 +1,94 @@
+"""Âm lượng trong timeline XML, và xuất từng track thành một file."""
+import math, subprocess, sys, tempfile, unittest
+from pathlib import Path
+from xml.etree import ElementTree as ET
+
+VEDIT = Path(__file__).with_name("vedit.py")
+DAU = "track,file,in,out,start,fade,lut,gain,note,muc\n"
+
+
+def ff(*a):
+    subprocess.run(["ffmpeg", "-v", "error", "-y", *map(str, a)], check=True)
+
+
+class Xuat(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        cls.g = Path(cls.enterClassContext(tempfile.TemporaryDirectory())).resolve()
+        ff("-f", "lavfi", "-i", "testsrc2=s=320x180:r=30:d=6", "-f", "lavfi", "-i", "aevalsrc='0.05*sin(2*PI*300*t)|0.05*sin(2*PI*300*t)':s=48000:d=6", "-c:v", "libx264", "-preset", "ultrafast", "-pix_fmt", "yuv420p", cls.g / "v.mp4")
+        ff("-f", "lavfi", "-i", "aevalsrc='0.2*sin(2*PI*1000*t)|0.2*sin(2*PI*1000*t)':s=48000:d=9", cls.g / "n.wav")
+        ff("-f", "lavfi", "-i", "color=red:s=320x180:r=30:d=2,format=yuva444p10le", "-c:v", "prores_ks", "-profile:v", "4444", cls.g / "T01_chu.mov")
+
+    def chay(self, *a):
+        r = subprocess.run([sys.executable, str(VEDIT), *map(str, a)], capture_output=True, text=True, encoding="utf-8")
+        self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+        return r.stdout
+
+    def build(self, dong, *them):
+        (self.g / "p.csv").write_text(DAU + "V1+A1,v.mp4,0,6,,,,,,\n" + dong, encoding="utf-8")
+        self.ra = self.chay("build", self.g / "p.csv", self.g / "t", "--fps", 30, "--name", "t", *them)
+        x = ET.parse(self.g / "t.xml")
+        return x, [t.findall("clipitem") for t in x.findall(".//sequence/media/audio/track")]
+
+    def moc(self, c):
+        p = c.find("filter/effect/parameter")
+        self.assertEqual((c.findtext("filter/effect/effectid"), p.findtext("parameterid")), ("audiolevels", "level"))
+        return [(int(k.findtext("when")), 20 * math.log10(float(k.findtext("value")) or 1e-9)) for k in p.findall("keyframe")] or 20 * math.log10(float(p.findtext("value")))
+
+    def test_muc_va_gain(self):
+        _, t = self.build("A2,n.wav,1,7,0,,,-6,,2:0 2.5:-12 4:-12 4.5:0\n")
+        self.assertAlmostEqual(self.moc(t[0][0]), 0, places=3)
+        m = dict(self.moc(t[1][0]))
+        for giay, db in ((2, -6), (2.5, -18), (4, -18), (4.5, -6)):  # đoạn lấy từ giây 1 của file nên mốc dời 30 frame
+            self.assertAlmostEqual(m[round((giay + 1) * 30)], db, places=2)
+        ds = sorted(m.items())
+        self.assertLessEqual(max(abs(b[1] - a[1]) for a, b in zip(ds, ds[1:])), 3.4)  # làm tròn về khung hình nên hơn 3 dB một chút
+
+    def test_fade_va_gain_do(self):
+        _, t = self.build("A2,n.wav,0,6,0,30,,=-20,,\n")
+        m = dict(self.moc(t[1][0]))
+        self.assertLess(m[0], -90); self.assertLess(m[180], -90)
+        self.assertAlmostEqual(m[15], m[30] - 6.02, delta=.1)
+        self.assertAlmostEqual(m[30], -20 + 17, delta=.3)  # sóng 0,2 trung bình -17 dB
+
+    def test_qua_12_db_thi_xuat_san(self):
+        x, t = self.build("A2,n.wav,1,4,2,,,15,,\n", "--tieng", self.g / "san")
+        f = next(iter((self.g / "san").glob("*.wav")))
+        self.assertIn(f.name, [e.findtext("name") for e in x.iter("file")])
+        c = t[1][0]
+        self.assertEqual((c.findtext("start"), c.findtext("in"), c.findtext("out")), ("60", "0", "90"))
+        self.assertAlmostEqual(self.moc(c), 0, places=3)
+        self.build("A2,n.wav,1,4,2,,,15,,\n")
+        self.assertIn("CANH BAO", self.ra)
+
+    def test_khung_hinh_theo_size(self):
+        x, _ = self.build("", "--size", "1080x1920")
+        c = x.find(".//sequence/media/video/format/samplecharacteristics")
+        self.assertEqual((c.findtext("width"), c.findtext("height")), ("1080", "1920"))
+
+    def test_layers(self):
+        import numpy as np
+        (self.g / "l.csv").write_text(DAU + "V1+A1,v.mp4,0,6,,,,,,\nV2,T01_chu.mov,0,1,2,,,,CHU T01,\nA2,n.wav,1,5,1,15,,-6,,2:0 2.5:-12\n", encoding="utf-8")
+        self.chay("layers", self.g / "l.csv", self.g / "l", "--fps", 30, "--size", "320x180")
+        self.chay("preview", self.g / "l.csv", self.g / "l.mp4", "--fps", 30, "--size", "320x180")
+        ds = {p.name: p for p in (self.g / "l").iterdir()}
+        self.assertEqual(sorted(ds), ["A1 Tiếng thật.wav", "A2 Nhạc.wav", "V1 Hình.mp4", "V2 Chữ.mov"])
+        for p in ds.values():
+            d = subprocess.run(["ffprobe", "-v", "error", "-show_entries", "format=duration", "-of", "csv=p=0", str(p)], capture_output=True, text=True).stdout
+            self.assertAlmostEqual(float(d), 6, delta=.04, msg=p.name)
+
+        def pcm(p):
+            return np.frombuffer(subprocess.run(["ffmpeg", "-v", "error", "-i", str(p), "-ac", "1", "-ar", "8000", "-f", "f32le", "-"], capture_output=True, check=True).stdout, np.float32)
+        a, b = pcm(ds["A1 Tiếng thật.wav"])[:47000] + pcm(ds["A2 Nhạc.wav"])[:47000], pcm(self.g / "l.mp4")[:47000]
+        for t in (.5, 2, 3.2, 4, 5.5):
+            r = [20 * np.log10(np.sqrt((x[int(t * 8000) - 400:int(t * 8000) + 400] ** 2).mean())) for x in (a, b)]
+            self.assertAlmostEqual(*r, delta=1, msg=t)
+
+        def trong(t):
+            o = subprocess.run(["ffmpeg", "-v", "error", "-ss", str(t), "-i", str(ds["V2 Chữ.mov"]), "-frames:v", "1", "-vf", "alphaextract,scale=1:1", "-f", "rawvideo", "-pix_fmt", "gray", "-"], capture_output=True, check=True).stdout
+            return o[0]
+        self.assertLess(trong(1), 5); self.assertGreater(trong(2.5), 250); self.assertLess(trong(3.5), 5)
+
+
+if __name__ == "__main__":
+    unittest.main()

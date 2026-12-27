@@ -8,12 +8,12 @@ import webbrowser
 from pathlib import Path
 from urllib.parse import urlsplit
 
-from . import bo_may, brief, caidat, canh, capnhat, dieuphoi, ghichu, luu, nhac, song, source, token_dem, trangthai
+from . import bo_may, brief, caidat, canh, capnhat, dieuphoi, ghichu, luu, nhac, song, source, token_dem, trangthai, xuat
 
 HAM = {"cau_hinh", "danh_sach", "du_an", "kiem_brief", "dem_source", "tao", "chay", "tam_dung", "tra_loi", "hoi",
        "them_nhac", "dung_nhac", "goi_y_lai", "chua_hop", "chon_phuong_an", "khong_nhac", "lam_lai_nhac",
        "duyet_source", "dua_ve", "them_ghi_chu", "xoa_ghi_chu", "gui_ghi_chu", "doc_chu", "hien_file",
-       "chon_file", "chon_folder", "kiem_tra_may", "ban_moi", "cap_nhat", "tin_ban", "da_xem_ban", "mo_lai", "mo_link", "luu", "cac_moc", "ve_moc", "do_chep", "chep", "huy_chep", "luu_cai_dat", "dat_bo_cuc", "song", "cho_doi", "toan_man_hinh", "dong_app"}
+       "chon_file", "chon_folder", "kiem_tra_may", "ban_moi", "cap_nhat", "tin_ban", "da_xem_ban", "mo_lai", "mo_link", "luu", "cac_moc", "ve_moc", "do_chep", "chep", "huy_chep", "do_xuat", "xuat", "mo_xuat", "luu_cai_dat", "dat_bo_cuc", "song", "cho_doi", "toan_man_hinh", "dong_app"}
 GOC = Path(__file__).resolve().parent.parent
 CHU = (".md", ".csv", ".txt")
 
@@ -30,7 +30,7 @@ class Api:
         self.cd = caidat.doc(self._f)
         caidat.tao_ho_so(self.cd["skill"])
         self.dp = dieuphoi.DieuPhoi(self.cd, self._doi, tao_lenh)
-        self._huy, self.dang_chep = threading.Event(), None
+        self._huy, self.dang_chep, self._da_xuat = threading.Event(), None, None
         self.cua_so, self.dang_thoat, self._to = None, False, False  # mebo.pyw gắn cửa sổ vào
         self._v, self._tin, self._cho = 0, [], threading.Condition()
         if Path(self.cd["goc"]).is_dir():
@@ -42,7 +42,7 @@ class Api:
             return {"ok": False, "loi": "Lệnh không hợp lệ"}
         try:
             return {"ok": True, "du_lieu": getattr(self, ham)(**ts)}
-        except (dieuphoi.LoiDieuPhoi, source.LoiSource, luu.LoiLuu, LoiApi) as e:
+        except (dieuphoi.LoiDieuPhoi, source.LoiSource, luu.LoiLuu, xuat.LoiXuat, LoiApi) as e:
             return {"ok": False, "loi": str(e)}
         except Exception as e:
             traceback.print_exc()
@@ -204,9 +204,9 @@ class Api:
             raise LoiApi(f"Không thấy folder {dich}")
         return luu.do(da, dich, self.dp.brief(da).get("source") or [])
 
-    def _bao_chep(self, phan: float) -> None:
-        if phan - self.dang_chep["phan"] >= .01:
-            self.dang_chep = {**self.dang_chep, "phan": round(phan, 3)}
+    def _bao_chep(self, phan: float, viec: str = "luu") -> None:
+        if phan - self.dang_chep["phan"] >= .01 or viec != self.dang_chep["viec"]:
+            self.dang_chep = {**self.dang_chep, "phan": round(phan, 3), "viec": viec}
             self._doi()
 
     def chep(self, ten: str, dich: str | None = None) -> str:
@@ -214,7 +214,7 @@ class Api:
         da, goc = self._du_an(ten), Path(self.cd["goc"])
         with self.dp._mot_minh():
             self._huy.clear()
-            self.dang_chep = {"ten": ten, "phan": 0}
+            self.dang_chep = {"ten": ten, "phan": 0, "viec": "luu"}
             self._doi()
             try:
                 moi = luu.chep(da, Path(dich or goc), trangthai.so_tiep(goc, self.cd["ngoai"]), "" if dich else " (bản copy)", lambda x: self._bao_chep(x), self._huy.is_set)
@@ -228,6 +228,30 @@ class Api:
 
     def huy_chep(self):
         self._huy.set()
+
+    # --- Xuất project ---
+    def do_xuat(self, ten: str, video: str, dich: str | None = None) -> dict:
+        self._file(ten, video)
+        return xuat.do(self._du_an(ten), video, dich)
+
+    def xuat(self, ten: str, video: str, phan_mem: str, dich: str | None = None) -> str:
+        da = self._du_an(ten)
+        self._file(ten, video)
+        with self.dp._mot_minh():  # AI đang chạy thì kế hoạch dựng có thể đang đổi
+            self._huy.clear()
+            self.dang_chep = {"ten": ten, "phan": 0, "viec": "chep"}
+            self._doi()
+            try:
+                self._da_xuat = xuat.xuat(da, video, phan_mem, dich, self.dp.brief(da).get("ten") or da.name, self._bao_chep, self._huy.is_set)
+            finally:
+                self.dang_chep = None
+        self._doi()
+        return self._da_xuat.name
+
+    def mo_xuat(self):
+        if not self._da_xuat or not self._da_xuat.parent.is_dir():
+            raise LoiApi("Chưa có folder nào vừa xuất")
+        subprocess.Popen(f'explorer "{self._da_xuat}"')
 
     # --- Ghi chú ---
     def them_ghi_chu(self, ten: str, video: str, giay: float, loi: str) -> dict:

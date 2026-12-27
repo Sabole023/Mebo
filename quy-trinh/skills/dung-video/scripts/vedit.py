@@ -1,6 +1,6 @@
-"""vedit.py - scan | soi | prep | convert | card | beat | lut | build | preview | match | export | pace | qc   (Python 3.10+, FFmpeg 5.1+)
+"""vedit.py - scan | soi | prep | convert | card | beat | lut | build | layers | preview | match | export | pace | qc   (Python 3.10+, FFmpeg 5.1+)
 pip install opentimelineio otio-fcp-adapter pillow numpy"""
-import argparse, csv, hashlib, json, os, re, shutil, statistics, subprocess as sp, sys, tempfile
+import argparse, csv, hashlib, json, math, os, re, shutil, statistics, subprocess as sp, sys, tempfile
 from concurrent.futures import ThreadPoolExecutor
 from fractions import Fraction
 from pathlib import Path, PureWindowsPath
@@ -225,6 +225,44 @@ def loc_tieng(c, fps):  # bo loc cho mot dong tieng, dat dung cho tren phim
     d = float(c["n"] / fps); f = min(float(c["fade"] / fps) or .02, d / 2)
     return f"aresample=48000:async=1:first_pts=0,aformat=channel_layouts=stereo,afade=d={f},afade=t=out:st={d - f:.4f}:d={f},volume={c['gain']}dB{loc_muc(c['muc'])},adelay={round(c['at'] / fps * 1000)}:all=1"
 
+def moc_am(c, fps):  # [(frame tu dau clip, dB)]: gain, muc, fade gop lai. Doc lon chia nho de phan mem nao noi moc cung ra gan nhu nhau
+    n, d = c["n"], [(t * float(fps), v) for t, v in c["muc"]]
+    def muc(x):
+        if not d or x <= d[0][0]: return d[0][1] if d else 0
+        for (a, u), (b, v) in zip(d, d[1:]):
+            if x <= b: return u + (v - u) * (x - a) / (b - a)
+        return d[-1][1]
+    f = min(c["fade"], n // 2); X = {0, n, *(x for x, _ in d if 0 < x < n)}
+    for (a, u), (b, v) in zip(d, d[1:]):
+        k = math.ceil(abs(v - u) / 3); X |= {x for i in range(1, k) if 0 < (x := a + (b - a) * i / k) < n}
+    X |= {x for i in range(5) for x in (f * i / 4, n - f * i / 4)} if f else set()
+    def db(x):
+        g = min(1, x / f, (n - x) / f) if f else 1
+        return c["gain"] + muc(x) + 20 * math.log10(g) if g > 0 else -math.inf
+    ds = sorted({round(x): db(round(x)) for x in X}.items())
+    return ds[:1] if len({v for _, v in ds}) == 1 else ds
+
+def tieng_san(L, fps, dir):  # XML chi tang duoc 12 dB: doan can hon thi xuat san thanh wav, khong co cho xuat thi bao
+    for c in L:
+        if max(v for _, v in moc_am(c, fps)) <= 12: continue
+        if not dir: print(f"CANH BAO dong {c['row']}: am luong tren 12 dB, timeline chi giu duoc 12 dB"); continue
+        Path(dir).mkdir(parents=True, exist_ok=True); q = Path(dir).resolve() / f"{c['p'].stem}_da chinh am luong_{c['row']}.wav"
+        ff("-ss", float(c["a"] / fps), "-t", float(c["n"] / fps), "-i", c["p"], "-vn", "-af", loc_tieng({**c, "at": 0}, fps), "-c:a", "pcm_s24le", q)
+        c.update(p=q, d=probe(q), a=0, end=c["n"], gain=0.0, muc=[], fade=0)
+
+def ghi_am(x, tr, fps):  # bo loc audiolevels cua FCP7 XML: gia tri la he so nhan, when tinh tu dau file nhu in/out
+    from xml.etree import ElementTree as ET
+    A = [L for n, L in tr.items() if n[0] == "A"]
+    for t, L in zip(x.findall(".//sequence/media/audio/track"), A, strict=True):
+        for e, c in zip(t.findall("clipitem"), L, strict=True):
+            ds = [(c["a"] + f, f"{min(10 ** (v / 20), 3.98107):.6f}") for f, v in moc_am(c, fps)]
+            g = ET.SubElement(ET.SubElement(e, "filter"), "effect")
+            for k, v in (("name", "Audio Levels"), ("effectid", "audiolevels"), ("effectcategory", "audiolevels"), ("effecttype", "audiolevels"), ("mediatype", "audio")): ET.SubElement(g, k).text = v
+            q = ET.SubElement(g, "parameter")
+            for k, v in (("name", "Level"), ("parameterid", "level"), ("valuemin", "0"), ("valuemax", "3.98107"), ("value", ds[0][1])): ET.SubElement(q, k).text = v
+            for f, v in ds if len(ds) > 1 else []:
+                m = ET.SubElement(q, "keyframe"); ET.SubElement(m, "when").text = str(f); ET.SubElement(m, "value").text = v
+
 def load(plan, fps):  # plan.csv: track,file,in,out,start,fade,lut,gain,note,muc   (giay; fade = so frame)
     base, cache, tracks, err = Path(plan).resolve().parent, {}, {}, []
     fr = lambda s: round(Fraction(str(s)) * fps)
@@ -271,7 +309,7 @@ def levels(tr, fps):  # gain "=-27": tu do am luong doan do va dua ve -27 dB tru
 def goc_du_an(plan):  # folder du an: noi co "Video raw", khong co thi dung folder chua plan
     return next((p for p in (plan, *plan.parents) if (p / "Video raw").is_dir()), plan)
 
-def sua_xml(out, khung, fps, cam):  # Premiere: can file://localhost/F%3a/, ten file thuong, khung hinh cua sequence, khong khai tieng cho file cam
+def sua_xml(out, khung, fps, cam, tr):  # Premiere: can file://localhost/F%3a/, ten file thuong, khung hinh cua sequence, khong khai tieng cho file cam
     from urllib.parse import unquote
     from xml.etree import ElementTree as ET
     x = ET.parse(out)
@@ -285,18 +323,18 @@ def sua_xml(out, khung, fps, cam):  # Premiere: can file://localhost/F%3a/, ten 
         c = ET.SubElement(g, "samplecharacteristics"); r = ET.SubElement(c, "rate")
         for e, k, v in ((r, "timebase", round(fps)), (r, "ntsc", str(fps.denominator == 1001).upper()), (c, "width", khung[0]), (c, "height", khung[1]),
                         (c, "pixelaspectratio", "square"), (c, "fielddominance", "none")): ET.SubElement(e, k).text = str(v)
-    ET.indent(x, "    "); x.write(out, encoding="UTF-8", xml_declaration=True)
+    ghi_am(x, tr, fps); ET.indent(x, "    "); x.write(out, encoding="UTF-8", xml_declaration=True)
 
 def build(o):
     import opentimelineio as otio
     S, ot, fps = otio.schema, otio.opentime, rate(o.fps); R = float(fps); T = lambda n: ot.RationalTime(n, R)
-    tl = S.Timeline(name=o.name); plan = Path(o.plan).resolve().parent; home = goc_du_an(plan)
+    tl = S.Timeline(name=o.name); plan = Path(o.plan).resolve().parent; home = Path(o.home).resolve() if o.home else goc_du_an(plan)
     def where(p):  # --root: folder du an tren may se mo timeline
         p = p.resolve()
         if not o.root: return p
         if home not in p.parents: sys.exit(f"LOI: {p} nam ngoai {home}, khong doi sang --root duoc")
         return (PureWindowsPath if re.match(r"[A-Za-z]:", o.root) else Path)(o.root) / p.relative_to(home).as_posix()
-    tr_all = levels(load(o.plan, fps), fps)
+    tr_all = levels(load(o.plan, fps), fps); tieng_san([c for n, L in tr_all.items() if n[0] == "A" for c in L], fps, o.tieng)
     for name, L in tr_all.items():
         tr = S.Track(name=name, kind=S.TrackKind.Video if name[0] == "V" else S.TrackKind.Audio); cur = 0
         for c in L:
@@ -314,15 +352,15 @@ def build(o):
         u = c.media_reference.target_url; c.media_reference.target_url = (PureWindowsPath if re.match(r"[A-Za-z]:", u) else Path)(u).as_uri()
         for m in c.markers: m.marked_range = ot.TimeRange(m.marked_range.start_time - c.media_reference.available_range.start_time, T(1))
     otio.adapters.write_to_file(tl, str(out.with_suffix(".xml")), adapter_name="fcp_xml")
-    dau = next((c["d"] for n, L in tr_all.items() if n[0] == "V" for c in L), dict(w=1920, h=1080)); sua_xml(out.with_suffix(".xml"), (dau["w"], dau["h"]), fps, {"/" + "/".join(where(c["p"]).parts[1:]).lower() for L in tr_all.values() for c in L if not c["d"]["a"]})
+    dau = next((c["d"] for n, L in tr_all.items() if n[0] == "V" for c in L), dict(w=1920, h=1080)); sua_xml(out.with_suffix(".xml"), o.size.split("x") if o.size else (dau["w"], dau["h"]), fps, {"/" + "/".join(where(c["p"]).parts[1:]).lower() for L in tr_all.values() for c in L if not c["d"]["a"]}, tr_all)
     with open(out.with_suffix(".bang.csv"), "w", newline="", encoding="utf-8-sig") as f:  # nhung thu timeline khong mang theo
         w = csv.writer(f); w.writerow("moc_giay track clip gain_dB fade_frame lut ghi_chu muc".split())
         for name, L in tr_all.items():
             for c in L: w.writerow([f"{float(c['at'] / fps):.2f}", name, c["p"].name, c["gain"] if name[0] == "A" else "", c["fade"] or "", Path(c["lut"]).name if c["lut"] else "", c["note"], " ".join(f"{t:g}:{v:g}" for t, v in c["muc"]) if name[0] == "A" else ""])
     print("OK", out.with_suffix(".otio"), "+ .xml + .bang.csv |", f"{tl.duration().value / R:.2f}s")
 
-def preview(o, final=None):  # final: tham so hinh cua export, tieng giu nguyen dai dong
-    fps = rate(o.fps); tr = levels(load(o.plan, fps), fps); w, h = map(int, o.size.split("x")); sec = lambda n: f"{float(n / fps):.6f}"
+def preview(o, final=None, tr=None):  # final: tham so hinh cua export, tieng giu nguyen dai dong
+    fps = rate(o.fps); tr = tr or levels(load(o.plan, fps), fps); w, h = map(int, o.size.split("x")); sec = lambda n: f"{float(n / fps):.6f}"
     enc = ["-c:v", "libx264", "-crf", o.crf, "-preset", "veryfast" if int(o.crf) > 18 else "medium", "-pix_fmt", "yuv420p", "-video_track_timescale", 90000]
     # moi manh cung mot nhan mau: nhan doi giua chung thi FFmpeg khoi dong lai bo ghep, chu tre dan va tieng lech
     nhan = ["-color_range", "tv", "-color_primaries", "bt709", "-color_trc", "bt709", "-colorspace", "bt709",
@@ -366,6 +404,28 @@ def preview(o, final=None):  # final: tham so hinh cua export, tieng giu nguyen 
         mp = ["-map", f"[{last}]" if last != "0:v" else last] + (["-map", "[a]", *(["-c:a", "pcm_f32le"] if final else ["-c:a", "aac", "-b:a", "384k"])] if au else [])
         ff(*ins, *(["-filter_complex", ";".join(fc)] if fc else []), *mp, *(final or enc), "-movflags", "+faststart", "-t", sec(cur), Path(o.out).resolve(), cwd=t)
     print("OK", o.out)
+
+def layers(o):  # moi track mot file, cung bat dau o giay 0 va dai bang V1, de tha vao CapCut la khop
+    fps = rate(o.fps); tr = levels(load(o.plan, fps), fps); w, h = o.size.split("x"); out = Path(o.outdir); out.mkdir(parents=True, exist_ok=True)
+    cuoi = tr["V1"][-1]; n = cuoi["at"] + cuoi["n"]; sec = lambda x: f"{float(x / fps):.6f}"
+    def ten(t, L):
+        if t[0] == "V": return "Chữ" if t != "V1" and all(re.match(r"T\d+_", c["p"].name) or c["note"].startswith("CHU") for c in L) else "Hình"
+        return {"A1": "Tiếng thật", "A2": "Nhạc"}.get(t, "Hiệu ứng")
+    for t, L in tr.items():
+        q = (out / f"{t} {ten(t, L)}").resolve(); ins = [x for c in L for x in ("-ss", sec(c["a"]), "-t", sec(c["n"]), "-i", c["p"].resolve())]
+        if t == "V1": preview(SimpleNamespace(plan=o.plan, out=f"{q}.mp4", fps=o.fps, size=o.size, crf=16), tr={"V1": L}); continue
+        if t[0] == "A":
+            fc = [f"[{k}:a]{loc_tieng(c, fps)}[a{k}]" for k, c in enumerate(L)] + ["".join(f"[a{k}]" for k in range(len(L))) + f"amix={len(L)}:normalize=0,alimiter=limit=0.98:level=0,apad[a]"]
+            ff(*ins, "-filter_complex", ";".join(fc), "-map", "[a]", "-ar", 48000, "-c:a", "pcm_s24le", "-t", sec(n), f"{q}.wav"); continue
+        with tempfile.TemporaryDirectory() as d:
+            fc, last = [f"color=black@0:s={w}x{h}:r={fps}:d={sec(n)},format=yuva444p10le[x]"], "x"
+            for k, c in enumerate(L):
+                mau = ""
+                if c["lut"]: shutil.copy(c["lut"], Path(d) / f"{k}.cube"); mau = f"lut3d={k}.cube,"
+                fc.append(f"[{k}:v]{mau}format=yuva444p10le,scale={w}:{h}:force_original_aspect_ratio=decrease:out_color_matrix=bt709:out_range=tv,pad={w}:{h}:(ow-iw)/2:(oh-ih)/2:color=black@0,setsar=1,fps={fps},setpts=PTS+{sec(c['at'])}/TB[o{k}]")
+                fc.append(f"[{last}][o{k}]overlay=eof_action=pass:format=auto[x{k}]"); last = f"x{k}"
+            ff(*ins, "-filter_complex", ";".join(fc), "-map", f"[{last}]", "-c:v", "prores_ks", "-profile:v", 4444, "-pix_fmt", "yuva444p10le", "-colorspace", "bt709", "-color_primaries", "bt709", "-color_trc", "bt709", "-t", sec(n), f"{q}.mov", cwd=d)
+    print("OK", out)
 
 def loud(e): return tuple(float(re.findall(k + r":\s+(-?[\d.]+|-?inf) " + u, e)[-1]) for k, u in (("I", "LUFS"), ("Peak", "dBFS")))
 
@@ -502,7 +562,8 @@ cmd(prep, ("plan", {}), ("outdir", {}), ("newplan", {}), FPS, ("--fill", {}))
 cmd(beat, ("file", {}))
 cmd(card, ("text", {}), ("out", {}), FPS, SIZE, ("--font", r), num("--sec", 3), num("--x", .5), num("--y", .5), ("--sub", {}), ("--font2", {}), ("--px", dict(type=int)), num("--fade", .4), ("--alpha", dict(action="store_true")))
 cmd(lut, ("out", {}), *[num("--" + n, 0) for n in "exposure temp tint contrast sat black high".split()], num("--pivot", .5))
-cmd(build, ("plan", {}), ("out", {}), FPS, ("--name", r), ("--root", {}))
+cmd(build, ("plan", {}), ("out", {}), FPS, ("--name", r), ("--root", {}), ("--home", {}), ("--size", {}), ("--tieng", {}))
+cmd(layers, ("plan", {}), ("outdir", {}), FPS, SIZE)
 cmd(preview, ("plan", {}), ("out", {}), FPS, ("--size", dict(default="960x540")), ("--crf", dict(default=20)))
 cmd(match, ("plan", {}), ("out", {}), FPS, ("--raw", dict(action="store_true")), ("--hero", dict(type=int)), ("--shots", {}))
 cmd(export, ("src", {}), ("out", {}), ("--fps", dict(default="30")), SIZE, num("--mbps", 16), num("--lufs", -14), ("--h265", dict(action="store_true")))

@@ -16,7 +16,7 @@ function veMan(g) {
     neuDoi("giua", ["video", video, D.video, daiNay()], veVideo); neuDoi("moc", [D.ghi_chu, video], veMoc);
   } else if (g === "G1" && D.canh.length) neuDoi("giua", ["canh", D.canh, xem.nhom, D.bang], veCanh);
   else neuDoi("giua", ["doc", g, D.giai_doan, D.ket_qua], veDoc);
-  neuDoi("cong-cu", [D.trang_thai, D.dang_hoi, g, D.timeline, D.canh, xem.nhom, D.da_di_chuyen, D.nhac.buoc, !!daiNay(), D.video.length, chuaDoc()], () => veCongCu(g));
+  neuDoi("cong-cu", [D.trang_thai, D.dang_hoi, g, D.timeline, D.canh, xem.nhom, D.da_di_chuyen, D.nhac.buoc, !!daiNay(), !!dangChep, D.video.length, chuaDoc()], () => veCongCu(g));
   neuDoi("quyet", [D.trang_thai, D.dang_hoi, g, D.ket_qua, D.ghi_chu, D.di_chuyen_du, D.bang, D.thong_bao, go.chon], () => veQuyet(g));
 }
 
@@ -29,8 +29,9 @@ function veCongCu(g) {
     !phim && g === "G1" && co.map(([k, chu]) => h("button", { type: "button", class: "cc", "aria-pressed": String(k === nhomNay()), onclick: () => { xem.nhom = k; veDuAn(); } }, h("span", {}, chu), h("b", { class: "so" }, String(D.canh.filter(c => c.nhom === k).length)))),
     phim && Object.assign(nutLon(VE.ghi, "Ghi chú", () => $("#giua-man video")?.ghi(), "M"), { id: "cc-ghi" }),
     phim && daiNay() && Object.assign(nutLon(VE.lop, "Xem layer", moLayer, "V"), { id: "cc-lop" }),
+    phim && daiNay() && Object.assign(nutLon(VE.xuat, "Xuất project", moXuat), { id: "cc-xuat", disabled: D.trang_thai === "dang_chay" || D.dang_hoi || !!dangChep }),
     g === "G3" && nutLamLai(), cl,
-    phim && D.timeline.length > 0 && nutLon(VE.mo, TEN_PM() ? `Mở trong ${TEN_PM()}` : "Mở timeline", () => D.timeline.length === 1 ? goi("hien_file", { ten, duong_dan: D.timeline[0] }) : hop("Timeline", cacFile(D.timeline), ["Đóng", null])),
+    phim && !daiNay() && D.timeline.length > 0 && nutLon(VE.mo, TEN_PM() ? `Mở trong ${TEN_PM()}` : "Mở timeline", () => D.timeline.length === 1 ? goi("hien_file", { ten, duong_dan: D.timeline[0] }) : hop("Timeline", cacFile(D.timeline), ["Đóng", null])),
     g === "G1" && D.da_di_chuyen && D.trang_thai !== "dang_chay" && nutLon(VE.ve, "Đưa source về chỗ cũ", duaVe));
 }
 

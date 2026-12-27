@@ -1,0 +1,175 @@
+import csv
+import os
+import re
+import subprocess
+import tempfile
+import threading
+import time
+import unittest
+from pathlib import Path
+from unittest import mock
+from urllib.parse import unquote
+from xml.etree import ElementTree as ET
+
+from mebo import xuat
+
+COT = ["track", "file", "in", "out", "start", "fade", "lut", "gain", "note", "muc"]
+V = "Export/Preview/Edit_002.mp4"
+
+
+def ff(*a):
+    subprocess.run(["ffmpeg", "-v", "error", "-y", *map(str, a)], check=True)
+
+
+class Xuat(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        cls.mau = Path(cls.enterClassContext(tempfile.TemporaryDirectory()))
+        ff("-f", "lavfi", "-i", "testsrc2=s=180x320:r=30:d=3", "-f", "lavfi", "-i", "sine=d=3", "-c:v", "libx264", "-preset", "ultrafast", "-pix_fmt", "yuv420p", cls.mau / "v.mp4")
+        ff("-f", "lavfi", "-i", "sine=f=800:d=5", cls.mau / "n.wav")
+        ff("-f", "lavfi", "-i", "color=red:s=180x320:r=30:d=1,format=yuva444p10le", "-c:v", "prores_ks", "-profile:v", "4444", cls.mau / "t.mov")
+
+    def setUp(self):
+        self.t = Path(self.enterContext(tempfile.TemporaryDirectory())).resolve()
+        self.da = self.t / "001_Hue"
+        self.tv = self.t / "thư viện"
+        self.dat("v.mp4", self.da / "Video raw/A/C01.mp4")
+        self.dat("v.mp4", self.da / "Video raw/B/C01.mp4", b"khac")
+        self.dat("t.mov", self.da / "Project/Titles/T01_Ten.mov")
+        self.dat("n.wav", self.tv / "Bài cũ.wav")
+        self.dat("n.wav", self.tv / "vút.wav")
+        (self.da / "Project/Docs").mkdir(parents=True)
+        (self.da / "Project/Docs/ấm.cube").write_text("LUT_3D_SIZE 2\n" + "".join(f"{r} {g} {b}\n" for b in (0, 1) for g in (0, 1) for r in (0, 1)), encoding="utf-8")
+        self.dat("v.mp4", self.da / V)
+        self.dong = [["V1+A1", "../../Video raw/A/C01.mp4", 0, 1, "", "", "ấm.cube", "", "SC01 mở", ""],
+                     ["V1+A1", "../../Video raw/B/C01.mp4", 0, 1, "", "", "", "", "SC02", ""],
+                     ["V1+A1", "../../Video raw/A/C01.mp4", 1, 2, "", "", "", "", "SC03", ""],
+                     ["V2", "../Titles/T01_Ten.mov", 0, 1, 0, "", "", "", "CHU T01", ""],
+                     ["A2", self.tv / "Bài cũ.wav", 1, 4, 0, "", "", -6, "Nhạc", "1:0 1.5:-9"],
+                     ["A3", self.tv / "vút.wav", 0, 1, 1, "", "", 0, "Vút", ""]]
+        self.ghi()
+
+    def dat(self, tu, den, them=b""):
+        den.parent.mkdir(parents=True, exist_ok=True)
+        den.write_bytes((self.mau / tu).read_bytes() + them)
+
+    def ghi(self):
+        p = self.da / "Project/Docs/plan_Edit_002.csv"
+        with open(p, "w", encoding="utf-8-sig", newline="") as f:
+            csv.writer(f).writerows([COT, *self.dong])
+
+    def chay(self, pm="Premiere", **k):
+        return xuat.xuat(self.da, k.pop("video", V), pm, k.pop("dich", None), k.pop("ten", "Huế: ngày về?"), **k)
+
+    def ds(self, d):
+        return sorted(p.relative_to(d).as_posix() for p in d.rglob("*") if p.is_file())
+
+    def khong_rac(self):
+        self.assertEqual([p.name for p in (self.da / "Export").rglob("*") if "dang-xuat" in p.name], [])
+
+    def test_do(self):
+        d = xuat.do(self.da, V)
+        self.assertEqual((d["so_file"], d["du_cho"], d["co_mau"], d["thieu"]), (7, True, True, []))  # 5 file dựng, 1 LUT, 1 bản xem thử
+        self.assertEqual(Path(d["dich"]), self.da / "Export/Project")
+        self.assertFalse((self.da / "Export/Project").exists())
+
+    def test_folder_va_timeline(self):
+        truoc = {p: (p.stat().st_mtime_ns, p.read_bytes()) for g in (self.da / "Video raw", self.tv) for p in g.rglob("*") if p.is_file()}
+        d = self.chay()
+        self.assertEqual(d, self.da / "Export/Project/Huế ngày về_Edit_002_Premiere")
+        self.assertEqual(self.ds(d), sorted(["01 Hình/C01.mp4", "01 Hình/C01 (2).mp4", "02 Chữ/T01_Ten.mov", "04 Nhạc/Bài cũ.wav", "05 Hiệu ứng/vút.wav",
+                                             "06 Màu/ấm.cube", "06 Màu/Màu cho từng đoạn.csv", "Mở file này.xml", "Xem thử.mp4"]))
+        x = ET.parse(d / "Mở file này.xml")
+        u = [Path(unquote(e.text[len("file://localhost/"):])) for e in x.iter("pathurl")]
+        self.assertEqual(len(u), 5)
+        self.assertTrue(all(p.is_file() and p.is_relative_to(d) for p in u), u)
+        c = x.find(".//sequence/media/video/format/samplecharacteristics")
+        self.assertEqual((c.findtext("width"), c.findtext("height")), ("180", "320"))
+        self.assertEqual(len(x.findall(".//effectid")), 5)  # 3 đoạn tiếng thật, nhạc, hiệu ứng
+        self.assertIn("ấm.cube", (d / "06 Màu/Màu cho từng đoạn.csv").read_text(encoding="utf-8-sig"))
+        self.assertEqual({p: (p.stat().st_mtime_ns, p.read_bytes()) for p in truoc}, truoc)
+        self.khong_rac()
+
+    def test_xuat_lai_khong_ghi_de(self):
+        a, b = self.chay("DaVinci"), self.chay("DaVinci")
+        self.assertEqual((a.name[-7:], b.name[-11:]), ("DaVinci", "DaVinci (2)"))
+
+    def test_capcut(self):
+        d = self.chay("CapCut")
+        ten = self.ds(d)
+        self.assertEqual([x for x in ten if x.startswith("00")], [f"00 Kéo vào CapCut/{x}" for x in ("A1 Tiếng thật.wav", "A2 Nhạc.wav", "A3 Hiệu ứng.wav", "V1 Hình.mp4", "V2 Chữ.mov")])
+        self.assertNotIn("Mở file này.xml", ten)
+        self.assertIn("01 Hình/C01.mp4", ten)
+
+    def test_can_tang_qua_nhieu_thi_co_file_chinh_san(self):
+        self.dong[4][7] = 15
+        self.ghi()
+        d = self.chay()
+        self.assertEqual(len(list((d / "04 Nhạc").iterdir())), 1)
+        self.assertEqual(len(list((d / "07 Tiếng đã chỉnh sẵn").glob("*.wav"))), 1)
+
+    def test_thieu_file_thi_dung(self):
+        (self.tv / "vút.wav").unlink()
+        self.assertEqual(xuat.do(self.da, V)["thieu"], ["vút.wav"])
+        with self.assertRaisesRegex(xuat.LoiXuat, "vút.wav"):
+            self.chay()
+        self.assertFalse((self.da / "Export/Project").exists())
+
+    def test_khong_ro_ke_hoach(self):
+        self.dat("v.mp4", self.da / "Export/Preview/Edit_009.mp4")
+        for f in (lambda v: xuat.do(self.da, v), lambda v: self.chay(video=v)):
+            with self.assertRaisesRegex(xuat.LoiXuat, "kế hoạch dựng"):
+                f("Export/Preview/Edit_009.mp4")
+
+    def test_ke_hoach_hong_thi_noi_ro(self):
+        self.dong[0][3] = 99
+        self.ghi()
+        with self.assertRaisesRegex(xuat.LoiXuat, "(?i)không dựng được"):
+            self.chay()
+        self.khong_rac()
+
+    def test_noi_luu(self):
+        ngoai = self.t / "Ổ khác"
+        ngoai.mkdir()
+        self.assertEqual(self.chay(dich=str(ngoai)).parent, ngoai)
+        for x in (self.da / "Video raw", self.t / "khong co"):
+            with self.assertRaises(xuat.LoiXuat):
+                self.chay(dich=str(x))
+
+    def test_het_cho(self):
+        with mock.patch("shutil.disk_usage", return_value=mock.Mock(free=10)):
+            self.assertFalse(xuat.do(self.da, V)["du_cho"])
+            with self.assertRaisesRegex(xuat.LoiXuat, "không đủ chỗ"):
+                self.chay()
+
+    def test_chep_sai_thi_bo(self):
+        with mock.patch("mebo.luu._bam", return_value="sai"), self.assertRaisesRegex(xuat.LoiXuat, "không khớp"):
+            self.chay()
+        self.khong_rac()
+
+    def test_huy_luc_chep_va_luc_xuat(self):
+        with self.assertRaisesRegex(xuat.LoiXuat, "Đã hủy"):
+            self.chay(huy=lambda: True)
+        self.khong_rac()
+        h = threading.Event()
+
+        def bao(phan, viec):
+            if viec == "xuat":
+                threading.Timer(.3, h.set).start()
+        t = time.time()
+        with mock.patch("mebo.xuat._lenh", lambda *a: ["python", "-c", "import subprocess;subprocess.run(['ping','-n','30','127.0.0.1'])"]), self.assertRaisesRegex(xuat.LoiXuat, "Đã hủy"):
+            self.chay(bao=bao, huy=h.is_set)
+        self.assertLess(time.time() - t, 15)
+        self.khong_rac()
+
+    def test_ten_an_toan(self):
+        for x in ('a/b:c*?"<>|', "CON", "  .. ", "x" * 200, ""):
+            t = xuat.ten_folder(x, "Edit_001", "CapCut")
+            self.assertRegex(t, r"Edit_001_CapCut$")
+            self.assertIsNone(re.search(r'[\\/:*?"<>|]', t))
+            self.assertLess(len(t), 80)
+        self.assertEqual(xuat.ten_folder("Huế", "Huế_Edit_002_C", "DaVinci"), "Huế_Edit_002_C_DaVinci")
+
+
+if __name__ == "__main__":
+    unittest.main()
