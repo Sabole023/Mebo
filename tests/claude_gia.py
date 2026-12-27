@@ -1,0 +1,67 @@
+"""Chương trình giả thay Claude Code trong test. Dạng sự kiện chép từ lượt chạy thật ngày 27/12/2026."""
+import json
+import os
+import re
+import subprocess
+import sys
+import time
+from pathlib import Path
+
+sys.stdout.reconfigure(encoding="utf-8")
+gia = os.environ.get("GIA", "ok")
+nhan = sys.stdin.buffer.read().decode("utf-8")
+a = sys.argv[1:]
+ss = a[a.index("--resume") + 1] if "--resume" in a else "phien-1"
+with open("nhan.jsonl", "a", encoding="utf-8") as f:
+    f.write(json.dumps({"nhan": nhan, "phien": ss, "resume": "--resume" in a}, ensure_ascii=False) + "\n")
+
+
+def ra(**d):
+    print(json.dumps({**d, "session_id": ss}, ensure_ascii=False), flush=True)
+
+
+def ket(**d):
+    ra(type="result", **{"subtype": "success", "is_error": False, "permission_denials": [], "result": "Xong", **d})
+
+
+if gia == "mat_phien" and "--resume" in a:  # chép từ claude 2.1.358, ngày 27/12/2026
+    print("No conversation found with session ID: " + ss, file=sys.stderr)
+    ra(type="result", subtype="error_during_execution", is_error=True, num_turns=0, total_cost_usd=0,
+       errors=["No conversation found with session ID: " + ss], startup_failure_reason="resume_target_not_found")
+    sys.exit(1)
+if gia == "chua_dang_nhap":
+    ket(is_error=True, api_error="no_credential", result="Not logged in · Please run /login")
+    sys.exit(1)
+ra(type="system", subtype="init")
+if gia == "ngu_sau_tin":
+    ra(type="assistant", message={"id": "m0", "usage": {"cache_creation_input_tokens": 60952, "output_tokens": 9}, "content": []})
+    time.sleep(60)
+if gia == "rac":
+    print("dong nay khong phai json", flush=True)
+if gia == "het_han_muc":
+    ra(type="rate_limit_event", rate_limit_info={"status": "rejected", "unifiedWindows": {"five_hour": {"utilization": 1.0, "resetsAt": 1798351200}}})
+    ket(is_error=True, result="limit")
+    sys.exit(1)
+if gia == "ngu":
+    con = subprocess.Popen([sys.executable, "-c", "import time; time.sleep(60)"])
+    Path("pid_con.txt").write_text(str(con.pid))
+    time.sleep(60)
+if gia == "mo_coi":  # thoát mà bỏ lại tiến trình con còn giữ đường ống
+    con = subprocess.Popen([sys.executable, "-c", "import time; time.sleep(25)"], stdout=sys.stdout, stderr=sys.stderr)
+    Path("pid_con.txt").write_text(str(con.pid))
+    ket()
+    os._exit(0)
+if gia == "sua_source":
+    Path(os.environ["GIA_SOURCE"]).write_bytes(b"bi sua")
+ra(type="rate_limit_event", rate_limit_info={"status": "allowed", "unifiedWindows": {"five_hour": {"utilization": 0.41, "resetsAt": 1798351200}}})
+DUNG = {"input_tokens": 2, "cache_creation_input_tokens": 100, "cache_read_input_tokens": 50, "output_tokens": 7}
+for _ in range(2):  # một tin nhiều khối thì Claude Code gửi nhiều sự kiện cùng id
+    ra(type="assistant", message={"id": "m1", "usage": DUNG, "content": [{"type": "tool_use", "name": "Read", "input": {"file_path": "C:/a/brief.md"}}]})
+if gia not in ("khong_ket_qua",) and "TRẢ LỜI NHANH" not in nhan:
+    cong = re.findall(r"cổng (G\d)", nhan)[-1]
+    Path("Project/Docs/app").mkdir(parents=True, exist_ok=True)
+    Path("Project/Docs/app/cho-duyet.json").write_text(json.dumps({
+        "cong": cong, "trang_thai": {"xong": "xong", "bao_loi": "loi"}.get(gia, "cho_duyet"), "tom_tat": f"Xong {cong}", "xem": [],
+        "cau_hoi": [] if gia == "khong_hoi" else [{"id": "q1", "hoi": "Chọn?", "lua_chon": ["A", "B"], "de_xuat": 0, "ly_do": "vì"}],
+    }, ensure_ascii=False), encoding="utf-8")
+ket(usage=DUNG, total_cost_usd=0.7 if "--resume" not in a else 1.48)

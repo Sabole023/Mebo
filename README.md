@@ -1,0 +1,66 @@
+# Mebo
+
+App Windows nhẹ để dựng video cùng AI. Bạn khai brief và source, AI phân loại cảnh, dựng, chỉnh màu và xuất theo một quy trình có sẵn. Mebo dừng ở từng bước để bạn xem, ghi chú theo mốc giây và duyệt. Kết quả là timeline mở được trong Premiere hoặc DaVinci Resolve, kèm bản xem thử.
+
+*Mebo is a light Windows app that edits video with an AI agent. You fill in a brief, the agent follows a built-in editing workflow, and you approve each stage. The interface is in Vietnamese.*
+
+## Cần gì
+
+- Windows 11 và [Python](https://www.python.org/downloads/) 3.11 trở lên (tích "Add python.exe to PATH" khi cài)
+- [FFmpeg](https://ffmpeg.org/download.html), gọi được bằng lệnh `ffmpeg`
+- Một AI trong bảng dưới
+
+| Bạn có | Cài gì | Tình trạng |
+|---|---|---|
+| Tài khoản Google (miễn phí, AI Pro hoặc Ultra) | [Antigravity CLI](https://antigravity.google/docs/install/), mở một lần và đăng nhập | **Thử nghiệm.** Viết theo tài liệu của Google, chưa chạy với tài khoản thật |
+| Gemini API key | Antigravity CLI, làm theo mục [Using a Gemini API key](https://antigravity.google/docs/install/) | Thử nghiệm, như trên |
+| Claude API key | [Claude Code](https://code.claude.com/docs) và biến môi trường `ANTHROPIC_API_KEY` | Đang dùng thật |
+
+Gói tháng không kèm API key; API tính tiền riêng theo lượng dùng. Google Flow không dựng phim: tạo clip ở đó, tải về rồi thêm vào source.
+
+## Cài
+
+1. Bấm **Code > Download ZIP**, giải nén vào một folder cố định (ví dụ `D:\Mebo`).
+2. Mở PowerShell trong folder đó và chạy:
+
+```powershell
+python cai_dat.py
+```
+
+3. Mở **Mebo** trên màn hình, vào **Cài đặt**, chọn AI và folder chứa dự án, bấm **Kiểm tra lại** tới khi mọi dòng đều Đạt.
+
+**Dùng Antigravity:** mở `%USERPROFILE%\.gemini\antigravity-cli\settings.json` và cho phép ba lệnh mà quy trình cần:
+
+```json
+{ "permissions": { "allow": ["command(python)", "command(ffmpeg)", "command(ffprobe)"] } }
+```
+
+Cho chạy `python` là quyền rộng: AI có thể chạy mọi đoạn mã Python. Chỉ thêm khi bạn chấp nhận điều đó.
+
+## Cập nhật
+
+Khi mở, Mebo hỏi GitHub xem có bản mới không. Có thì hiện nút **Có bản mới**; bấm rồi mở lại app. Cài đặt, hồ sơ và dự án của bạn được giữ nguyên.
+
+## An toàn và riêng tư
+
+- **Sao lưu source trước.** Mebo di chuyển source vào dự án sau khi bạn duyệt bảng phân loại, và so dấu vân tay của source trước và sau mỗi lượt AI chạy.
+- Ảnh trích từ video và nội dung brief được gửi tới hãng AI bạn chọn.
+- Gemini API key loại miễn phí: Google có thể dùng và cho người đọc dữ liệu bạn gửi. Đừng dùng với hình người thật.
+- Mebo không nhận, không đọc, không lưu mật khẩu hay API key. Bạn đăng nhập trong CLI của hãng.
+
+## Tốn bao nhiêu
+
+Phép thử nhỏ (3 clip giả, hai bước đầu) với Claude: khoảng 0,6 USD tính theo giá API. Dự án nhiều clip tốn hơn; mỗi dự án có dòng token đã dùng. Chế độ **Tiết kiệm token** dùng model nhẹ cho các bước nhẹ.
+
+## Giới hạn đã biết
+
+- AI xem ảnh tĩnh, không nghe được tiếng và không thấy chuyển động. Bạn cần xem và nghe bản xem thử.
+- Mới chạy thật với một dự án, tới bản dựng thử đầu tiên. Các bước màu và xuất mới thử với clip giả ngắn.
+
+## Cho người sửa mã
+
+```powershell
+python -X utf8 tests/chay_het.py
+```
+
+Mỗi AI là một module, xem `mebo/bo_may.py`. Giấy phép MIT.

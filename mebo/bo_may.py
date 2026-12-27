@@ -1,0 +1,13 @@
+"""Chọn AI. Mỗi bộ máy là một module có: TEN, GOI, lenh, model, vao, dich, mo_dau, chuan_bi, kiem.
+Sự kiện của hãng nào cũng được `dich` về dạng stream-json của Claude Code, nên phần còn lại không cần biết đang dùng AI nào."""
+from . import antigravity, claude_code
+
+BO_MAY = {"claude": claude_code, "antigravity": antigravity}
+
+
+def chon(cd: dict):
+    return BO_MAY.get(cd.get("bo_may"), claude_code)
+
+
+def ma(cd: dict) -> str:
+    return cd["bo_may"] if cd.get("bo_may") in BO_MAY else "claude"

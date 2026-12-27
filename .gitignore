@@ -1,0 +1,10 @@
+thu-vien/
+__pycache__/
+.venv/
+*.bak*
+*.tam
+*.hong
+caidat.json
+NHAT-KY.md
+ho-so-nguoi-dung.md
+.env

@@ -1,0 +1,220 @@
+"""Gọi Claude Code chạy ngầm. Phần duy nhất biết cách gọi Claude."""
+import json
+import os
+import shutil
+import subprocess
+import threading
+from collections import deque
+from dataclasses import dataclass, field
+from pathlib import Path
+from typing import Callable
+
+from . import nhom
+from .caidat import duong_claude
+
+# Đủ cho quy trình, chốt sau lượt thử ngày 27/12/2026. Cho chạy python là quyền rộng,
+# nên source còn được kiểm dấu vân tay trước và sau mỗi lượt (dieuphoi.py).
+TEN, GOI = "Claude Code", "Claude"
+CONG_CU = "Skill,Read,Glob,Grep,Edit,Write,PowerShell,WebSearch"
+QUYEN = ["Skill", "Read", "Glob", "Grep", "WebSearch", "Edit(./**)", "PowerShell(python *)",
+         "PowerShell(ffmpeg *)", "PowerShell(ffprobe *)", "PowerShell(Get-ChildItem *)"]
+PLUGIN = ("auto-editor-31130", "superpowers")
+NANG = ("G3", "G4")  # dựng và màu cần model mạnh nhất
+_AN = subprocess.CREATE_NO_WINDOW
+
+
+def _plugin() -> list[str]:
+    tim = {}
+    ds = Path(os.environ["LOCALAPPDATA"]).glob("Claude-Data/claude_*/rpm/*/*/plugin_*/.claude-plugin/plugin.json")
+    for p in sorted(ds, key=lambda p: p.stat().st_mtime):
+        try:
+            ten = json.loads(p.read_text(encoding="utf-8-sig"))["name"]
+        except (ValueError, KeyError, OSError):
+            continue
+        if ten in PLUGIN:
+            tim[ten] = str(p.parent.parent)
+    return list(tim.values())
+
+
+def _goi_kem(cd: dict) -> Path | None:
+    """Quy trình đi kèm Mebo nằm trong một plugin; quy trình riêng của người dùng thì không."""
+    g = Path(cd["skill"]).parent.parent
+    return g if (g / ".claude-plugin/plugin.json").exists() else None
+
+
+def ten_skill(cd: dict) -> str:
+    return "/mebo:dung-video" if _goi_kem(cd) else "/dung-video"
+
+
+def _co_luat_rieng() -> bool:
+    """Người dùng có quy tắc quyền hoặc hook riêng thì phải nạp, dù tốn thêm token."""
+    f = Path(os.environ.get("CLAUDE_CONFIG_DIR") or Path.home() / ".claude") / "settings.json"
+    try:
+        d = json.loads(f.read_text(encoding="utf-8-sig"))
+        return bool(d.get("permissions") or d.get("hooks"))
+    except FileNotFoundError:
+        return False
+    except (ValueError, OSError, AttributeError):
+        return True
+
+
+def model(cd: dict, tu: str, den: str) -> str:
+    """Model cho một lượt làm từ giai đoạn `tu` đến hết `den`, chọn theo phần nặng nhất."""
+    nang = any(tu <= g <= den for g in NANG)
+    return "opus" if nang or cd.get("che_do") == "chat_luong" else "sonnet"
+
+
+def lenh(cd: dict, session_id: str | None, quy_uoc: Path, model: str | None = None) -> list[str]:
+    l = [duong_claude(cd) or "claude", "-p", "--output-format", "stream-json", "--verbose",
+         "--permission-mode", "dontAsk", "--strict-mcp-config", "--tools", CONG_CU,
+         "--append-system-prompt-file", str(quy_uoc), "--add-dir", str(cd["skill"])]
+    if g := _goi_kem(cd):
+        l += ["--plugin-dir", str(g)]
+        if not _co_luat_rieng():  # khỏi nạp mọi skill của tài khoản: bớt khoảng 5.000 token mỗi phiên
+            l += ["--setting-sources", "project"]
+    for p in _plugin():
+        l += ["--plugin-dir", p]
+    l += ["--allowedTools", ",".join(QUYEN)]
+    return l + (["--model", model] if model else []) + (["--resume", session_id] if session_id else [])
+
+
+def vao(nhan: str) -> bytes:
+    return nhan.encode("utf-8")
+
+
+def dich():
+    return lambda d: [d]
+
+
+def mo_dau(cd: dict) -> str:
+    return ten_skill(cd) + " "
+
+
+def chuan_bi(cd: dict, du_an: Path, quy_uoc: Path) -> None:
+    pass
+
+
+def kiem(cd: dict) -> list[dict]:
+    c = duong_claude(cd)
+    p = shutil.which(c) if c else None
+    kq = [{"ten": TEN, "dat": bool(p), "chi_tiet": p or "Chưa cài. Xem code.claude.com/docs"}]
+    if p:
+        r = subprocess.run([p, "auth", "status"], capture_output=True, timeout=30, creationflags=_AN)
+        co = b'"loggedIn": true' in r.stdout or b'"loggedIn":true' in r.stdout
+        kq.append({"ten": "Đăng nhập Claude", "dat": co, "chi_tiet": "Đã sẵn sàng" if co else "Chưa có. Đặt biến môi trường ANTHROPIC_API_KEY, hoặc mở claude trong terminal rồi làm theo hướng dẫn"})
+    return kq
+
+
+@dataclass
+class KetQua:
+    ma: int
+    session_id: str | None = None
+    loi: str | None = None  # chua_dang_nhap | het_han_muc | bi_dung | khong_mo_duoc | mat_phien | khac
+    van_ban: str = ""
+    bi_tu_choi: list = field(default_factory=list)
+    han_muc: dict = field(default_factory=dict)
+
+
+class Luot:
+    """Một lượt chạy. Lời nhắn đi qua stdin nên dấu, ngoặc và xuống dòng còn nguyên."""
+
+    def __init__(self, lenh: list[str], du_an: Path, loi_nhan: str, khi_co_su_kien: Callable[[dict], None],
+                 vao=vao, dich=dich):
+        self._lenh, self._du_an, self._nhan, self._bao = lenh, du_an, loi_nhan, khi_co_su_kien
+        self._vao, self._dich = vao, dich()
+        self._p, self._bi_dung, self._loi_mo = None, False, ""
+        self._phien, self._cuoi, self._han_muc, self._tu_choi = None, None, {}, False
+        self._err = deque(maxlen=20)
+        self._luong = []
+
+    def bat_dau(self) -> None:
+        try:
+            self._p = subprocess.Popen(self._lenh, cwd=self._du_an, stdin=subprocess.PIPE, stdout=subprocess.PIPE,
+                                       stderr=subprocess.PIPE, creationflags=_AN)
+            self._nhom = nhom.ganh(self._p)
+        except OSError as e:
+            self._loi_mo = str(e)
+            return
+        for ham in (self._doc_ra, self._doc_loi):
+            t = threading.Thread(target=ham, daemon=True)
+            t.start()
+            self._luong.append(t)
+        try:
+            self._p.stdin.write(self._vao(self._nhan))
+            self._p.stdin.close()
+        except OSError:
+            pass  # chương trình thoát sớm; lỗi thật nằm ở kết quả
+
+    def _doc_loi(self):
+        for b in self._p.stderr:
+            self._err.append(b.decode("utf-8", "replace").strip())
+
+    def _doc_ra(self):
+        for b in self._p.stdout:
+            try:
+                d = json.loads(b.decode("utf-8", "replace"))
+            except ValueError:
+                continue
+            for x in self._dich(d) if isinstance(d, dict) else ():
+                self._nhan_su_kien(x)
+
+    def _nhan_su_kien(self, d: dict) -> None:
+        self._phien = d.get("session_id") or self._phien
+        if d.get("type") == "rate_limit_event":
+            i = d.get("rate_limit_info") or {}
+            self._han_muc = i.get("unifiedWindows") or self._han_muc
+            self._tu_choi = i.get("status") == "rejected"
+        elif d.get("type") == "result":
+            self._cuoi = d
+        try:
+            self._bao(d)
+        except Exception:  # giao diện lỗi không được làm hỏng lượt chạy
+            pass
+
+    def dung(self) -> None:
+        if self._p and self._p.poll() is None:
+            self._bi_dung = True
+            nhom.tat(self._nhom)
+
+    def cho(self) -> KetQua:
+        if not self._p:
+            return KetQua(-1, loi="khong_mo_duoc", van_ban=self._loi_mo)
+        ma = self._p.wait()
+        nhom.dong(self._nhom)
+        for t in self._luong:
+            t.join(5)
+        for ong in (self._p.stdout, self._p.stderr):
+            ong.close()
+        c = self._cuoi or {}
+        chu = str(c.get("result") or "") or "\n".join(self._err)
+        if self._bi_dung:
+            loi = "bi_dung"
+        elif c and not c.get("is_error"):
+            loi = None
+        elif c.get("startup_failure_reason") == "resume_target_not_found":
+            loi = "mat_phien"
+        elif c.get("api_error") == "no_credential":
+            loi = "chua_dang_nhap"
+        elif self._tu_choi:
+            loi = "het_han_muc"
+        else:
+            loi = "khac"
+        return KetQua(ma, self._phien, loi, chu, c.get("permission_denials") or [], self._han_muc)
+
+
+def mo_ta(d: dict) -> str | None:
+    """Một dòng nhật ký dễ đọc cho người dùng; None nếu không đáng hiện."""
+    if d.get("type") != "assistant":
+        return None
+    dong = []
+    for c in (d.get("message") or {}).get("content") or []:
+        if c.get("type") == "text" and c.get("text", "").strip():
+            dong.append(c["text"].strip())
+        elif c.get("type") == "tool_use":
+            i, t = c.get("input") or {}, c.get("name")
+            ten = Path(str(i.get("file_path") or "")).name
+            dong.append({"Read": f"Đọc {ten}", "Write": f"Ghi {ten}", "Edit": f"Sửa {ten}",
+                         "PowerShell": str(i.get("description") or i.get("command") or "Chạy lệnh"),
+                         "Skill": f"Nạp skill {i.get('skill', '')}", "WebSearch": f"Tìm: {i.get('query', '')}",
+                         "Glob": "Tìm file", "Grep": "Tìm trong file"}.get(t, str(t)))
+    return "\n".join(dong) or None

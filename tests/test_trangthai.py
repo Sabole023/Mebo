@@ -1,0 +1,113 @@
+import json
+import os
+import tempfile
+import time
+import unittest
+from pathlib import Path
+
+from mebo import trangthai as tt
+
+TOT = {"cong": "G2", "trang_thai": "cho_duyet", "tom_tat": "Đủ cảnh", "xem": [],
+       "cau_hoi": [{"id": "q1", "hoi": "Chọn?", "lua_chon": ["A", "B"], "de_xuat": 0, "ly_do": "vì"}]}
+
+
+class TrangThai(unittest.TestCase):
+    def setUp(self):
+        self.goc = Path(self.enterContext(tempfile.TemporaryDirectory()))
+        self.da = self.goc / "001_ChuyenDiHue_271226"
+        (self.da / "Project/Docs/app").mkdir(parents=True)
+        self.f = self.da / "Project/Docs/app/cho-duyet.json"
+
+    def viet(self, **d):
+        self.f.write_text(json.dumps({**TOT, **d}, ensure_ascii=False), encoding="utf-8")
+
+    def loi(self, tu_luc=0):
+        with self.assertRaises(tt.KetQuaLoi) as c:
+            tt.doc_cho_duyet(self.da, tu_luc)
+        return str(c.exception)
+
+    def test_ghi_doc_lai(self):
+        d = {**tt.doc(self.da), "giai_doan": "G3", "thong_bao": "Đang dựng"}
+        tt.ghi(self.da, d)
+        self.assertEqual(tt.doc(self.da), d)
+
+    def test_doc_ket_qua_tot(self):
+        self.viet()
+        self.assertEqual(tt.doc_cho_duyet(self.da, 0)["tom_tat"], "Đủ cảnh")
+
+    def test_file_cu_bi_tu_choi(self):
+        self.viet()
+        os.utime(self.f, (time.time() - 60,) * 2)
+        self.loi(time.time() - 30)
+
+    def test_thieu_file(self):
+        self.loi()
+
+    def test_sai_json(self):
+        self.f.write_text("{hong", encoding="utf-8")
+        self.loi()
+
+    def test_khong_phai_object(self):
+        self.f.write_text("[]", encoding="utf-8")
+        self.loi()
+
+    def test_trang_thai_la(self):
+        self.viet(trang_thai="ok")
+        self.loi()
+
+    def test_cong_la(self):
+        self.viet(cong="G9")
+        self.loi()
+
+    def test_cau_hoi_thieu_noi_dung(self):
+        self.viet(cau_hoi=[{"id": "q1"}])
+        self.loi()
+
+    def test_de_xuat_ngoai_danh_sach_thi_bo(self):
+        self.viet(cau_hoi=[{**TOT["cau_hoi"][0], "de_xuat": 7}])
+        self.assertIsNone(tt.doc_cho_duyet(self.da, 0)["cau_hoi"][0]["de_xuat"])
+
+    def test_file_xem_khong_ton_tai(self):
+        self.viet(xem=["Export/Preview/a.mp4"])
+        d = tt.doc_cho_duyet(self.da, 0)
+        self.assertEqual((d["xem"], d["thieu_file"]), ([], ["Export/Preview/a.mp4"]))
+
+    def test_xem_ngoai_du_an(self):
+        (self.goc / "x.txt").touch()
+        self.viet(xem=["../x.txt"])
+        d = tt.doc_cho_duyet(self.da, 0)
+        self.assertEqual((d["xem"], d["thieu_file"]), ([], ["../x.txt"]))
+
+    def test_bao_xong_ma_khong_co_ban_cuoi(self):
+        self.viet(cong="G5", trang_thai="xong")
+        self.assertIn("bản cuối", self.loi())
+
+    def test_bao_xong_co_ban_cuoi(self):
+        p = self.da / "Export/Final"
+        p.mkdir(parents=True)
+        (p / "a.mp4").write_bytes(b"x")
+        self.viet(cong="G5", trang_thai="xong")
+        self.assertEqual(tt.doc_cho_duyet(self.da, 0)["trang_thai"], "xong")
+
+    def test_danh_sach(self):
+        for t in ("_ThuVien", "Backup", "002_Cu_010126"):
+            (self.goc / t).mkdir()
+        self.assertEqual([x["ten"] for x in tt.danh_sach(self.goc)], ["002_Cu_010126", "001_ChuyenDiHue_271226"])
+
+    def test_khoi_phuc(self):
+        b = self.goc / "002_B_271226"
+        b.mkdir()
+        tt.ghi(self.da, {**tt.doc(self.da), "trang_thai": "dang_chay"})
+        tt.ghi(b, {**tt.doc(b), "trang_thai": "cho_duyet"})
+        tt.khoi_phuc(self.goc)
+        self.assertEqual((tt.doc(self.da)["trang_thai"], tt.doc(b)["trang_thai"]), ("tam_dung", "cho_duyet"))
+
+    def test_du_an_ngoai_app_khong_bi_ghi_gi(self):
+        c = self.goc / "003_Ngoai_271226"
+        c.mkdir()
+        tt.khoi_phuc(self.goc)
+        self.assertEqual(list(c.iterdir()), [])
+
+
+if __name__ == "__main__":
+    unittest.main()

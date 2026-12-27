@@ -1,0 +1,177 @@
+import http.client
+import json
+import os
+import subprocess
+import sys
+import tempfile
+import time
+import unittest
+from pathlib import Path
+from unittest import mock
+from urllib.parse import quote, urlsplit
+
+from mebo import mayphat, trangthai
+from mebo.api import Api
+from tests.test_claude_code import con_song
+
+GOC_APP = Path(__file__).parent.parent
+GIA = [sys.executable, "-X", "utf8", str(Path(__file__).with_name("claude_gia.py"))]
+
+
+class Nen(unittest.TestCase):
+    def setUp(self):
+        self.t = Path(self.enterContext(tempfile.TemporaryDirectory()))
+        self.goc = self.t / "goc"
+        self.goc.mkdir()
+        self.src = self.t / "Cảnh 1.mp4"
+        self.src.write_bytes(b"goc")
+        (self.t / "caidat.json").write_text(json.dumps({"goc": str(self.goc)}), encoding="utf-8")
+        self.api = Api(self.t / "caidat.json", tao_lenh=lambda cd, ss, q, m: GIA)
+        self.b = {"ten": "Huế", "phan_mem": "Premiere", "muc_duyet": 6, "the_loai": "vlog", "noi_dang": "TikTok",
+                  "ty_le": "9:16", "thoi_luong": "60s", "source": [str(self.src)], "da_sao_luu": True, "thuong_mai": False}
+
+    def tao(self):
+        r = self.api.goi("tao", {"b": self.b})
+        self.assertTrue(r["ok"], r)
+        return r["du_lieu"]
+
+
+class TestCaiDat(Nen):
+    def test_doi_bo_may(self):
+        cd = {"skill": str(GOC_APP / "quy-trinh/skills/dung-video"), "thu_vien": str(self.t)}
+        self.assertFalse(self.api.goi("luu_cai_dat", {"cd": {**cd, "bo_may": "la"}})["ok"])
+        self.assertTrue(self.api.goi("luu_cai_dat", {"cd": {**cd, "bo_may": "antigravity"}})["ok"])
+        self.assertEqual(self.api.dp.bm.__name__, "mebo.antigravity")
+        ten = [x["ten"] for x in self.api.goi("kiem_tra_may", {})["du_lieu"]]
+        self.assertTrue("Antigravity CLI" in ten and "Quyền chạy lệnh của Antigravity" in ten and "Claude Code" not in ten)
+
+
+class TestApi(Nen):
+    def test_loi_la_cau_tieng_viet(self):
+        r = self.api.goi("tao", {"b": {}})
+        self.assertFalse(r["ok"])
+        self.assertIn("Brief còn thiếu", r["loi"])
+
+    def test_ham_khong_cho_phep(self):
+        for h in ("goi", "__init__", "_du_an", "khong_co"):
+            self.assertFalse(self.api.goi(h, {})["ok"])
+
+    def test_tham_so_sai(self):
+        self.assertFalse(self.api.goi("danh_sach", {"la": 1})["ok"])
+
+    def test_ten_du_an_la_bi_tu_choi(self):
+        (self.t / "x").mkdir()
+        for ten in ("../x", "", ".", "001_KhongCo_271226"):
+            self.assertFalse(self.api.goi("du_an", {"ten": ten})["ok"])
+
+    def test_du_an_vua_tao(self):
+        d = self.api.goi("du_an", {"ten": self.tao()})["du_lieu"]
+        self.assertEqual((d["trang_thai"], d["giai_doan"], d["video"], d["brief"]["ten"]), ("moi", "G0", [], "Huế"))
+
+    def test_doc_chu_chi_trong_du_an(self):
+        ten = self.tao()
+        self.assertIn("Brief: Huế", self.api.goi("doc_chu", {"ten": ten, "duong_dan": "Project/Docs/brief.md"})["du_lieu"])
+        (self.t / "mat.txt").write_text("x")
+        for x in ("../../mat.txt", str(self.t / "mat.txt"), "Project/Docs/vedit.py"):
+            self.assertFalse(self.api.goi("doc_chu", {"ten": ten, "duong_dan": x})["ok"], x)
+
+    def test_cho_doi_bao_ngay_khi_co_thay_doi(self):
+        v = self.api.goi("cho_doi", {"v": -1})["du_lieu"]["v"]
+        self.api._doi()
+        t = time.time()
+        self.assertNotEqual(self.api.goi("cho_doi", {"v": v})["du_lieu"]["v"], v)
+        self.assertLess(time.time() - t, 1)
+
+    def test_doi_goc_khi_dang_chay_bi_tu_choi(self):
+        ten = self.tao()
+        with mock.patch.dict(os.environ, GIA="ngu"):
+            self.api.goi("chay", {"ten": ten})
+        self.assertFalse(self.api.goi("luu_cai_dat", {"cd": {"goc": str(self.t)}})["ok"])
+        self.api.goi("tam_dung", {"ten": ten})
+        self.api.dp.cho()
+
+    def test_luu_cai_dat_folder_khong_co(self):
+        r = self.api.goi("luu_cai_dat", {"cd": {"goc": str(self.t / "khong")}})
+        self.assertFalse(r["ok"])
+        self.assertEqual(self.api.cd["goc"], str(self.goc))
+
+
+class TestMayPhat(Nen):
+    def setUp(self):
+        super().setUp()
+        self.ten = self.tao()
+        self.mp4 = self.goc / self.ten / "Export/Preview/bản 1.mp4"
+        self.mp4.write_bytes(bytes(range(256)) * 4)
+        self.url, dong = mayphat.mo(self.api, GOC_APP / "ui")
+        self.addCleanup(dong)
+        u = urlsplit(self.url)
+        self.cong, self.ma = u.port, u.path.split("/")[1]
+        self.assertEqual(u.hostname, "127.0.0.1")
+
+    def goi(self, duong, cach="GET", than=None, **h):
+        c = http.client.HTTPConnection("127.0.0.1", self.cong, timeout=5)
+        self.addCleanup(c.close)
+        c.request(cach, duong, than, h)
+        r = c.getresponse()
+        return r, r.read()
+
+    def video(self, ma=None, duoi="Export/Preview/bản 1.mp4"):
+        return f"/{ma or self.ma}/du-an/{self.ten}/{quote(duoi)}"
+
+    def test_range(self):
+        r, b = self.goi(self.video(), Range="bytes=0-99")
+        self.assertEqual((r.status, len(b), r.headers["Content-Range"]), (206, 100, "bytes 0-99/1024"))
+        r, b = self.goi(self.video(), Range="bytes=1000-")
+        self.assertEqual((r.status, b), (206, self.mp4.read_bytes()[1000:]))
+        r, b = self.goi(self.video(), Range="bytes=-10")
+        self.assertEqual(b, self.mp4.read_bytes()[-10:])
+        self.assertEqual(self.goi(self.video(), Range="bytes=5000-")[0].status, 416)
+
+    def test_ca_file(self):
+        r, b = self.goi(self.video())
+        self.assertEqual((r.status, len(b), r.headers["Accept-Ranges"]), (200, 1024, "bytes"))
+
+    def test_thieu_ma(self):
+        self.assertEqual(self.goi(self.video(ma="sai"))[0].status, 403)
+
+    def test_ra_ngoai_du_an(self):
+        (self.goc / "x.mp4").write_bytes(b"x")
+        for d in ("..%2fx.mp4", "../x.mp4", "..%5cx.mp4"):
+            self.assertIn(self.goi(f"/{self.ma}/du-an/{self.ten}/{d}")[0].status, (403, 404))
+
+    def test_duoi_la(self):
+        self.assertEqual(self.goi(self.video(duoi="Project/Docs/vedit.py"))[0].status, 403)
+
+    def test_host_la(self):
+        self.assertEqual(self.goi(self.video(), Host="evil.example")[0].status, 403)
+
+    def test_goi_ham(self):
+        r, b = self.goi(f"/{self.ma}/api/danh_sach", "POST", b"{}", **{"X-Mebo": "1", "Content-Type": "application/json"})
+        self.assertEqual(json.loads(b)["du_lieu"][0]["ten"], self.ten)
+
+    def test_goi_ham_thieu_dau_hieu(self):
+        self.assertEqual(self.goi(f"/{self.ma}/api/danh_sach", "POST", b"{}")[0].status, 403)
+
+    def test_trang_co_chinh_sach_noi_dung(self):
+        r, b = self.goi(f"/{self.ma}/ui/index.html")
+        self.assertEqual(r.status, 200)
+        self.assertIn("default-src 'none'", r.headers["Content-Security-Policy"])
+
+
+class TatDotNgot(Nen):
+    def test_claude_tat_theo_app(self):
+        da = self.t / "da"
+        da.mkdir()
+        ma = ("import os,sys,time\nfrom pathlib import Path\nfrom mebo.claude_code import Luot\n"
+              f"l=Luot({GIA!r},{str(da)!r},'x',lambda d:None);l.bat_dau()\nf=Path({str(da / 'pid_con.txt')!r})\n"
+              "t=time.time()+10\nwhile not(f.exists() and f.read_text()) and time.time()<t: time.sleep(.05)\nos._exit(1)")
+        subprocess.run([sys.executable, "-c", ma], cwd=GOC_APP, env={**os.environ, "GIA": "ngu"}, timeout=20)
+        pid = int((da / "pid_con.txt").read_text())
+        het = time.time() + 3
+        while con_song(pid) and time.time() < het:
+            time.sleep(0.05)
+        self.assertFalse(con_song(pid))
+
+
+if __name__ == "__main__":
+    unittest.main()

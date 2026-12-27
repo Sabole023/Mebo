@@ -1,0 +1,221 @@
+"""Các hàm giao diện được phép gọi. Mọi hàm trả {"ok", "du_lieu" | "loi"}."""
+import subprocess
+import threading
+import traceback
+from pathlib import Path
+
+from . import bo_may, brief, caidat, capnhat, dieuphoi, ghichu, source, token_dem, trangthai
+
+HAM = {"cau_hinh", "danh_sach", "du_an", "kiem_brief", "dem_source", "tao", "chay", "tam_dung", "tra_loi", "hoi",
+       "duyet_source", "dua_ve", "them_ghi_chu", "xoa_ghi_chu", "gui_ghi_chu", "doc_chu", "hien_file",
+       "chon_file", "chon_folder", "kiem_tra_may", "ban_moi", "cap_nhat", "luu_cai_dat", "cho_doi", "dong_app"}
+GOC = Path(__file__).resolve().parent.parent
+CHU = (".md", ".csv", ".txt")
+
+
+class LoiApi(Exception):
+    pass
+
+
+class Api:
+    def __init__(self, f_cai_dat: Path, tao_lenh=None):
+        self._f, self._tao_lenh = Path(f_cai_dat), tao_lenh
+        self.cd = caidat.doc(self._f)
+        caidat.tao_ho_so(self.cd["skill"])
+        self.dp = dieuphoi.DieuPhoi(self.cd, self._doi, tao_lenh)
+        self.cua_so, self.dang_thoat = None, False  # mebo.pyw gắn cửa sổ vào
+        self._v, self._tin, self._cho = 0, [], threading.Condition()
+        if Path(self.cd["goc"]).is_dir():
+            trangthai.khoi_phuc(self.cd["goc"])
+
+    # --- Cổng gọi ---
+    def goi(self, ham: str, ts: dict) -> dict:
+        if ham not in HAM or not isinstance(ts, dict):
+            return {"ok": False, "loi": "Lệnh không hợp lệ"}
+        try:
+            return {"ok": True, "du_lieu": getattr(self, ham)(**ts)}
+        except (dieuphoi.LoiDieuPhoi, source.LoiSource, LoiApi) as e:
+            return {"ok": False, "loi": str(e)}
+        except Exception as e:
+            traceback.print_exc()
+            return {"ok": False, "loi": f"Có lỗi ngoài dự kiến: {e}"}
+
+    def _doi(self) -> None:
+        with self._cho:
+            self._v += 1
+            self._cho.notify_all()
+
+    def bao(self, loai: str, du_lieu=None) -> None:
+        with self._cho:
+            self._v += 1
+            self._tin = [*self._tin, {"v": self._v, "loai": loai, "du_lieu": du_lieu}][-20:]
+            self._cho.notify_all()
+
+    def cho_doi(self, v: int) -> dict:
+        """Chờ tới khi có thay đổi, nhờ vậy giao diện không phải hỏi liên tục."""
+        with self._cho:
+            self._cho.wait_for(lambda: self._v != v, timeout=0 if v < 0 else 25)
+            dang = self.dp.dang_chay
+            return {"v": self._v, "tin": [t for t in self._tin if v >= 0 and t["v"] > v],
+                    "dang_chay": dang.name if dang else None, "han_muc": self.dp.han_muc}
+
+    # --- Dự án ---
+    def folder(self, ten: str) -> Path | None:
+        goc = Path(self.cd["goc"])
+        return next((goc / d["ten"] for d in trangthai.danh_sach(goc) if d["ten"] == ten), None) if goc.is_dir() else None
+
+    def _du_an(self, ten: str) -> Path:
+        if not (p := self.folder(ten)):
+            raise LoiApi("Không thấy dự án này")
+        return p
+
+    def _file(self, ten: str, duong_dan: str) -> Path:
+        goc = self._du_an(ten).resolve()
+        p = (goc / duong_dan).resolve()
+        if not p.is_relative_to(goc) or not p.exists():
+            raise LoiApi("Không thấy file này trong dự án")
+        return p
+
+    def cau_hinh(self) -> dict:
+        return {"truong": brief.TRUONG, "giai_doan": dieuphoi.TEN, "cd": self.cd, "ai": self.dp.bm.GOI}
+
+    def danh_sach(self) -> list[dict]:
+        goc = Path(self.cd["goc"])
+        if not goc.is_dir():
+            raise LoiApi(f"Không thấy ổ gốc dự án {goc}. Kiểm tra trong Cài đặt")
+        return trangthai.danh_sach(goc)
+
+    def du_an(self, ten: str) -> dict:
+        da, b = self._du_an(ten), None
+        t, b = trangthai.doc(da), self.dp.brief(da)
+
+        def liet(mau, duoi):
+            fs = [p for m in mau for p in da.glob(m) if p.suffix.lower() in duoi]
+            return [p.relative_to(da).as_posix() for p in sorted(fs, key=lambda p: p.stat().st_mtime, reverse=True)]
+        bang = None
+        if t["giai_doan"] == "G1" and t["trang_thai"] == "cho_duyet":
+            try:
+                bang = source.xem_bang(da, b.get("source") or [])
+            except source.LoiSource as e:
+                bang = {"loi": str(e)}
+        return {**{k: t[k] for k in ("giai_doan", "trang_thai", "thong_bao", "ket_qua", "muc_duyet", "luot_bat_dau")},
+                "ten": ten, "brief": b, "bang": bang, "token": token_dem.bang(da), "da_di_chuyen": bool(source._nhat_ky(da)),
+                "di_chuyen_du": source.da_di_chuyen(da) if (da / "Project/Docs/bang.csv").exists() else False,
+                "video": liet(["Export/Preview/*", "Export/Final/*"], (".mp4",)),
+                "timeline": liet(["Project/PR/*", "Project/DR/*"], (".xml", ".otio", ".prproj")),
+                "ghi_chu": ghichu.tat_ca(da), "hoi_dap": self.dp.hoi_dap(da),
+                "nhat_ky": list(self.dp.nhat_ky.get(ten, []))}
+
+    def kiem_brief(self, b: dict) -> list[str]:
+        return brief.thieu(b)
+
+    def dem_source(self, duong_dan: list[str]) -> dict:
+        return source.dem(duong_dan, Path(self.cd["goc"]))
+
+    def tao(self, b: dict) -> str:
+        return self.dp.tao(b).name
+
+    def chay(self, ten: str):
+        self.dp.chay(self._du_an(ten))
+
+    def tam_dung(self, ten: str):
+        self.dp.tam_dung(self._du_an(ten))
+
+    def tra_loi(self, ten: str, tra_loi: dict, them: str = "", duyet: bool = True):
+        self.dp.tra_loi(self._du_an(ten), tra_loi, them, duyet)
+
+    def hoi(self, ten: str, chu: str):
+        self.dp.hoi(self._du_an(ten), chu)
+
+    def duyet_source(self, ten: str, xac_nhan: bool = False) -> int:
+        n = self.dp.duyet_source(self._du_an(ten), xac_nhan)
+        self._doi()
+        return n
+
+    def dua_ve(self, ten: str) -> int:
+        n = self.dp.dua_ve(self._du_an(ten))
+        self._doi()
+        return n
+
+    # --- Ghi chú ---
+    def them_ghi_chu(self, ten: str, video: str, giay: float, loi: str) -> dict:
+        try:
+            g = ghichu.them(self._du_an(ten), video, giay, loi)
+        except ValueError as e:
+            raise LoiApi(str(e)) from None
+        self._doi()
+        return g
+
+    def xoa_ghi_chu(self, ten: str, id: str):
+        ghichu.xoa(self._du_an(ten), id)
+        self._doi()
+
+    def gui_ghi_chu(self, ten: str):
+        self.dp.gui_ghi_chu(self._du_an(ten))
+
+    # --- File ---
+    def doc_chu(self, ten: str, duong_dan: str) -> str:
+        p = self._file(ten, duong_dan)
+        if p.suffix.lower() not in CHU:
+            raise LoiApi("Chỉ đọc được file chữ ở đây")
+        with open(p, encoding="utf-8-sig", errors="replace") as f:
+            return f.read(200_000)
+
+    def hien_file(self, ten: str, duong_dan: str = "."):
+        p = self._file(ten, duong_dan)
+        subprocess.Popen(f'explorer "{p}"' if p.is_dir() else f'explorer /select,"{p}"')
+
+    def _hop_thoai(self, kieu: str, nhieu: bool) -> list[str]:
+        if not self.cua_so:
+            raise LoiApi("Chỉ chọn được file khi mở bằng cửa sổ app")
+        import webview
+        return list(self.cua_so.create_file_dialog(webview.FileDialog[kieu], allow_multiple=nhieu) or [])
+
+    def chon_file(self, nhieu: bool = True) -> list[str]:
+        return self._hop_thoai("OPEN", nhieu)
+
+    def chon_folder(self) -> list[str]:
+        return self._hop_thoai("FOLDER", False)
+
+    # --- Máy ---
+    def kiem_tra_may(self) -> list[dict]:
+        return bo_may.chon(self.cd).kiem(self.cd) + caidat.kiem_tra(self.cd)
+
+    def ban_moi(self) -> str | None:
+        return capnhat.ban_moi(GOC)
+
+    def cap_nhat(self) -> str:
+        if self.dp.dang_chay:
+            raise LoiApi("Chờ AI làm xong rồi hãy cập nhật")
+        try:
+            return capnhat.cap_nhat(GOC)
+        except capnhat.LoiCapNhat as e:
+            raise LoiApi(str(e)) from None
+
+    def luu_cai_dat(self, cd: dict):
+        if self.dp.dang_chay:
+            raise LoiApi("Chờ Claude làm xong hoặc tạm dừng rồi mới đổi cài đặt")
+        moi = {**self.cd, **{k: str(v).strip() for k, v in cd.items() if k in caidat.MAC_DINH}}
+        if moi["bo_may"] not in bo_may.BO_MAY:
+            raise LoiApi("AI này chưa được hỗ trợ")
+        if moi["che_do"] not in ("tiet_kiem", "chat_luong"):
+            raise LoiApi("Chế độ chạy không hợp lệ")
+        for k in ("goc", "thu_vien", "skill"):
+            if not Path(moi[k]).is_dir():
+                raise LoiApi(f"Không thấy folder: {moi[k]}")
+        caidat.ghi(self._f, moi)
+        self.cd = moi
+        self.dp = dieuphoi.DieuPhoi(moi, self._doi, self._tao_lenh)
+        self._doi()
+
+    def dong_app(self, kieu: str):
+        if not self.cua_so:
+            return
+        if kieu == "thu_nho":
+            self.cua_so.minimize()
+        elif kieu == "thoat":
+            self.dang_thoat = True
+            if self.dp.dang_chay:
+                self.dp.tam_dung(self.dp.dang_chay)
+                self.dp.cho()
+            self.cua_so.destroy()

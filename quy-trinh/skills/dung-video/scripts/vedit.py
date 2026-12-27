@@ -1,0 +1,486 @@
+"""vedit.py - scan | soi | prep | convert | card | beat | lut | build | preview | match | export | pace | qc   (Python 3.10+, FFmpeg 5.1+)
+pip install opentimelineio otio-fcp-adapter pillow numpy"""
+import argparse, csv, hashlib, json, os, re, shutil, statistics, subprocess as sp, sys, tempfile
+from concurrent.futures import ThreadPoolExecutor
+from fractions import Fraction
+from pathlib import Path, PureWindowsPath
+from types import SimpleNamespace
+
+VID = {".mp4", ".mov", ".mkv", ".mxf", ".avi", ".mts", ".m4v", ".webm"}
+AUD = {".wav", ".mp3", ".m4a", ".aac", ".flac"}
+SYNC = "aresample=async=1:first_pts=0"  # tieng bat dau muon hon hinh thi chen lang, khong keo som len
+CLEAN = {  # cot clean: lam sach tieng. Moi do bang so, chua co ai nghe xac nhan
+    "nhe": "highpass=f=100,afftdn=nr=12:nf=-32:tn=1,lowpass=f=9000,acompressor=threshold=-26dB:ratio=3:attack=5:release=150",
+    "san": "highpass=f=150,afftdn=nr=20:nf=-30:tn=1,lowpass=f=4500",
+    "xa": "highpass=f=180,afftdn=nr=18:nf=-30:tn=1,lowpass=f=3500,acompressor=threshold=-30dB:ratio=4:attack=5:release=200,aecho=0.8:0.7:70|160:0.35|0.2"}
+
+def run(cmd, cwd=None):
+    r = sp.run([str(c) for c in cmd], capture_output=True, text=True, encoding="utf-8", errors="replace", cwd=cwd)
+    if r.returncode: sys.exit(f"LOI: {' '.join(map(str, cmd))[:400]}\n{r.stderr[-1500:]}")
+    return r.stdout, r.stderr
+
+def ff(*a, cwd=None): return run(["ffmpeg", "-hide_banner", "-nostdin", "-y", *a], cwd)
+
+def rate(s):  # 29.97 -> 30000/1001
+    f = Fraction(str(s)); n = round(f)
+    return Fraction(n * 1000, 1001) if n and abs(f - Fraction(n * 1000, 1001)) < Fraction(1, 200) else f
+
+def probe(p):
+    j = json.loads(run(["ffprobe", "-v", "error", "-show_streams", "-show_format", "-of", "json", p])[0])
+    v = next((s for s in j["streams"] if s["codec_type"] == "video" and not s["disposition"].get("attached_pic")), None)
+    a = next((s for s in j["streams"] if s["codec_type"] == "audio"), None)
+    d = dict(dur=float(j["format"].get("duration", 0)), v=v, a=a, tc="", fps=None, w=0, h=0, rot=0, vfr=False)
+    tags = j["format"].get("tags", {}); m = re.search(r"src_fps=([\d.]+)", tags.get("comment", ""))
+    d["src"] = float(m[1]) if m else None; d["made"] = tags.get("com.apple.quicktime.creationdate") or tags.get("creation_time", "")
+    for s in [j["format"], *j["streams"]]: d["tc"] = d["tc"] or s.get("tags", {}).get("timecode", "")
+    if v:
+        avg = Fraction(v["avg_frame_rate"]) if not v["avg_frame_rate"].endswith("/0") else Fraction(0)
+        r = Fraction(v["r_frame_rate"])
+        d.update(w=v["width"], h=v["height"], fps=rate(avg or r), vfr=bool(avg) and abs(avg - r) / r > 0.001)
+        d["rot"] = next((int(x["rotation"]) for x in v.get("side_data_list", []) if "rotation" in x), 0)
+        if d["rot"] % 180: d["w"], d["h"] = d["h"], d["w"]
+    return d
+
+def tenbit(v): return bool(re.search(r"(10|12)(le|be)", v.get("pix_fmt", "")))
+
+def flags(d, fps=None):
+    v, out = d["v"], []
+    if not v: return out
+    if v["codec_name"] == "h264" and (tenbit(v) or "422" in v["pix_fmt"] or "444" in v["pix_fmt"]): out.append("CONVERT:h264-10bit/422")
+    if v["codec_name"] == "hevc" and "420" not in v["pix_fmt"]: out.append("CONVERT:hevc-422/444")
+    if v["codec_name"] in ("av1", "vp9"): out.append("CHECK:" + v["codec_name"])
+    if d["vfr"]: out.append("CONVERT:vfr")
+    if fps and d["fps"] < fps * Fraction(9, 10): out.append("LOWFPS")
+    if fps and d["fps"] != fps: out.append(f"CONVERT:fps {float(d['fps']):.3f}")
+    if v.get("color_transfer") in ("arib-std-b67", "smpte2084"): out.append("HDR:" + v["color_transfer"])
+    if not d["a"]: out.append("no-audio")
+    return out
+
+def bang9(p, tu, dai, o, out):
+    """Anh 3x3 tu 9 moc trong doan [tu, tu + dai], moi o rong `o`. Tra ve stderr co so do mo."""
+    ins = [x for k in range(9) for x in ("-ss", f"{tu + dai * (k + .4) / 9:.3f}", "-i", p)]
+    fc = "".join(f"[{k}:v:0]trim=end_frame=1,setpts=PTS-STARTPTS,scale=426:-2,setsar=1,format=yuvj420p[s{k}];" for k in range(9))
+    nho = "" if o == 426 else f",scale={3 * o}:-2"  # do blur truoc khi thu nho, de so duoc voi cac lan quet cu
+    return ff(*ins, "-filter_complex", fc + "".join(f"[s{k}]" for k in range(9)) + "concat=n=9,blurdetect,tile=3x3" + nho, "-frames:v", 1, out)[1]
+
+def soi(o):
+    """Nhin ky mot clip: 9 khung co lon trong doan --tu den --den."""
+    d = probe(Path(o.file)); den = o.den or d["dur"]
+    if not d["v"] or not 0 <= o.tu < den <= d["dur"] + .1: sys.exit(f"LOI: can 0 <= --tu < --den <= {d['dur']:.2f} va file phai co hinh")
+    Path(o.out).parent.mkdir(parents=True, exist_ok=True); bang9(Path(o.file), o.tu, den - o.tu, 426, o.out)
+    print("anh:", o.out)
+
+def scan(o):
+    out = Path(o.out); (out / "sheets").mkdir(parents=True, exist_ok=True)
+    def one(job):
+        i, p = job
+        try: d = probe(p)
+        except SystemExit: return dict(file=p, flags="BROKEN")
+        r = dict(file=p, sec=round(d["dur"], 2), w=d["w"], h=d["h"], fps=round(float(d["fps"] or 0), 3), tc=d["tc"], made=d["made"],
+                 mb=round(p.stat().st_size / 1e6, 1), flags=" ".join(flags(d, rate(o.fps) if o.fps else None)))
+        if d["v"]:  # nhay toi 9 moc, khong giai ma ca clip
+            r.update(codec=d["v"]["codec_name"], pix=d["v"].get("pix_fmt"), transfer=d["v"].get("color_transfer", "?"))
+            sheet = out / "sheets" / f"{i:04d}_{p.stem}.jpg"
+            try:
+                e = bang9(p, 0, d["dur"], o.o, sheet)
+                m = re.findall(r"blur mean: ([\d.]+)", e); r.update(blur=m[-1] if m else "", sheet=sheet.name)
+            except SystemExit: r["flags"] += " NO-SHEET"
+        return r
+    files = sorted(x for x in Path(o.src).rglob("*") if x.suffix.lower() in VID | AUD and out.resolve() not in x.resolve().parents)
+    with ThreadPoolExecutor(4) as ex: rows = list(ex.map(one, enumerate(files, 1)))
+    cols = "file sec w h fps codec pix transfer tc made mb blur flags sheet rotate tag take verdict reason".split()
+    with open(out / "inventory.csv", "w", newline="", encoding="utf-8-sig") as f:
+        w = csv.DictWriter(f, cols); w.writeheader(); w.writerows(rows)
+    print(f"{len(rows)} file, {sum(r.get('sec', 0) for r in rows)/60:.1f} phut ->", out / "inventory.csv")
+
+def convert(o):
+    d = probe(o.file); fps = rate(o.fps); cut = (["-ss", o.start] if o.start else []) + (["-to", o.end] if o.end else [])
+    out = Path(o.out)
+    if out.resolve() == Path(o.file).resolve(): sys.exit("LOI: khong ghi de file goc")
+    if d["v"] and (tenbit(d["v"]) or o.dnx):
+        c = ["-c:v", "dnxhd", "-profile:v", "dnxhr_hqx", "-pix_fmt", "yuv422p10le"]
+    else: c = ["-c:v", "libx264", "-crf", 16, "-preset", "fast", "-g", 15, "-pix_fmt", "yuv420p"]
+    W, H = map(int, o.fill.split("x")) if o.fill else (d["w"], d["h"]) if not o.rotate % 180 else (d["h"], d["w"])
+    f = f"{W}:{H}" if o.fill or o.zoom > 1 else ""; big = f"{round(W * o.zoom)}:{round(H * o.zoom)}"
+    crop = f"scale={big}:force_original_aspect_ratio=increase:flags=lanczos,crop={f}:(iw-ow)*{o.cx}:(ih-oh)*{o.cy},setsar=1," if f else ""
+    if o.slow > 1:  # du frame thi giu frame that, thieu thi hoa frame ke nhau
+        crop += f"setpts={o.slow}*PTS," + (f"minterpolate=fps={fps}:mi_mode=blend," if d["fps"] and d["fps"] / Fraction(str(o.slow)) < fps * Fraction(9, 10) else "")
+    push = ""
+    if o.push:  # zoom so rat cham, phong to 3 lan truoc de khong rung
+        n = max(1, float(((float(o.end) if o.end else d["dur"]) - float(o.start or 0)) * o.slow * float(fps))); z = f"1+{o.push}*min(on/{n:.0f},1)" if o.push > 0 else f"1+{-o.push}*(1-min(on/{n:.0f},1))"
+        push = f",scale={W * 3}:{H * 3},zoompan=z='{z}':x='(iw-iw/zoom)/2':y='(ih-ih/zoom)/2':d=1:s={W}x{H}:fps={fps}"
+    if out.suffix.lower() != ".mov": sys.exit("LOI: dau ra phai la .mov")
+    sound = ["-map", "0:a:0", "-af", ",".join(x for x in (SYNC, CLEAN.get(o.clean, o.clean)) if x)] if d["a"] and o.slow <= 1 else []
+    ff(*cut, "-i", o.file, "-map", "0:v:0", *sound, "-vf", {0: "", 90: "transpose=1,", 180: "hflip,vflip,", 270: "transpose=2,"}[o.rotate] + crop + f"fps={fps}:start_time=0" + push, *c, "-c:a", "pcm_s16le", "-ar", 48000,
+       "-map_metadata", "0", "-metadata", "timecode=", "-metadata", f"comment=src_fps={float(d['fps'] or 0) if o.slow <= 1 else float(fps):.3f}", "-write_tmcd", 0, out)
+    if not out.name.startswith("tmp_"): print(out, f"{out.stat().st_size/1e6:.0f} MB")
+
+def prep(o):  # doi moi dong trong plan can doi (4 file mot luc), ghi plan moi canh plan cu; file da co thi bo qua
+    plan, fps = Path(o.plan).resolve(), rate(o.fps); base, outd = plan.parent, Path(o.outdir); outd.mkdir(parents=True, exist_ok=True)
+    new = base / Path(o.newplan).name
+    if new == plan: sys.exit("LOI: plan moi phai khac ten plan cu")
+    with open(plan, encoding="utf-8-sig", newline="") as f: rows = [{k: (v or "").strip() for k, v in r.items() if k} for r in csv.DictReader(f)]
+    size, jobs, done, info, err = tuple(map(int, o.fill.split("x"))) if o.fill else None, {}, [], {}, []
+    for i, r in enumerate(rows, 2):
+        p = Path(r["file"]); p = p if p.is_absolute() else base / p
+        if not p.exists(): err.append(f"dong {i}: khong thay {p}"); continue
+        d = info[p] = info.get(p) or probe(p); num = lambda k, x: float(r.get(k) or x)
+        T = r["track"].upper(); sound = T[0] == "A"; rot, zoom, slow, push = int(num("rotate", 0)), num("zoom", 1), num("slow", 1), num("push", 0)
+        wh = (d["h"], d["w"]) if rot % 180 else (d["w"], d["h"]); pic = d["v"] and not sound and "a" not in d["v"].get("pix_fmt", "")[:4]
+        clean = CLEAN.get(r.get("clean", ""), r.get("clean") or None); a, b = num("in", 0), num("out", d["dur"])
+        if clean and "=" not in clean: err.append(f"dong {i}: clean phai la {', '.join(CLEAN)} hoac bo loc ffmpeg")
+        if not 0 <= a < b <= d["dur"] + .5 / float(fps): err.append(f"dong {i}: in/out {a}-{b} ngoai file (dai {d['dur']:.3f}s)")
+        if "A" in T and not d["a"]: err.append(f"dong {i}: file khong co tieng, chi ghi V1")
+        if "A" in T and slow > 1: err.append(f"dong {i}: slow lam mat tieng, chi ghi V1 va them dong tieng rieng")
+        fill = size and pic and abs(wh[0] / wh[1] - size[0] / size[1]) > .01
+        if not (d["v"] or clean if sound else pic and (clean or rot or fill or zoom > 1 or slow > 1 or push or any(x.startswith("CONVERT") for x in flags(d, fps)))): done.append(r); continue
+        s0, s1 = max(0, a - 1 / slow), min(d["dur"], b + 1 / slow)
+        arg = dict(fps=o.fps, start=f"{s0:.3f}", end=f"{s1:.3f}", dnx=False, rotate=rot, fill=o.fill if fill else None, cx=num("cx", .5), cy=num("cy", .5), zoom=zoom, slow=slow, push=push, clean=clean)
+        key = hashlib.md5(repr((str(p), p.stat().st_size, sound, sorted(arg.items(), key=str))).encode()).hexdigest()[:6]
+        q = outd / f"{p.stem}_{int(a * 1000):06d}_{key}{'.wav' if sound else '.mov'}"; jobs[q] = (p, sound, arg)
+        done.append({**r, "file": os.path.relpath(q.resolve(), base).replace("\\", "/"), "in": f"{(a - s0) * slow:.3f}", "out": f"{(b - s0) * slow:.3f}", **{k: "" for k in "rotate cx cy zoom slow push clean".split() if k in r}})
+    def one(q):
+        p, sound, arg = jobs[q]; t = q.with_name("tmp_" + q.name)
+        if sound: ff("-ss", arg["start"], "-i", p, "-vn", "-af", ",".join(x for x in (SYNC, arg["clean"], "apad") if x), "-t", float(arg["end"]) - float(arg["start"]), "-c:a", "pcm_s16le", "-ar", 48000, t)
+        else: convert(SimpleNamespace(file=p, out=t, **arg))
+        t.replace(q)
+    if err: sys.exit("LOI PLAN (chua doi file nao):\n" + "\n".join(err))
+    todo = [q for q in jobs if not q.exists()]
+    with ThreadPoolExecutor(4) as ex: list(ex.map(one, todo))
+    with open(new, "w", newline="", encoding="utf-8") as f: w = csv.DictWriter(f, list(rows[0]), extrasaction="ignore"); w.writeheader(); w.writerows(done)
+    print(f"OK {new}: doi {len(todo)} file, dung lai {len(jobs) - len(todo)}")
+
+def card(o):  # placeholder (nen dac) hoac title (--alpha)
+    from PIL import Image, ImageDraw, ImageFilter, ImageFont
+    w, h = map(int, o.size.split("x")); im = Image.new("RGBA", (w, h), (0, 0, 0, 0) if o.alpha else (40, 40, 40, 255))
+    px, g = o.px or h // 18, ImageDraw.Draw(im); parts = [(o.text, 1, o.font)] + ([(o.sub, .45, o.font2 or o.font)] if o.sub else [])
+    while True:  # dong lon, roi dong nho ben duoi
+        T = [(x.replace("\\n", "\n"), ImageFont.truetype(f, max(8, int(px * k))), dict(spacing=int(px * k) // 3, align="center")) for x, k, f in parts]
+        B = [g.multiline_textbbox((0, 0), x, font=f, **k) for x, f, k in T]
+        room = 2 * w * min(o.x, 1 - o.x) - w * .15
+        if max(b[2] - b[0] for b in B) <= room or px < 12: break
+        px = int(px * .9)
+    gap = px // 2; y = h * o.y - (sum(b[3] - b[1] for b in B) + gap * (len(B) - 1)) / 2
+    def draw(img, color):
+        yy = y
+        for (x, f, k), b in zip(T, B): ImageDraw.Draw(img).multiline_text((w * o.x - (b[2] + b[0]) / 2, yy - b[1]), x, font=f, fill=color, **k); yy += b[3] - b[1] + gap
+    draw(im, "white")
+    fade = min(o.fade, o.sec / 3) if o.alpha else 0
+    if o.alpha:  # bong mem de doc duoc tren nen sang
+        sh = Image.new("RGBA", (w, h), (0, 0, 0, 0))
+        draw(sh, (0, 0, 0, 200))
+        sh = sh.filter(ImageFilter.GaussianBlur(max(2, px // 6))); im = Image.alpha_composite(Image.alpha_composite(sh, sh), im)
+    vf = ["-vf", f"format=yuva444p10le,fade=in:d={fade}:alpha=1,fade=out:st={o.sec - fade}:d={fade}:alpha=1"] if fade else []
+    with tempfile.TemporaryDirectory() as t:
+        im.save(Path(t) / "c.png")
+        c = ["-c:v", "prores_ks", "-profile:v", 4, "-pix_fmt", "yuva444p10le"] if o.alpha else ["-c:v", "libx264", "-pix_fmt", "yuv420p"]
+        ff("-loop", 1, "-framerate", rate(o.fps), "-i", Path(t) / "c.png", "-t", o.sec, *vf, *c, o.out)
+    print(o.out)
+
+def beat(o):  # uoc luong nhip: thay doi pho theo thoi gian, roi khop luoi deu
+    import numpy as np
+    raw = sp.run(["ffmpeg", "-v", "error", "-nostdin", "-i", o.file, "-ac", "1", "-ar", "11025", "-f", "f32le", "-"], capture_output=True).stdout
+    x = np.frombuffer(raw, np.float32); hop = 110; fr = 11025 / hop; n = (len(x) - 1024) // hop
+    if n < fr * 8: sys.exit("LOI: nhac qua ngan de tim nhip")
+    S = np.log1p(50 * np.abs(np.fft.rfft(np.lib.stride_tricks.sliding_window_view(x, 1024)[::hop][:n] * np.hanning(1024), axis=1)))
+    e = np.maximum(0, np.diff(S, axis=0)).sum(1); e = np.maximum(0, e - np.convolve(e, np.ones(int(fr)) / int(fr), "same"))
+    t = np.arange(len(e)); z = lambda bpm, k: (e * np.exp(-2j * np.pi * k * t * bpm / 60 / fr)).sum()
+    score = lambda bpm: (abs(z(bpm, 1)) + .5 * abs(z(bpm, 2))) * np.exp(-.5 * (np.log2(bpm / 110) / .7) ** 2)
+    bpm = max(np.arange(60, 180, .1), key=score); bpm = max(np.arange(bpm - .3, bpm + .3, .01), key=score); sc = score(bpm)
+    ph = (-np.angle(z(bpm, 1)) / (2 * np.pi) % 1) * fr * 60 / bpm; T = 60 / bpm; t0 = (ph + 1) / fr + 512 / 11025; t0 -= int(t0 / T) * T; dur = len(x) / 11025
+    conf = sc / (e.sum() + 1e-9)
+    print(f"~{bpm:.1f} BPM, phach dau {t0:.2f}s, moi phach {T:.3f}s, do ro {conf:.2f} ({'on' if conf > .25 else 'YEU: nghe va kiem tra lai'})")
+    print("moc 4 phach:", " ".join(f"{t0 + k * T:.2f}" for k in range(0, int((dur - t0) / T), 4)))
+
+def lut(o):  # chinh nhe trong Rec.709; exposure tinh bang stop, con lai -1..1
+    n, W, L = 33, 2 ** o.exposure, [f'TITLE "{Path(o.out).stem}"', "LUT_3D_SIZE 33"]
+    for b in range(n):
+        for g in range(n):
+            for r in range(n):
+                x = [(c / (n - 1)) ** 2.4 * 2 ** o.exposure for c in (r, g, b)]
+                x = [x[0] * (1 + .25 * o.temp + .1 * o.tint), x[1] * (1 - .15 * o.tint), x[2] * (1 - .25 * o.temp + .1 * o.tint)]
+                x = [(c if c < .8 or W <= 1 else .8 + .2 * (1 - 2.718281828 ** (-(c - .8) * 5)) / (1 - 2.718281828 ** (-(W - .8) * 5))) ** (1 / 2.4) for c in x]
+                x = [c + o.contrast * 1.6 * c * (1 - c) * (c - o.pivot) + .15 * (o.black * (1 - c) ** 3 + o.high * c ** 3) for c in x]
+                y = .2126 * x[0] + .7152 * x[1] + .0722 * x[2]
+                L.append(" ".join(f"{min(1, max(0, y + (c - y) * (1 + o.sat))):.6f}" for c in x))
+    Path(o.out).write_text("\n".join(L) + "\n", encoding="ascii"); print(o.out)
+
+def load(plan, fps):  # plan.csv: track,file,in,out,start,fade,lut,gain,note   (giay; fade = so frame)
+    base, cache, tracks, err = Path(plan).resolve().parent, {}, {}, []
+    fr = lambda s: round(Fraction(str(s)) * fps)
+    with open(plan, encoding="utf-8-sig", newline="") as f: rows = list(csv.DictReader(f))
+    for i, r in enumerate(rows, 2):
+        r = {k: (v or "").strip() for k, v in r.items() if k}
+        p = Path(r["file"]); p = p if p.is_absolute() else base / p
+        if not p.exists(): err.append(f"dong {i}: khong thay {p}"); continue
+        if p not in cache: cache[p] = probe(p)
+        d = cache[p]; a, b = fr(r["in"] or 0), fr(r["out"] or d["dur"]); end = int(d["dur"] * fps + Fraction(1, 2))
+        if not 0 <= a < b <= end: err.append(f"dong {i}: in/out {a}-{b} ngoai file ({end} frame)")
+        at = None
+        for t in r["track"].upper().split("+"):
+            L = tracks.setdefault(t, []); prev = L[-1] if L else None; tail = prev["at"] + prev["n"] if prev else 0
+            if at is None: at = fr(r["start"]) if r.get("start") else tail
+            c = dict(p=p, d=d, a=a, n=b - a, at=at, fade=int(r.get("fade") or 0) if t[0] == "V" or "+" not in r["track"] else 0, end=end, row=i,
+                     lut=r.get("lut") and str((base / r["lut"]).resolve()), gain=r.get("gain") or "0", note=r.get("note", ""))
+            if at < tail: err.append(f"dong {i}: chong len clip truoc tren {t}")
+            if t == "V1" and at > tail: print(f"CANH BAO dong {i}: V1 trong {at - tail} frame")
+            if t[0] == "V":
+                bad = [x for x in flags(d, fps) if x.startswith("CONVERT")]
+                if not d["v"]: err.append(f"dong {i}: file khong co hinh")
+                elif bad: err.append(f"dong {i}: {p.name} can chay prep ({', '.join(bad)})")
+            elif not d["a"]: err.append(f"dong {i}: file khong co tieng")
+            if c["fade"] and t[0] == "V":
+                h = c["fade"] = c["fade"] // 2 * 2; h //= 2
+                if not prev or at != tail: err.append(f"dong {i}: dissolve can clip lien truoc")
+                elif a < h or prev["a"] + prev["n"] + h > prev["end"]: err.append(f"dong {i}: thieu handle {h} frame cho dissolve")
+                elif min(c["n"], prev["n"]) < c["fade"] + prev["fade"] // 2: err.append(f"dong {i}: clip qua ngan so voi dissolve")
+            L.append(c)
+    if err: sys.exit("LOI PLAN:\n" + "\n".join(err))
+    return dict(sorted(tracks.items(), key=lambda t: (t[0][0] != "V", int(t[0][1:]))))
+
+def levels(tr, fps):  # gain "=-27": tu do am luong doan do va dua ve -27 dB trung binh (tang toi da 18 dB)
+    def one(c):
+        if not c["gain"].startswith("="): c["gain"] = float(c["gain"]); return
+        _, e = ff("-ss", float(c["a"] / fps), "-t", float(c["n"] / fps), "-i", c["p"], "-vn", "-af", "volumedetect", "-f", "null", "-")
+        m = re.search(r"mean_volume: (-?[\d.]+)", e); c["gain"] = round(min(18, float(c["gain"][1:]) - float(m[1])), 1) if m and float(m[1]) > -70 else 0.0
+    with ThreadPoolExecutor(4) as ex: list(ex.map(one, [c for n, L in tr.items() if n[0] == "A" for c in L]))
+    return tr
+
+def goc_du_an(plan):  # folder du an: noi co "Video raw", khong co thi dung folder chua plan
+    return next((p for p in (plan, *plan.parents) if (p / "Video raw").is_dir()), plan)
+
+def sua_xml(out, khung, fps, cam):  # Premiere: can file://localhost/F%3a/, ten file thuong, khung hinh cua sequence, khong khai tieng cho file cam
+    from urllib.parse import unquote
+    from xml.etree import ElementTree as ET
+    x = ET.parse(out)
+    for f in x.iter("file"):
+        u, n = f.find("pathurl"), f.find("name")
+        if u is not None: u.text = re.sub(r"^file:///([A-Za-z]):/", r"file://localhost/\1%3a/", u.text)
+        if n is not None: n.text = unquote(n.text)
+        m = f.find("media")
+        if m is not None and u is not None and unquote(u.text).lower().endswith(tuple(cam)) and m.find("audio") is not None: m.remove(m.find("audio"))
+    for g in x.findall(".//sequence/media/video/format"):
+        c = ET.SubElement(g, "samplecharacteristics"); r = ET.SubElement(c, "rate")
+        for e, k, v in ((r, "timebase", round(fps)), (r, "ntsc", str(fps.denominator == 1001).upper()), (c, "width", khung[0]), (c, "height", khung[1]),
+                        (c, "pixelaspectratio", "square"), (c, "fielddominance", "none")): ET.SubElement(e, k).text = str(v)
+    ET.indent(x, "    "); x.write(out, encoding="UTF-8", xml_declaration=True)
+
+def build(o):
+    import opentimelineio as otio
+    S, ot, fps = otio.schema, otio.opentime, rate(o.fps); R = float(fps); T = lambda n: ot.RationalTime(n, R)
+    tl = S.Timeline(name=o.name); plan = Path(o.plan).resolve().parent; home = goc_du_an(plan)
+    def where(p):  # --root: folder du an tren may se mo timeline
+        p = p.resolve()
+        if not o.root: return p
+        if home not in p.parents: sys.exit(f"LOI: {p} nam ngoai {home}, khong doi sang --root duoc")
+        return (PureWindowsPath if re.match(r"[A-Za-z]:", o.root) else Path)(o.root) / p.relative_to(home).as_posix()
+    tr_all = levels(load(o.plan, fps), fps)
+    for name, L in tr_all.items():
+        tr = S.Track(name=name, kind=S.TrackKind.Video if name[0] == "V" else S.TrackKind.Audio); cur = 0
+        for c in L:
+            if c["at"] > cur: tr.append(S.Gap(source_range=ot.TimeRange(T(0), T(c["at"] - cur))))
+            if c["fade"] and name[0] == "V": tr.append(S.Transition(name="Cross Dissolve", transition_type="SMPTE_Dissolve", in_offset=T(c["fade"] // 2), out_offset=T(c["fade"] // 2)))
+            tc = round(ot.from_timecode(c["d"]["tc"], R).value) if c["d"]["tc"] else 0
+            clip = S.Clip(name=c["p"].name, source_range=ot.TimeRange(T(tc + c["a"]), T(c["n"])),
+                          media_reference=S.ExternalReference(str(where(c["p"])), ot.TimeRange(T(tc), T(c["end"]))))
+            if c["note"] and name[0] == "V":
+                clip.markers.append(S.Marker(name=c["note"], color="RED" if "MISSING" in c["note"] else "BLUE", marked_range=ot.TimeRange(T(tc + c["a"]), T(1))))
+            tr.append(clip); cur = c["at"] + c["n"]
+        tl.tracks.append(tr)
+    out = Path(o.out); otio.adapters.write_to_file(tl, str(out.with_suffix(".otio")))
+    for c in tl.find_clips():
+        u = c.media_reference.target_url; c.media_reference.target_url = (PureWindowsPath if re.match(r"[A-Za-z]:", u) else Path)(u).as_uri()
+        for m in c.markers: m.marked_range = ot.TimeRange(m.marked_range.start_time - c.media_reference.available_range.start_time, T(1))
+    otio.adapters.write_to_file(tl, str(out.with_suffix(".xml")), adapter_name="fcp_xml")
+    dau = next((c["d"] for n, L in tr_all.items() if n[0] == "V" for c in L), dict(w=1920, h=1080)); sua_xml(out.with_suffix(".xml"), (dau["w"], dau["h"]), fps, {"/" + "/".join(where(c["p"]).parts[1:]).lower() for L in tr_all.values() for c in L if not c["d"]["a"]})
+    with open(out.with_suffix(".bang.csv"), "w", newline="", encoding="utf-8-sig") as f:  # nhung thu timeline khong mang theo
+        w = csv.writer(f); w.writerow("moc_giay track clip gain_dB fade_frame lut ghi_chu".split())
+        for name, L in tr_all.items():
+            for c in L: w.writerow([f"{float(c['at'] / fps):.2f}", name, c["p"].name, c["gain"] if name[0] == "A" else "", c["fade"] or "", Path(c["lut"]).name if c["lut"] else "", c["note"]])
+    print("OK", out.with_suffix(".otio"), "+ .xml + .bang.csv |", f"{tl.duration().value / R:.2f}s")
+
+def preview(o, final=None):  # final: tham so hinh cua export, tieng giu nguyen dai dong
+    fps = rate(o.fps); tr = levels(load(o.plan, fps), fps); w, h = map(int, o.size.split("x")); sec = lambda n: f"{float(n / fps):.6f}"
+    enc = ["-c:v", "libx264", "-crf", o.crf, "-preset", "veryfast" if int(o.crf) > 18 else "medium", "-pix_fmt", "yuv420p", "-video_track_timescale", 90000]
+    tmp = ["-c:v", "libx264", "-crf", 12, "-preset", "ultrafast", *enc[6:]]
+    fit = f"scale={w}:{h}:force_original_aspect_ratio=decrease,pad={w}:{h}:(ow-iw)/2:(oh-ih)/2,setsar=1,fps={fps},settb=AVTB"
+    with tempfile.TemporaryDirectory() as t:
+        t = Path(t); parts, jobs = [], []
+        def look(c, k):
+            if not c["lut"]: return fit
+            shutil.copy(c["lut"], t / f"{k}.cube"); return f"lut3d={k}.cube,{fit}"
+        def piece(args): parts.append(f"{len(parts):05d}.mp4"); jobs.append([*args, "-an", *tmp, parts[-1]])
+        seg = lambda c, off, n: ["-ss", sec(c["a"] + off), "-t", sec(n), "-i", c["p"].resolve()]
+        cur, V = 0, tr["V1"]
+        for i, c in enumerate(V):
+            nx = V[i + 1]["fade"] // 2 if i + 1 < len(V) else 0; hd = c["fade"] // 2
+            if c["at"] > cur: piece(["-f", "lavfi", "-i", f"color=black:s={w}x{h}:r={fps}:d={sec(c['at'] - cur)}"])
+            if hd:
+                p, n = V[i - 1], 2 * hd
+                piece([*seg(p, p["n"] - hd, n), *seg(c, -hd, n), "-filter_complex",
+                       f"[0:v]{look(p, f'a{i}')}[a];[1:v]{look(c, f'b{i}')}[b];[a][b]xfade=duration={sec(n)}:offset=0", "-frames:v", n])
+            if c["n"] - hd - nx > 0: piece([*seg(c, hd, c["n"] - hd - nx), "-vf", look(c, f"c{i}"), "-frames:v", c["n"] - hd - nx])
+            cur = c["at"] + c["n"]
+        with ThreadPoolExecutor(3) as ex: list(ex.map(lambda a: ff(*a, cwd=t), jobs))
+        (t / "l.txt").write_text("".join(f"file '{p}'\n" for p in parts))
+        ins, fc, last, au = ["-f", "concat", "-i", "l.txt"], [], "0:v", []
+        k = 1
+        for name, L in tr.items():
+            for c in L if name != "V1" else []:
+                ins += seg(c, 0, c["n"]); st = sec(c["at"])
+                if name[0] == "V":
+                    fc.append(f"[{k}:v]{look(c, f'v{k}')},format=yuva420p,setpts=PTS+{st}/TB[o{k}]".replace("pad=", "format=yuva420p,pad=").replace("(oh-ih)/2,", "(oh-ih)/2:color=black@0,", 1))
+                    fc.append(f"[{last}][o{k}]overlay=eof_action=pass[x{k}]"); last = f"x{k}"
+                else:
+                    d = float(c["n"] / fps); f = min(float(c["fade"] / fps) or .02, d / 2)
+                    fc.append(f"[{k}:a]aresample=48000:async=1:first_pts=0,aformat=channel_layouts=stereo,afade=d={f},afade=t=out:st={d - f:.4f}:d={f},volume={c['gain']}dB,adelay={round(c['at'] / fps * 1000)}:all=1[a{k}]"); au.append(f"[a{k}]")
+                k += 1
+        if au: fc.append("".join(au) + f"amix={len(au)}:normalize=0{'' if final else ',alimiter=limit=0.84:level=0'},apad[a]")
+        mp = ["-map", f"[{last}]" if last != "0:v" else last] + (["-map", "[a]", *(["-c:a", "pcm_f32le"] if final else ["-c:a", "aac", "-b:a", "384k"])] if au else [])
+        ff(*ins, *(["-filter_complex", ";".join(fc)] if fc else []), *mp, *(final or enc), "-movflags", "+faststart", "-t", sec(cur), Path(o.out).resolve(), cwd=t)
+    print("OK", o.out)
+
+def loud(e): return tuple(float(re.findall(k + r":\s+(-?[\d.]+|-?inf) " + u, e)[-1]) for k, u in (("I", "LUFS"), ("Peak", "dBFS")))
+
+def export(o):  # plan.csv hoac master .mov tu Resolve -> ban cuoi dung loudness; hinh chi nen mot lan
+    M, out = float(o.mbps), Path(o.out)
+    vc = ["-c:v", "libx265", "-preset", "medium", "-crf", 18, "-tag:v", "hvc1"] if o.h265 else ["-c:v", "libx264", "-preset", "slow", "-b:v", f"{M}M", "-maxrate", f"{M * 1.5}M", "-bufsize", f"{M * 2}M"]
+    vc += ["-pix_fmt", "yuv420p", "-video_track_timescale", 90000, "-color_primaries", "bt709", "-color_trc", "bt709", "-colorspace", "bt709"]
+    if out.exists(): sys.exit("LOI: file da co, dat ten so tiep theo")
+    with tempfile.TemporaryDirectory(dir=out.resolve().parent) as t:
+        m = Path(t) / "m.mov"
+        if o.src.lower().endswith(".csv"): preview(SimpleNamespace(plan=o.src, out=m, fps=o.fps, size=o.size, crf=14), vc)
+        else: ff("-i", o.src, "-map", "0:v:0", "-map", "0:a:0?", *vc, "-c:a", "pcm_f32le", "-ar", 48000, m)
+        if not probe(m)["a"]: ff("-i", m, "-c", "copy", "-movflags", "+faststart", out); print("OK", out, "(khong co tieng)"); return
+        chain = lambda g: f"volume={g:.2f}dB,aresample=192000,alimiter=limit=0.84:level=0,aresample=48000"; g, first = 0.0, None
+        for k in range(4):  # limiter an bot mot chut nen do lai vai lan
+            I, P = loud(ff("-i", m, "-vn", "-af", (chain(g) if k else "anull") + ",ebur128=peak=true", "-f", "null", "-")[1]); first = first or (I, P)
+            if I < -70 or k and abs(I - o.lufs) < .2: break
+            g += o.lufs - I
+        ff("-i", m, "-c:v", "copy", *(["-tag:v", "hvc1"] if o.h265 else []), "-af", chain(g), "-c:a", "aac", "-b:a", "384k", "-ar", 48000, "-movflags", "+faststart", out)
+    print(f"OK {out}: tieng goc {first[0]} LUFS, dinh {first[1]} dB, da chinh {g:+.1f} dB")
+    if first[1] + g > 5: print(f"XEM LAI: limiter phai ep {first[1] + g + 1.5:.0f} dB o dinh, nen ha tieng dot ngot trong plan")
+
+def match(o):  # bang khung giua moi shot tren V1 (da ap LUT) + so do, de tim shot lech mau
+    import numpy as np
+    from PIL import Image, ImageDraw
+    fps = rate(o.fps); V = load(o.plan, fps)["V1"]; H, C = 240, 8
+    def grab(c):
+        with tempfile.TemporaryDirectory() as t:
+            use = c["lut"] and not o.raw
+            if use: shutil.copy(c["lut"], Path(t) / "a.cube")
+            ff("-ss", f"{float((c['a'] + c['n'] // 2) / fps):.3f}", "-i", c["p"].resolve(), "-frames:v", 1, "-vf", ("lut3d=a.cube," if use else "") + f"scale=-2:{H}", "a.png", cwd=t)
+            return Image.open(Path(t) / "a.png").convert("RGB")
+    with ThreadPoolExecutor(4) as ex: A = list(ex.map(grab, V))
+    W = max(a.width for a in A); im = Image.new("RGB", (C * W, -(-len(A) // C) * (H + 30))); g = ImageDraw.Draw(im); S = []
+    for i, (a, c) in enumerate(zip(A, V)):
+        f = np.asarray(a, "f4"); y = f @ np.array([.2126, .7152, .0722], "f4"); lo, p85, p97, hi = np.percentile(y, [2, 85, 97, 98]); z = f[(y >= p85) & (y <= p97)].mean(0)
+        S.append((float(y.mean()), float(z[0] - z[2]), float(lo), float(hi))); x, q = i % C * W, i // C * (H + 30); im.paste(a, (x, q + 30))
+        g.text((x + 2, q + 2), f"{i + 1}  {float(c['at'] / fps):.1f}s\nY{y.mean():.0f} {lo:.0f}-{hi:.0f} RB{z[0] - z[2]:+.0f}", fill="yellow")
+    im.save(o.out, quality=88); print(f"{o.out}: {len(A)} shot. Y sang trung binh, khoang 2-98%, RB do tru xanh o vung sang (duong la am)")
+    if o.hero:  # so voi shot chuan: chan den, dinh trang truoc, mau sau
+        h = S[o.hero - 1]
+        for i in [int(k) for k in o.shots.split(",")] if o.shots else range(1, len(S) + 1):
+            x = S[i - 1]; print(f"shot {i} so voi {o.hero}: den {x[2] - h[2]:+.0f}, trang {x[3] - h[3]:+.0f}, trung binh {x[0] - h[0]:+.0f}, am {x[1] - h[1]:+.0f}")
+        return
+    for i in range(1, len(S)):
+        dy, db = S[i][0] - S[i - 1][0], S[i][1] - S[i - 1][1]
+        if abs(dy) > 45 or abs(db) > 35: print(f"XEM LAI shot {i} -> {i + 1} ({float(V[i]['at'] / fps):.1f}s): sang {dy:+.0f}, am {db:+.0f}")
+
+def pace(o):  # do nhip dung cua plan.csv, hoac cua video mau (chi thay cat thang, khong thay dissolve)
+    if o.src.lower().endswith(".csv"):
+        fps = rate(o.fps); V = load(o.src, fps)["V1"]; L = [float(c["n"] / fps) for c in V]; F = [c["fade"] for c in V if c["fade"]]
+    else:
+        d = probe(o.src); _, e = ff("-i", o.src, "-an", "-vf", "scale=320:-2,scdet=t=10", "-f", "null", "-")
+        T = [0.0] + [float(x) for x in re.findall(r"lavfi.scd.time: ([\d.]+)", e)] + [d["dur"]]; L = [b - a for a, b in zip(T, T[1:]) if b - a > .1]; F = []
+    tot, med = sum(L), statistics.median(L); at, sec = 0, [[] for _ in range(5)]
+    for x in L: sec[min(4, int((at + x / 2) / tot * 5))].append(x); at += x
+    print(f"{len(L)} shot, {tot:.1f}s | trung vi {med:.2f}s | ngan nhat {min(L):.2f}s, dai nhat {max(L):.2f}s")
+    print("tung phan 20%:", " | ".join(f"{len(x)} shot, tv {statistics.median(x):.2f}s" if x else "-" for x in sec))
+    mid = sorted(L[1:-1] or L); q1, q3 = mid[len(mid) // 4], mid[len(mid) * 3 // 4]; meds = [statistics.median(x) for x in sec if x]
+    if len(L) > 7 and q3 / q1 < 1.8: print(f"XEM LAI nhip deu: nua so shot nam trong {q1:.1f}-{q3:.1f}s (dung neu co y: recap theo phach, vlog yen tinh)")
+    if len(L) > 7 and max(meds) / min(meds) < 1.5: print("XEM LAI cac phan cung mot toc do, chua co doan don nhip hoac doan nghi")
+    if len(F) > 3 and max(set(F), key=F.count) and F.count(max(set(F), key=F.count)) / len(F) > .8: print(f"XEM LAI {len(F)} dissolve gan nhu cung do dai {max(set(F), key=F.count)} frame")
+
+def qc(o):
+    d, bad, warn = probe(o.file), [], []; v, a = d["v"], d["a"]
+    if not v: bad.append("KHONG CO HINH")
+    if not a: bad.append("khong co tieng")
+    if not v: return print("FAIL", bad)
+    if v["codec_name"] == "h264" and v["pix_fmt"] != "yuv420p": bad.append(f"H.264 {v['pix_fmt']}: nhieu may chi nghe tieng, khong thay hinh")
+    if v["codec_name"] == "hevc" and v.get("codec_tag_string") != "hvc1" and Path(o.file).suffix.lower() != ".mkv": warn.append("HEVC khong co tag hvc1 (Apple khong mo)")
+    if d["vfr"]: bad.append("fps khong deu (VFR)")
+    if o.fps and d["fps"] != rate(o.fps): bad.append(f"fps {float(d['fps']):.3f}, can {o.fps}")
+    if o.size and o.size != f"{d['w']}x{d['h']}": bad.append(f"khung {d['w']}x{d['h']}, can {o.size}")
+    if a and abs(float(v.get("duration", d["dur"])) - float(a.get("duration", d["dur"]))) > .15: bad.append("do dai hinh va tieng lech nhau")
+    _, e = ff("-v", "error", "-i", o.file, "-f", "null", "-")
+    if e.strip(): bad.append("loi giai ma: " + e.strip()[:200])
+    out, e = ff("-i", o.file, "-filter_complex", "[0:v:0]scale=320:-2,format=yuv420p,split[p][q];[p]blackdetect=d=0.1:pix_th=0.06,freezedetect=n=0.001:d=1.5,nullsink;"
+        "[q]tblend=all_mode=difference,signalstats,metadata=print:key=lavfi.signalstats.YAVG:file=-[z]" + (";[0:a:0]silencedetect=n=-50dB:d=2,ebur128=peak=true[s]" if a else ""),
+        "-map", "[z]", *(["-map", "[s]"] if a else []), "-f", "null", "-")
+    D = [float(x) for x in re.findall(r"YAVG=([\d.]+)", out)]; fps = float(d["fps"]); tc = lambda n: f"{int(n / fps // 60)}:{n / fps % 60:05.2f}"
+    near = lambda i: statistics.median(D[max(0, i - 6):i] + D[i + 1:i + 7] or [0])
+    cuts = [i for i in range(len(D)) if D[i] > 12 and D[i] > 4 * near(i)]
+    dup = [i for i in range(3, len(D) - 3) if near(i) > .8 and D[i] < .12 * near(i)]
+    still, runs = [], []  # tu 4 frame lap lien nhau la dung hinh (title tinh, freeze), khong phai giat
+    for i in range(1, len(D)):
+        if D[i] < .3 and D[i - 1] < .3 and runs and runs[-1][1] == i - 1: runs[-1][1] = i
+        elif D[i] < .3: runs.append([i, i])
+    for x, y in runs:
+        if y - x >= 3:
+            if any(x <= i <= y for i in dup): still.append(x)
+            dup = [i for i in dup if not x <= i <= y]
+    if still: warn.append(f"dung hinh ngan (title tinh thi bo qua): {[tc(i) for i in still[:20]]}")
+    tr = load(o.plan, d["fps"]) if o.plan else {}; V = tr.get("V1", []); found = cuts
+    low = [(c["at"], c["at"] + c["n"]) for c in V if c["d"]["src"] and c["d"]["src"] < fps * .95]
+    soft = [i for i in dup if any(x <= i <= y for x, y in low)]; dup = [i for i in dup if i not in soft]
+    if soft: warn.append(f"{len(soft)} frame lap do source quay fps thap, can xem bang mat")
+    if V:  # cut lay tu plan; cut do duoc ma plan khong co thi bao rieng
+        edge = {c["at"] + k for n, L in tr.items() if n[0] == "V" for c in L for k in (0, c["n"])}
+        odd = [i for i in found if min(abs(i - x) for x in edge) > 1 and not any(x <= i <= y for x, y in low)]
+        if odd: warn.append(f"{len(odd)} cho hinh doi dot ngot khong co trong plan (frame thua, cut san trong source, den chop?): {[tc(i) for i in odd[:20]]}")
+        cuts = sorted({c["at"] for c in V if c["at"]} | set(odd))
+    flash = [tc(b) for x, b in zip([0, *cuts], cuts) if 0 < b - x < 7]
+    if flash: warn.append(f"shot duoi 7 frame (flash/jump cut?): {flash[:20]}")
+    if dup: (bad if len(dup) > len(D) * .01 else warn).append(f"{len(dup)} frame lap (giat): {[tc(i) for i in dup[:20]]}")
+    for k, rx in dict(den=r"black_start:([\d.]+) black_end:([\d.]+)", dung_hinh=r"freeze_start: ([\d.]+)", im_lang=r"silence_start: ([\d.]+)").items():
+        if m := re.findall(rx, e): warn.append(f"{k}: {m[:15]}")
+    if a:
+        I, P = loud(e)
+        print(f"am thanh: {I} LUFS, true peak {P} dBTP")
+        if P > -1: bad.append(f"true peak {P} > -1 dBTP")
+        if abs(I - o.lufs) > 1.5: warn.append(f"loudness {I}, muc tieu {o.lufs}")
+    total = len(D) + 1  # storyboard: dau, giua, cuoi moi shot, 2 shot mot hang, 12 shot mot trang
+    pick = sorted({min(n, total - 1) for x, y in zip([0, *cuts], [*cuts, total]) for n in (x, (x + y) // 2, y - 1)}); base = Path(o.file).with_suffix("")
+    for old in base.parent.glob(base.name + ".board*.jpg"): old.unlink()
+    for g in range(0, len(pick), 36):
+        P = pick[g:g + 36]; sel = "+".join(f"eq(n,{n - P[0]})" for n in P)
+        ff("-ss", f"{max(0, (P[0] - .5) / fps):.4f}", "-i", o.file, "-vf", f"select='{sel}',scale=-2:240,tile=6x{(len(P) + 5) // 6}", "-frames:v", 1, "-fps_mode", "vfr", f"{base}.board{g // 36 + 1:02d}.jpg")
+    print("storyboard:", f"{base}.board01.jpg ... {(len(pick) + 35) // 36} trang")
+    print(f"{d['w']}x{d['h']} {fps:.3f}fps {v['codec_name']} {v['pix_fmt']} {d['dur']:.2f}s {int(v.get('bit_rate', 0)) / 1e6:.1f}Mbps, {len(cuts)} cut")
+    for x in bad: print("FAIL", x)
+    for x in warn: print("XEM LAI", x)
+    print("KET QUA:", "KHONG DAT" if bad else "DAT PHAN TU DONG, con phai xem bang mat")
+
+A = argparse.ArgumentParser(); s = A.add_subparsers(required=True)
+def cmd(f, *args):
+    p = s.add_parser(f.__name__); p.set_defaults(f=f)
+    for n, kw in args: p.add_argument(n, **kw)
+r, FPS, SIZE = dict(required=True), ("--fps", dict(required=True)), ("--size", dict(default="1920x1080"))
+num = lambda n, d: (n, dict(type=float, default=d))
+cmd(scan, ("src", {}), ("out", {}), ("--fps", {}), ("--o", dict(type=int, default=240)))
+cmd(soi, ("file", {}), ("out", {}), num("--tu", 0), num("--den", 0))
+cmd(convert, ("file", {}), ("out", {}), FPS, ("--start", {}), ("--end", {}), ("--dnx", dict(action="store_true")), ("--rotate", dict(type=int, default=0, choices=[0, 90, 180, 270])), ("--fill", {}), num("--cx", .5), num("--cy", .5), num("--zoom", 1), num("--slow", 1), num("--push", 0), ("--clean", {}))
+cmd(prep, ("plan", {}), ("outdir", {}), ("newplan", {}), FPS, ("--fill", {}))
+cmd(beat, ("file", {}))
+cmd(card, ("text", {}), ("out", {}), FPS, SIZE, ("--font", r), num("--sec", 3), num("--x", .5), num("--y", .5), ("--sub", {}), ("--font2", {}), ("--px", dict(type=int)), num("--fade", .4), ("--alpha", dict(action="store_true")))
+cmd(lut, ("out", {}), *[num("--" + n, 0) for n in "exposure temp tint contrast sat black high".split()], num("--pivot", .5))
+cmd(build, ("plan", {}), ("out", {}), FPS, ("--name", r), ("--root", {}))
+cmd(preview, ("plan", {}), ("out", {}), FPS, ("--size", dict(default="960x540")), ("--crf", dict(default=20)))
+cmd(match, ("plan", {}), ("out", {}), FPS, ("--raw", dict(action="store_true")), ("--hero", dict(type=int)), ("--shots", {}))
+cmd(export, ("src", {}), ("out", {}), ("--fps", dict(default="30")), SIZE, num("--mbps", 16), num("--lufs", -14), ("--h265", dict(action="store_true")))
+cmd(pace, ("src", {}), ("--fps", dict(default="30")))
+cmd(qc, ("file", {}), ("--fps", {}), ("--size", {}), ("--plan", {}), num("--lufs", -14))
+if __name__ == "__main__":
+    for st in (sys.stdout, sys.stderr): st.reconfigure(encoding="utf-8")
+    o = A.parse_args(); o.f(o)
