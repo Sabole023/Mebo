@@ -1,5 +1,12 @@
 # Có gì mới
 
+## 0.9.0
+- Tab Phân loại mới: sắp theo tên, ngày quay, độ dài hoặc nhóm AI xếp; xem kiểu danh sách, lưới nhỏ, ảnh vừa, ảnh lớn
+- Bấm để chọn hay bỏ clip, giữ Shift để chọn cả dãy, lọc ra clip đã chọn và không chọn. AI phải theo lựa chọn của bạn, và không file nào bị xóa
+- Rê chuột để lướt nhanh trong clip, bấm nút phát để xem clip
+- Tab Âm thanh gom theo Music, Soundfx, Ambience, Others; có sóng tiếng, nghe thử, đổi loại được
+- Chọn được ngay khi máy quét xong, trong lúc AI còn đang xếp
+
 ## 0.8.0
 - Lúc AI làm việc, bạn thấy phần trăm của cả phim, việc nào xong, đang làm, sắp làm, và còn khoảng bao lâu
 - Tab Chỉnh màu có hình: kéo để so trước và sau từng cảnh, cập nhật ngay trong lúc AI đang chỉnh, ghi chú được cho từng cảnh

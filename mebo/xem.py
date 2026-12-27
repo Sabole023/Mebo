@@ -86,7 +86,7 @@ class Xem:
         ten = f"{CHO}/{ma}{'.m4a' if tieng else '.mp4'}"
         dich = Path(du_an) / ten
         if not dich.is_file():
-            hinh = [] if tieng else ["-map", "0:v:0", "-vf", "scale=960:960:force_original_aspect_ratio=decrease:force_divisible_by=2,format=yuv420p", "-fpsmax", "30", "-c:v", "libx264", "-preset", "ultrafast", "-crf", "26", "-g", "30"]
+            hinh = [] if tieng else ["-map", "0:v:0", "-vf", "scale=960:960:force_original_aspect_ratio=decrease:force_divisible_by=2:flags=fast_bilinear,format=yuv420p", "-fpsmax", "30", "-c:v", "libx264", "-preset", "ultrafast", "-crf", "26", "-g", "30"]
             self._ra_file([*([] if tieng else ["-hwaccel", "auto"]), "-i", f, *hinh, "-map", "0:a:0" + ("" if tieng else "?"), "-c:a", "aac", "-b:a", "160k", "-ac", "2", "-movflags", "+faststart"], dich, la_clip=True)
         return ten
 

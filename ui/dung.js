@@ -42,7 +42,8 @@ const traLoi = () => Object.fromEntries(Object.entries(go.chon).filter(([, v]) =
 const xongGui = r => { if (r !== undefined) go = {}; return r; }; // gửi được rồi thì bỏ nháp cũ
 const guiTraLoi = async duyet => xongGui(await goi("tra_loi", { ten: D.ten, tra_loi: traLoi(), them: go.them, duyet }));
 const guiGhiChu = async () => xongGui(await goi("gui_ghi_chu", { ten: D.ten, tra_loi: D.trang_thai === "xong" ? {} : traLoi(), them: go.them }));
-const canDi = () => D.giai_doan === "G1" && !D.di_chuyen_du, bangHong = () => canDi() && (!D.bang || !!D.bang.loi || D.bang.ngoai.length > 0);
+const canDi = () => D.giai_doan === "G1" && !D.di_chuyen_du, hetClip = () => D.giai_doan === "G1" && loaiKho("v").length > 0 && loaiKho("v").every(c => c.chon === false),
+  bangHong = () => hetClip() || (canDi() && (!D.bang || !!D.bang.loi || D.bang.ngoai.length > 0));
 async function duyet(kem) { // còn lời nhắn chưa gửi thì mở ra cho thấy, không lặng lẽ gửi kèm
   if (go.them.trim() && kem !== true) return moSua();
   if (canDi()) {
@@ -70,6 +71,7 @@ function veQuyet(g) {
   thay(e, h("div", { class: "tin-q" }, xong && h("h1", {}, "Đã xong"), tinKho(g) || (!laPhim(g) && !xong && h("h1", {}, XEM[D.giai_doan])),
       phimCa && D.bo_ma_dung.length > 0 && h("p", { class: "loi" }, `Bản này còn ${D.bo_ma_dung.length} clip bạn đã bỏ`, hoi(D.bo_ma_dung.join(", ") + ". Bấm Cần sửa để AI thay clip khác.", "Clip nào")),
       D.thong_bao && h("p", { class: "loi" }, D.thong_bao), chan && h("p", { class: "mo" }, `${CH.ai} đang trả lời bạn...`),
+      !xong && hetClip() && h("p", { class: "loi" }, "Chọn ít nhất một video để dựng"),
       canDi() && b?.loi && h("p", { class: "loi" }, b.loi),
       canDi() && b?.ngoai?.length > 0 && h("p", { class: "loi" }, "Có file ngoài source đã khai", hoi(b.ngoai.map(tenFile).join(", ") + ". Hãy bấm Cần sửa và nhờ AI sửa.", "File nào")),
       canDi() && b?.bo_sot?.length > 0 && h("p", { class: "mo" }, `${b.bo_sot.length} file sẽ ở lại chỗ cũ`, hoi("AI không đưa các file này vào bảng: " + b.bo_sot.slice(0, 12).map(tenFile).join(", ") + (b.bo_sot.length > 12 ? "..." : ""), "File ở lại")),
