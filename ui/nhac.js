@@ -32,7 +32,6 @@ function veNhac() {
     thay($("#chinh"), nghe ? h("div", { class: "hai nghe" }, h("div", { id: "nghe-video" }), h("div", { id: "nghe-the" })) : h("div", { class: "chon-nhac" }, h("div", { id: "nhac-tren" }), h("div", { id: "nhac-duoi", class: "chan" }))); });
   neuDoi("nhac", [D.nhac, D.dang_hoi, D.ket_qua?.tom_tat], nghe ? veNghe : veChonNhac);
 }
-const loiAi = () => D.ket_qua?.tom_tat && h("button", { type: "button", class: "phang", onclick: () => hop("Lời AI", h("p", { class: "chu" }, coLink(D.ket_qua.tom_tat)), ["Đóng", null]) }, "Lời AI");
 async function hoiCau(tieu_de, goiY, nutChu) { // hộp có một ô nhập; trả null nếu hủy
   const o = h("textarea", { "aria-label": tieu_de, placeholder: goiY, autofocus: true });
   return await hop(tieu_de, h("div", { class: "luu-moc" }, o), ["Hủy", null], [nutChu, true, "chinh"]) ? o.value.trim() : null;
@@ -55,7 +54,7 @@ async function themNhac(files) {
 function veChonNhac() {
   const { cam_xuc: c, goi_y, file } = D.nhac, ten = D.ten, bo = boNhac[ten] ||= new Set(), cuon = $("#nhac-tren").scrollTop, chan = D.dang_hoi;
   const chon = () => file.filter(f => !bo.has(f.file)).map(f => f.file);
-  const dung = nut("", async () => { await goi("dung_nhac", { ten, files: chon() }); }, "chinh"), dem = () => { const n = chon().length; dung.textContent = n ? `Dùng ${n} bài này` : "Thêm nhạc để đi tiếp"; dung.disabled = !n || chan; };
+  const dung = nut("", async () => { await goi("dung_nhac", { ten, files: chon() }); }, "chinh"), dem = () => { const n = chon().length; dung.textContent = n ? `Dùng ${n} bài này` : "Thêm nhạc để đi tiếp"; dung.disabled = !n || chan; dung.hidden = !file.length; };
   const nhom = new Map(); for (const b of goi_y) { const k = b.nhom || "Khác"; nhom.set(k, [...nhom.get(k) || [], b]); }
   thay($("#nhac-tren"), h("div", { class: "khoi" },
     h("div", { class: "nhac-dau" }, h("h1", {}, "Chọn nhạc cho phim"), hoi("Nghe thử các bài bên dưới, lấy file bạn muốn rồi thả vào đây. Nên có 3 đến 5 bài. Mebo chép file vào dự án, bản gốc của bạn giữ nguyên. Mebo không tải nhạc thay bạn.", "Cách làm")),
@@ -70,7 +69,7 @@ function veChonNhac() {
   thay($("#nhac-duoi"), h("div", { class: "khoi" }, dung,
     phu(goi_y.length ? "Gợi ý bài khác" : "Gợi ý nhạc cho tôi", async () => { const v = await hoiCau("Bạn muốn nhạc thế nào?", "Ví dụ: vui hơn, có tiếng guitar, nhạc Việt", "Tìm bài"); if (v !== null) await goi("goi_y_lai", { ten, them: v }); }),
     phu("Phim này không dùng nhạc", async () => { if (await hop("Dựng không có nhạc?", h("p", {}, "Phim chỉ dùng tiếng thật và hiệu ứng. Sau này bạn vẫn làm lại nhạc được."), ["Hủy", null], ["Không dùng nhạc", true, "chinh"])) await goi("khong_nhac", { ten }); }),
-    h("span", { class: "day" }), loiAi(), nut(`Hỏi ${CH.ai}`, moChat, "phang")));
+    h("span", { class: "day" }), nut(CH.ai, moChat)));
   dem();
 }
 const dat = (e, phan) => { e.style.left = Math.min(100, Math.max(0, phan * 100)) + "%"; return e; };
@@ -94,7 +93,7 @@ function veNghe() {
       a.deu.length > 0 && h("small", { class: "loi" }, `${a.deu.join(", ")} đều từ đầu tới cuối, khó lên cao trào`)))),
     h("div", { class: "nut doi" }, Object.assign(nut("Chọn bản này", async () => { v.pause(); await goi("chon_phuong_an", { ten, id: ngheThu }); }, "chinh"), { disabled: chan || !ds.length }),
       Object.assign(nut("Chưa bản nào hợp", async () => { v.pause(); const x = await hoiCau("Chưa hợp ở đâu?", "Ví dụ: buồn quá, muốn lên cao trào sớm hơn. Bỏ trống để tự chọn lại bài.", "Quay lại chọn nhạc"); if (x !== null) await goi("chua_hop", { ten, them: x }); }), { disabled: chan })),
-    h("div", { class: "phu" }, loiAi(), [...nutPhu().childNodes]));
+    h("div", { class: "nut" }, nut(CH.ai, moChat)));
   if (!cu && ds.length) v.src = media(ten, ds[0].video);
   danhDau();
 }
@@ -120,6 +119,6 @@ document.addEventListener("keydown", e => {
 
 // ---------- Làm lại nhạc ----------
 const coTheLamLai = () => ["cho_duyet", "xong"].includes(D.trang_thai) && "G3G4G5".includes(D.giai_doan) && D.video.length > 0 && !["goi_y", "nghe"].includes(D.nhac.buoc);
-const nutLamLai = () => coTheLamLai() && Object.assign(nut("Làm lại nhạc", async () => {
+const nutLamLai = () => coTheLamLai() && Object.assign(nutLon(VE.nhac, "Làm lại nhạc", async () => {
   if (await hop("Làm lại nhạc cho phim này?", h("p", {}, "Mebo gợi ý nhạc, bạn nghe 3 phương án rồi chọn. Kết quả là một bản dựng mới, bản hiện tại giữ nguyên."), ["Hủy", null], ["Làm lại nhạc", true, "chinh"])) { if (await goi("lam_lai_nhac", { ten: D.ten }) !== undefined) xem.buoc = null; }
 }), { disabled: D.dang_hoi });
