@@ -47,6 +47,18 @@ def tao_ho_so(skill: Path) -> None:
 
 
 BO_CUC = ("rap_phim", "ban_dung")
+KHO = {"v": {"xep": "ten", "nguoc": False, "xem": "vua"}, "a": {"xep": "kieu", "nguoc": False, "xem": "ds"}}
+_XEP = {"v": ("ten", "ngay", "giay", "nhom"), "a": ("kieu", "ten", "ngay", "giay")}
+_XEM = {"v": ("ds", "nho", "vua", "lon"), "a": ("ds", "vua")}
+
+
+def kho_hop_le(d) -> dict | None:
+    """Cách sắp xếp và kiểu xem của hai tab trong Phân loại; sai chỗ nào thì None."""
+    if not isinstance(d, dict) or not all(isinstance(d.get(t), dict) and d[t].get("xep") in _XEP[t] and d[t].get("xem") in _XEM[t] for t in KHO):
+        return None
+    return {t: {"xep": d[t]["xep"], "nguoc": bool(d[t].get("nguoc")), "xem": d[t]["xem"]} for t in KHO}
+
+
 MAC_DINH = {
     "goc": "",
     "thu_vien": "",
@@ -61,6 +73,7 @@ MAC_DINH = {
     "che_do": "tiet_kiem",  # hoặc chat_luong
     "bo_cuc": "rap_phim",  # hoặc ban_dung: cách bày màn xem phim
     "ban_cuoi": "nhanh",  # nén bản cuối bằng card NVIDIA nếu có; ky: bằng CPU, chậm hơn, hình nhỉnh hơn một chút
+    "kho": KHO,  # cách xem tab Phân loại
     "ngoai": [],  # dự án người dùng lưu ra ngoài folder gốc
 }
 
@@ -76,6 +89,7 @@ def doc(path: Path) -> dict:
         d = {}
     d = {**MAC_DINH, **{k: v for k, v in d.items() if k in MAC_DINH}}
     d["ngoai"] = [str(x) for x in d["ngoai"]] if isinstance(d["ngoai"], list) else []
+    d["kho"] = kho_hop_le(d["kho"]) or KHO
     if d["bo_cuc"] not in BO_CUC:
         d["bo_cuc"] = MAC_DINH["bo_cuc"]
     if not d["goc"] or not d["thu_vien"]:

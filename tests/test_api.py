@@ -46,6 +46,28 @@ class TestCaiDat(Nen):
         self.assertTrue("Antigravity CLI" in ten and "Quyền chạy lệnh của Antigravity" in ten and "Claude Code" not in ten)
 
 
+class TestKho(Nen):
+    def test_nho_cach_xem(self):
+        k = {"v": {"xep": "giay", "nguoc": True, "xem": "lon"}, "a": {"xep": "kieu", "nguoc": False, "xem": "ds"}}
+        self.assertTrue(self.api.goi("dat_xem_kho", {"kho": k})["ok"])
+        self.assertEqual(Api(self.t / "caidat.json").cd["kho"], k)
+        for sai in ({"v": {**k["v"], "xep": "la"}, "a": k["a"]}, {"v": k["v"]}, [], {"v": 1, "a": 2}):
+            self.assertFalse(self.api.goi("dat_xem_kho", {"kho": sai})["ok"], sai)
+
+    def test_chon_trong_du_an(self):
+        ten = self.tao()
+        f = self.goc / ten / "Project/Docs/scan/inventory.csv"
+        f.parent.mkdir(exist_ok=True)
+        f.write_text(f"file,verdict\n{self.src},chon\n", encoding="utf-8")
+        d = self.api.goi("du_an", {"ten": ten})["du_lieu"]
+        self.assertTrue(d["doi_kho"])
+        i = d["canh"][0]["id"]
+        self.assertTrue(self.api.goi("chon", {"ten": ten, "doi": {i: {"chon": False}}})["ok"])
+        self.assertIs(self.api.goi("du_an", {"ten": ten})["du_lieu"]["canh"][0]["chon"], False)
+        trangthai.ghi(self.goc / ten, {**trangthai.doc(self.goc / ten), "giai_doan": "G4"})
+        self.assertFalse(self.api.goi("chon", {"ten": ten, "doi": {i: {"chon": True}}})["ok"])
+
+
 class TestBoCuc(Nen):
     def test_doi_ngay_ca_khi_dang_chay(self):
         self.assertEqual(self.api.goi("cau_hinh", {})["du_lieu"]["cd"]["bo_cuc"], "rap_phim")

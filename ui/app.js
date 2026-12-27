@@ -36,6 +36,7 @@ async function goiThang(ham, ts = {}) {
 }
 // Báo lỗi cho người dùng rồi trả undefined, để chỗ gọi chỉ cần kiểm một chỗ.
 async function goi(ham, ts) {
+  await KHO.hang; // lựa chọn vừa bấm phải tới nơi trước
   try { return (await goiThang(ham, ts)) ?? null; } catch (e) { bao(e.message, true); return undefined; }
 }
 // Nút chạy việc lâu: khóa trong lúc chờ để không bấm hai lần.
@@ -314,8 +315,9 @@ document.addEventListener("dragleave", () => $("#tha")?.classList.remove("vao"))
 let khoa = {}, video = null, banXem = {}, go = {}, am = { muc: 1, tat: false };
 async function moDuAn(ten) { tienDo = null; xem = { trang: "du_an", ten, buoc: null }; khoa = {}; video = null; banXem = {}; D = null; await taiDuAn(); }
 async function taiDuAn() {
-  const ten = xem.ten, d = await goi("du_an", { ten });
+  const ten = xem.ten, lan = KHO.lan, d = await goi("du_an", { ten });
   if (!d || xem.ten !== ten || xem.trang !== "du_an") return;
+  if (KHO.lan !== lan) return taiDuAn(); // vừa bấm chọn trong lúc tải
   if (D && D.giai_doan !== d.giai_doan) xem.buoc = null;
   D = d; veDuAn();
 }
@@ -332,8 +334,9 @@ function veDuAn() {
   if (go.lan !== lan) go = { lan, chon: {}, khac: {}, them: "", sao_luu: !!D.brief.da_sao_luu }, dongCauHoi(); // lượt mới thì câu trả lời cũ không còn đúng
   const g = buocXem(), hai = xem.buoc || ["cho_duyet", "xong"].includes(D.trang_thai);
   if (dangChonNhac()) veNhac();
-  else if (!hai) neuDoi("man", ["giua", D.trang_thai, D.giai_doan, D.nhac.buoc, D.luot_bat_dau, D.thong_bao], veGiua);
+  else if (!hai) neuDoi("man", ["giua", D.trang_thai, D.giai_doan, D.nhac.buoc, D.luot_bat_dau, D.thong_bao, chayKho()], veGiua);
   else veMan(g);
+  capNhatKho();
   taiMau();
   neuDoi("nk", D.nhat_ky, () => { const n = $("#nk"); if (!n) return; const cuoi = n.scrollTop + n.clientHeight >= n.scrollHeight - 30;
     thay(n, D.nhat_ky.length ? D.nhat_ky.map(x => h("div", {}, x)) : h("div", {}, "Chưa có gì")); if (cuoi) n.scrollTop = n.scrollHeight;
@@ -344,13 +347,14 @@ function dongHo() { const e = $("#dong-ho"); if (e && D) e.textContent = phut(Da
 setInterval(dongHo, 1000);
 
 // Đang chạy, tạm dừng, lỗi, chưa bắt đầu
+const chayKho = () => D.trang_thai === "dang_chay" && D.doi_kho && D.canh.length > 0; // máy quét xong là chọn được, không cần chờ AI
 function veGiua() {
   khoa.nk = null;
   const ten = D.ten, tt = D.trang_thai, nk = h("details", {}, h("summary", {}, "Xem nhật ký"), h("div", { id: "nk" }));
   const nhan = h("textarea", { "aria-label": `Nhắn ${CH.ai}`, placeholder: "Nhắn thêm nếu cần, ví dụ: source nằm ở ổ E" });
-  const mau = tt === "dang_chay" && D.giai_doan === "G4" && D.video.length > 0;
+  const mau = tt === "dang_chay" && D.giai_doan === "G4" && D.video.length > 0, chon = !mau && chayKho();
   if (mau) video = cacBan("G4")[0]; // ghi chú màu trong lúc chạy gắn vào bản mới nhất
-  thay($("#chinh"), h("div", { class: "giua" + (mau ? " chay-mau" : "") }, h("div", { class: "chay" }, tt === "dang_chay" ? [
+  thay($("#chinh"), h("div", { class: "giua" + (mau || chon ? " chay-mau" : "") }, h("div", { class: "chay" }, tt === "dang_chay" ? [
     h("h1", {}, { goi_y: "Đang tìm nhạc", nghe: "Đang ghép nhạc để nghe thử" }[D.nhac.buoc] || DANG[D.giai_doan]), khoiTienDo(),
     h("p", { class: "mo dang-lam" }, h("span", { id: "viec-nay" }), h("span", { id: "dong-ho", class: "so" })),
     h("div", { class: "hang" }, nut("Tạm dừng", () => goi("tam_dung", { ten }))), nk] : [
@@ -359,7 +363,7 @@ function veGiua() {
     h("div", { class: "hang" }, nut(tt === "moi" ? "Bắt đầu" : "Chạy tiếp",
       () => nhan.value.trim() ? goi("tra_loi", { ten, tra_loi: {}, them: nhan.value, duyet: false }) : goi("chay", { ten }), "chinh"),
       tt !== "moi" && D.nhac.buoc === "nghe" && nut("Chọn lại nhạc", () => goi("chua_hop", { ten })),
-      D.da_di_chuyen && nut("Đưa source về chỗ cũ", duaVe)), tt !== "moi" && nk]), mau && khungMau()));
+      D.da_di_chuyen && nut("Đưa source về chỗ cũ", duaVe)), tt !== "moi" && nk]), mau && khungMau(), chon && khungKho(true)));
   dongHo(); veTienDo(); hoiTienDo();
 }
 async function duaVe() {
@@ -388,20 +392,6 @@ async function veDoc() {
   let chu = "";
   if (f) try { chu = await goiThang("doc_chu", { ten: D.ten, duong_dan: f }); } catch { /* bước này không để lại file chữ */ }
   thay(e, h("p", { class: chu ? "chu" : "mo" }, chu ? gonChu(chu) : "Bước này chưa có gì để xem."));
-}
-
-// Giữa: các cảnh
-const NHOM = [["chon", "Dùng"], ["du_phong", "Dự phòng"], ["loai", "Loại"], ["chua", "Chưa xếp"]];
-const nhomNay = () => { const co = NHOM.filter(([k]) => D.canh.some(c => c.nhom === k)).map(([k]) => k); return co.includes(xem.nhom) ? xem.nhom : co[0]; };
-const GIAI_NHOM = { chon: "Các cảnh sẽ dùng để dựng.", du_phong: "Dùng được khi thiếu cảnh.", loai: "Mờ, hỏng hoặc trùng. Mebo không xóa file nào.", chua: "AI chưa xếp nhóm." };
-function veCanh() {
-  const nay = nhomNay();
-  const loai = Object.fromEntries((D.bang?.dong || []).map(d => [tenFile(d[0]), d[1]]));
-  thay($("#giua-man"), h("p", { class: "mo" }, GIAI_NHOM[nay], hoi("Bấm vào cảnh để xem lớn. Cảnh nào xếp sai thì bấm Cần sửa và nói với AI.", "Cần làm gì")),
-    h("div", { class: "luoi" }, D.canh.filter(c => c.nhom === nay).map(c => h("button", { type: "button", class: "canh", title: c.file, onclick: () => hop(c.ten, h("div", {},
-      c.anh ? h("img", { src: media(D.ten, c.anh), alt: "9 khung hình của cảnh này" }) : h("p", { class: "mo" }, "Không có ảnh cho file này."),
-      h("p", { class: "mo" }, [c.file, c.giay && `${so(c.giay)} giây`, loai[c.file], c.ly_do].filter(Boolean).join(", "))), ["Đóng", null]) },
-      nen(h("div", { class: "anh" }), D.ten, c.anh), h("span", {}, c.ten)))));
 }
 
 // ---------- Cửa sổ AI: lời báo cáo ở trên, hỏi đáp ở dưới ----------

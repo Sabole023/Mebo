@@ -8,7 +8,7 @@ import unittest
 from pathlib import Path
 from unittest import mock
 
-from mebo import ghichu, luu, tiendo, token_dem, trangthai
+from mebo import ghichu, luu, phanloai, tiendo, token_dem, trangthai
 from mebo.dieuphoi import DangBan, DieuPhoi, LoiDieuPhoi
 
 GIA = [sys.executable, "-X", "utf8", str(Path(__file__).with_name("claude_gia.py"))]
@@ -76,6 +76,29 @@ class Vong(unittest.TestCase):
         while not dieu_kien() and time.time() < het:
             time.sleep(0.05)
         self.assertTrue(dieu_kien())
+
+    def test_ai_nhan_lua_chon_cua_nguoi_dung(self):
+        self.den_g1()
+        (self.da / "Project/Docs/scan").mkdir(exist_ok=True)
+        f = self.da / "Project/Docs/scan/inventory.csv"
+        f.write_text(f"file,verdict,reason\n{self.src},chon,\n", encoding="utf-8")
+        i = phanloai.kho(self.da)[0]["id"]
+        phanloai.chon(self.da, {i: {"chon": False}})
+        self.dp.hoi(self.da, "mấy giờ?")
+        self.dp.cho()
+        self.assertNotIn("Người dùng đã tự chọn", self.nhan()[-1]["nhan"])
+        self.dp.tra_loi(self.da, {}, "sửa", duyet=False)
+        self.dp.cho()
+        self.assertIn("Cảnh 1.mp4", self.nhan()[-1]["nhan"])
+        self.assertIn("loai,Người dùng bỏ", f.read_text(encoding="utf-8-sig"))
+
+    def test_bang_quet_dang_mo_thi_bao_ngay(self):
+        self.den_g1()
+        with mock.patch("mebo.phanloai.ap", side_effect=PermissionError("x")), self.assertRaisesRegex(LoiDieuPhoi, "inventory.csv"):
+            self.dp.tra_loi(self.da, {}, "sửa", duyet=False)
+        self.assertEqual(trangthai.doc(self.da)["trang_thai"], "cho_duyet")
+        self.dp.tra_loi(self.da, {}, "sửa", duyet=False)
+        self.dp.cho()
 
     def test_luu_phien_ngay_khi_co(self):
         self.gia("ngu_sau_tin")

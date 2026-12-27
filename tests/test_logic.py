@@ -27,6 +27,27 @@ class Logic(unittest.TestCase):
         self.assertEqual((ra, self.js("conHoi", self.HOI, ra)), ({"a": "2"}, ["b", "c"]))
         self.assertEqual(self.js("chonHet", self.HOI, {"a": "1"}), {"a": "1"})
 
+    KHO = [{"id": str(i), "ten": t, "file": t, "ngay": n, "giay": g, "nhom": k, "chon": c, "kieu": q} for i, (t, n, g, k, c, q) in enumerate([
+        ("C10", "2026-01-02", 5, "loai", False, "other"), ("C2", "", 9, "chon", True, "sfx"), ("Ánh nắng", "2026-01-01", 1, "du_phong", None, "music"), ("bến", "2026-01-03", 7, "chua", True, "amb")])]
+
+    def test_xep_kho(self):
+        def x(*a):
+            return [c["ten"] for c in self.js("xepKho", self.KHO, *a)]
+        self.assertEqual(x("ten", False), ["Ánh nắng", "bến", "C2", "C10"])
+        self.assertEqual(x("ten", True), ["C10", "C2", "bến", "Ánh nắng"])
+        self.assertEqual(x("ngay", False), ["Ánh nắng", "C10", "bến", "C2"])
+        self.assertEqual(x("ngay", True)[-1], "C2")  # không rõ ngày thì luôn nằm cuối
+        self.assertEqual(x("giay", True)[0], "C2")
+        self.assertEqual(x("nhom", False), ["C2", "Ánh nắng", "bến", "C10"])
+        self.assertEqual(x("kieu", False), ["Ánh nắng", "C2", "bến", "C10"])
+
+    def test_loc_kho(self):
+        def loc(k, giu=()):
+            return [c["ten"] for c in self.js("locKho", self.KHO, k, list(giu))]
+        self.assertEqual((loc("chon"), loc("khong"), loc("chua")), (["C2", "bến"], ["C10"], ["Ánh nắng"]))
+        self.assertEqual(len(loc("tat")), 4)
+        self.assertEqual(loc("khong", ["1"]), ["C10", "C2"])  # vừa bấm đổi thì ở yên tại chỗ
+
     def test_nut_chinh(self):
         for ts, do, xam in (({"soHoi": 2, "soGhi": 3}, "hoi", "can_sua"), ({}, "duyet", "can_sua"), ({"soGhi": 2}, "gui_ghi", "duyet_khong_sua"),
                             ({"trang_thai": "xong"}, "mo_ban_cuoi", "can_sua"), ({"trang_thai": "xong", "soGhi": 1}, "gui_ghi", "mo_ban_cuoi")):

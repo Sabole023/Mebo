@@ -11,7 +11,7 @@ from pathlib import Path
 from typing import Callable
 
 from . import brief as B
-from . import bo_may, claude_code, ghichu, luu, nhac, nhom, source, tiendo, token_dem, trangthai
+from . import bo_may, claude_code, ghichu, luu, nhac, nhom, phanloai, source, tiendo, token_dem, trangthai
 from .tep import doc_json, ghi_chu, ghi_json
 from .trangthai import APP, GIAI_DOAN
 
@@ -163,7 +163,8 @@ class DieuPhoi:
             raise LoiDieuPhoi("Chưa có bản cuối trong Export/Final")
         if duyet and g == "G5" and not hoi and not them:
             trangthai.ghi(du_an, {**t, "trang_thai": "xong", "thong_bao": ""})
-            shutil.rmtree(du_an / APP / "doan", ignore_errors=True)  # đoạn dựng tạm; bản cuối đã chốt nên không cần nữa
+            for x in ("doan", "xem"):  # đoạn dựng tạm và bản xem nhẹ của source; bản cuối đã chốt nên không cần nữa
+                shutil.rmtree(du_an / APP / x, ignore_errors=True)
             self._khi_doi()
             return
         dong = [f"Người dùng đã duyệt cổng {g}." if duyet else f"Người dùng chưa duyệt cổng {g}, yêu cầu sửa."]
@@ -332,6 +333,11 @@ class DieuPhoi:
             self.dang_chay = du_an
             truoc = source.dau_van_tay(source.cua_du_an(du_an, self.brief(du_an).get("source") or []))
             if cau_hoi is None:
+                try:
+                    if tu_chon := phanloai.ap(du_an):
+                        nhan += "\n\n" + tu_chon
+                except OSError:
+                    raise LoiDieuPhoi("Không ghi được lựa chọn của bạn vào bảng quét. Nếu đang mở inventory.csv trong Excel thì đóng lại rồi bấm lần nữa") from None
                 if not (du_an / "Project/Docs/nhac.py").exists():  # dự án tạo từ bản trước
                     self._chep_cong_cu(du_an)
                 f = du_an / APP / "cho-duyet.json"
