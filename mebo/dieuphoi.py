@@ -9,10 +9,11 @@ from pathlib import Path
 from typing import Callable
 
 from . import brief as B
-from . import bo_may, claude_code, ghichu, source, token_dem, trangthai
+from . import bo_may, claude_code, ghichu, luu, nhac, source, token_dem, trangthai
 from .tep import doc_json, ghi_chu, ghi_json
 from .trangthai import APP, GIAI_DOAN
 
+CONG_CU = ("vedit.py", "nhac.py", "kiem_kho_tang.py")
 QUY_UOC = Path(__file__).parent.parent / "quy-uoc-app.md"
 TEN = {"G0": "Brief", "G1": "Phân loại source", "G2": "Kiểm đủ cảnh", "G3": "Dựng", "G4": "Màu", "G5": "Xuất và QC"}
 LOI = {
@@ -55,12 +56,15 @@ class DieuPhoi:
         T, goc = source.nap(self.cd["skill"]), Path(self.cd["goc"])
         du_an = T.tao_cay(goc, T.ten_du_an(trangthai.so_tiep(goc, self.cd.get("ngoai", ())), b["ten"], b.get("to_chuc") or None, date.today()))
         docs = du_an / "Project/Docs"
-        for f in ("vedit.py", "kiem_kho_tang.py"):
-            shutil.copy2(Path(self.cd["skill"]) / "scripts" / f, docs / f)
+        self._chep_cong_cu(du_an)
         ghi_chu(docs / "brief.md", B.ghi_md(b))
         ghi_json(du_an / APP / "brief.json", b)
         trangthai.ghi(du_an, {**trangthai.doc(du_an), "muc_duyet": b["muc_duyet"]})
         return du_an
+
+    def _chep_cong_cu(self, du_an: Path) -> None:
+        for f in CONG_CU:
+            shutil.copy2(Path(self.cd["skill"]) / "scripts" / f, Path(du_an) / "Project/Docs" / f)
 
     def brief(self, du_an: Path) -> dict:
         return doc_json(Path(du_an) / APP / "brief.json", {})
@@ -72,6 +76,9 @@ class DieuPhoi:
 
     def _giao(self, t: dict) -> str:
         a, b = t["giai_doan"], self._dich(t["giai_doan"], t["muc_duyet"])
+        if t["nhac"] in ("goi_y", "nghe"):
+            dau = "" if a == b else f"Làm từ Giai đoạn {a[1]}, rồi "
+            return f"{dau}{'l' if dau else 'L'}àm BƯỚC NHẠC: {t['nhac']} của Giai đoạn 3, theo mục Bước nhạc trong quy ước. Chưa dựng tinh. Ghi cho-duyet.json rồi dừng ở cổng {b}."
         viec = f"Làm Giai đoạn {a[1]}" if a == b else f"Làm từ Giai đoạn {a[1]} đến hết Giai đoạn {b[1]}"
         return f"{viec}, ghi cho-duyet.json rồi dừng ở cổng {b}."
 
@@ -82,7 +89,7 @@ class DieuPhoi:
         muc = "đủ 6 chốt" if t["muc_duyet"] == 6 else "nhanh 3 chốt"
         return (self.bm.mo_dau(self.cd) + "Dự án này được giao từ app Mebo. "
                 f"Thư viện dùng chung: {self.cd['thu_vien']}. Mức duyệt: {muc}. Brief: Project/Docs/brief.md. "
-                "App đã chép sẵn vedit.py và kiem_kho_tang.py vào Project/Docs. "
+                "App đã chép sẵn vedit.py, nhac.py và kiem_kho_tang.py vào Project/Docs. "
                 f"Ổ dự án còn trống {shutil.disk_usage(self.cd['goc']).free // 10**9} GB. ")
 
     @staticmethod
@@ -118,6 +125,8 @@ class DieuPhoi:
         t = trangthai.doc(du_an)
         if t["trang_thai"] != "cho_duyet" and (duyet or t["trang_thai"] != "loi"):
             raise LoiDieuPhoi("Dự án không ở bước chờ duyệt")
+        if t["trang_thai"] == "cho_duyet" and t["nhac"] in ("goi_y", "nghe"):
+            raise LoiDieuPhoi("Chọn nhạc trước rồi mới dựng tiếp")
         g, hoi, them = t["giai_doan"], (t["ket_qua"] or {}).get("cau_hoi") or [], them.strip()
         if not duyet and not them and not tra_loi:
             raise LoiDieuPhoi("Ghi điều bạn muốn sửa trước khi gửi")
@@ -141,8 +150,74 @@ class DieuPhoi:
             dong.append("App đã di chuyển source vào Video raw; inventory.csv đã trỏ theo đường dẫn mới.")
         if duyet and g != "G5":
             t["giai_doan"] = GIAI_DOAN[GIAI_DOAN.index(g) + 1]
+            if t["nhac"] is None and self._dich(t["giai_doan"], t["muc_duyet"]) == "G3":
+                self._vao_buoc_nhac(du_an, t)
         dong.append(self._giao(t))
         self._giao_moi(du_an, t, "\n".join(dong), duyet_cuoi=duyet and g == "G5")
+
+    # --- Nhạc: hai lần dừng nằm trong G3 ---
+    def _vao_buoc_nhac(self, du_an: Path, t: dict) -> None:
+        """Có sẵn nhạc thì nghe thử luôn. Dự án thương mại phải xác nhận quyền trước, nên file trong brief chưa được chép."""
+        b = self.brief(du_an)
+        if not b.get("thuong_mai") and (ds := nhac.trong_brief(b.get("nhac"))):
+            nhac.them(du_an, ds)
+        t["nhac"] = "nghe" if nhac.cac_file(du_an) else "goi_y"
+        if not (Path(du_an) / "Project/Docs/nhac.py").exists():  # dự án tạo từ bản trước
+            self._chep_cong_cu(du_an)
+
+    def _o_buoc_nhac(self, du_an: Path, *buoc: str) -> dict:
+        t = trangthai.doc(du_an)
+        if t["nhac"] not in buoc or t["trang_thai"] not in ("cho_duyet", "loi", "tam_dung"):
+            raise LoiDieuPhoi("Dự án không ở bước chọn nhạc này")
+        return t
+
+    def dung_nhac(self, du_an: Path, files: list[str]) -> None:
+        t, co = self._o_buoc_nhac(du_an, "goi_y"), {x["file"] for x in nhac.cac_file(du_an)}
+        ds = [f for f in dict.fromkeys(files) if f in co]
+        if not ds or len(ds) != len(set(files)):
+            raise LoiDieuPhoi("Chọn ít nhất một file nhạc đang có trong dự án")
+        t["nhac"] = "nghe"
+        quyen = "Dự án thương mại, người dùng đã xác nhận có quyền dùng các bài này. " if self.brief(du_an).get("thuong_mai") else ""
+        self._giao_moi(du_an, t, f"Người dùng đã chọn {len(ds)} bài nhạc:\n" + "\n".join(f"- {f}" for f in ds) + f"\n{quyen}Chỉ dùng những bài này. " + self._giao(t))
+
+    def goi_y_lai(self, du_an: Path, them: str) -> None:
+        t = self._o_buoc_nhac(du_an, "goi_y")
+        self._giao_moi(du_an, t, "Người dùng muốn danh sách nhạc khác" + (f": {them.strip()}" if them.strip() else ".") +
+                       "\nViết lại goi-y.json, không lặp bài đã gợi ý. Giữ cam-xuc.json nếu vẫn đúng. " + self._giao(t))
+
+    def chua_hop(self, du_an: Path, them: str = "") -> None:
+        """Quay lại bước chọn nhạc. Không có lời nhắn thì không cần gọi AI."""
+        t = {**self._o_buoc_nhac(du_an, "nghe"), "nhac": "goi_y"}
+        if them.strip():
+            return self._giao_moi(du_an, t, f"Người dùng nghe 3 phương án và chưa ưng: {them.strip()}\nGợi ý lại nhạc theo ý này, không lặp bài đã gợi ý. " + self._giao(t))
+        with self._mot_minh():
+            trangthai.ghi(du_an, {**t, "trang_thai": "cho_duyet", "viec": None, "thong_bao": ""})
+        self._khi_doi()
+
+    def chon_phuong_an(self, du_an: Path, id: str) -> None:
+        t = self._o_buoc_nhac(du_an, "nghe")
+        a = next((x for x in nhac.doc(du_an)["phuong_an"] if x["id"] == id and x["video"]), None)
+        if not a or t["trang_thai"] != "cho_duyet":
+            raise LoiDieuPhoi("Không thấy phương án này")
+        t["nhac"] = "da_chon"
+        self._giao_moi(du_an, t, f"Người dùng đã nghe và chọn phương án nhạc {a['id']} ({a['ten']}) trong phuong-an.json. "
+                       "Đặt nhạc theo phương án đó, chỉnh điểm cắt hình theo nhạc, chạy nhac.py soi và sửa lỗi nó báo. "
+                       "Nếu dự án đã có bản dựng thì giữ những cảnh đã duyệt và ra phiên bản mới, không ghi đè. " + self._giao(t))
+
+    def khong_nhac(self, du_an: Path) -> None:
+        t = {**self._o_buoc_nhac(du_an, "goi_y"), "nhac": "da_chon"}
+        self._giao_moi(du_an, t, "Người dùng chọn phim này không dùng nhạc, chỉ dùng tiếng thật. Nếu dự án đã có bản dựng thì ra phiên bản mới, không ghi đè. " + self._giao(t))
+
+    def lam_lai_nhac(self, du_an: Path) -> None:
+        t = trangthai.doc(du_an)
+        if t["trang_thai"] not in ("cho_duyet", "xong") or t["giai_doan"] not in ("G3", "G4", "G5") or t["nhac"] in ("goi_y", "nghe"):
+            raise LoiDieuPhoi("Chỉ làm lại nhạc được khi đã có bản dựng và AI không đang làm việc")
+        with self._mot_minh():
+            luu.luu(du_an, "Trước khi làm lại nhạc")
+            self._chep_cong_cu(du_an)
+        t.update(giai_doan="G3", nhac="goi_y")
+        self._giao_moi(du_an, t, "Người dùng muốn làm lại phần nhạc của bản dựng đã có. Đọc plan mới nhất và Sound/Music để biết nhạc cũ. "
+                       "App đã cập nhật vedit.py và nhac.py trong Project/Docs. " + self._giao(t))
 
     def gui_ghi_chu(self, du_an: Path, tra_loi: dict | None = None, them: str = "") -> None:
         t, ds = trangthai.doc(du_an), ghichu.chua_gui(du_an)
@@ -150,6 +225,8 @@ class DieuPhoi:
             raise LoiDieuPhoi("Chưa có ghi chú nào để gửi")
         if t["trang_thai"] not in ("cho_duyet", "xong"):
             raise LoiDieuPhoi("Chờ Claude làm xong lượt này rồi gửi ghi chú")
+        if t["nhac"] in ("goi_y", "nghe"):
+            raise LoiDieuPhoi("Chọn nhạc trước, ghi chú vẫn được giữ")
         nhan = ("Người dùng xem bản xem thử và ghi chú theo mốc thời gian:\n" + ghichu.thanh_loi_nhan(ds) +
                 "".join(f"\n- {h['hoi']} → {tra_loi[h['id']]}" for h in (t["ket_qua"] or {}).get("cau_hoi") or [] if (tra_loi or {}).get(h["id"])) +
                 (f"\nLời nhắn thêm: {them.strip()}" if them.strip() else "") +
@@ -302,6 +379,13 @@ class DieuPhoi:
             return {**t, "trang_thai": "loi", "viec": None, "thong_bao": f"Claude dừng mà chưa gửi kết quả: {e}. {f'Bị chặn quyền: {_bi_chan(k)}. ' if k.bi_tu_choi else ''}Bấm Chạy tiếp để thử lại."}
         if not t["giai_doan"] <= kq["cong"] <= self._dich(t["giai_doan"], t["muc_duyet"]):
             return {**t, "trang_thai": "loi", "viec": None, "thong_bao": f"Claude gửi kết quả sai giai đoạn ({kq['cong']})."}
+        if t["nhac"] in ("goi_y", "nghe") and kq["trang_thai"] != "loi":
+            try:
+                nhac.kiem(du_an, t["nhac"], bool(self.brief(du_an).get("thuong_mai")))
+            except nhac.LoiNhac as e:
+                return {**t, "trang_thai": "loi", "viec": None, "thong_bao": f"Phần nhạc chưa xong: {e}. Bấm Chạy tiếp để làm nốt."}
+            if t["nhac"] == "goi_y":
+                ghi_json(du_an / nhac.THU_MUC / "link-hong.json", sorted(nhac.kiem_link([b["link"] for b in nhac.doc(du_an)["goi_y"]])))
         ghichu.danh_dau(du_an, t["viec"]["ghi_chu"])
         if kq["trang_thai"] == "xong" and not t["viec"].get("duyet_cuoi"):
             kq["trang_thai"] = "cho_duyet"  # chỉ người dùng mới kết thúc được dự án

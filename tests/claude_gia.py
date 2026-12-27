@@ -60,6 +60,18 @@ for _ in range(2):  # một tin nhiều khối thì Claude Code gửi nhiều s�
 if gia not in ("khong_ket_qua",) and "TRẢ LỜI NHANH" not in nhan:
     cong = re.findall(r"cổng (G\d)", nhan)[-1]
     Path("Project/Docs/app").mkdir(parents=True, exist_ok=True)
+    if buoc := re.findall(r"BƯỚC NHẠC: (\w+)", nhan):
+        n = Path("Project/Docs/nhac")
+        n.mkdir(exist_ok=True)
+        viet = lambda ten, d: (n / ten).write_text(json.dumps(d, ensure_ascii=False), encoding="utf-8")
+        viet("cam-xuc.json", {"dai": 60, "dinh": 40, "chuong": [], "doan": [{"tu": 0, "den": 60, "ten": "Mở", "cam_giac": "vui", "muc": 2}]})
+        if buoc[-1] == "goi_y":
+            viet("goi-y.json", {"bai": [{"ten": f"Bài {i}", "nguoi": "A", "link": f"https://vi-du.example/{i}"} for i in range(5 if gia == "it_bai" else 20)]})
+        else:
+            viet("phuong-an.json", {"phuong_an": [{"id": i, "ten": f"Êm {i}", "dat": [{"file": "Sound/Music/x.mp3", "vao": 0, "ra": 5, "luc": 0}]} for i in "abc"]})
+            Path("Export/Preview/nhac").mkdir(parents=True, exist_ok=True)
+            for i in "abc":
+                Path(f"Export/Preview/nhac/{i}.mp4").write_bytes(b"x")
     Path("Project/Docs/app/cho-duyet.json").write_text(json.dumps({
         "cong": cong, "trang_thai": {"xong": "xong", "bao_loi": "loi"}.get(gia, "cho_duyet"), "tom_tat": f"Xong {cong}", "xem": [],
         "cau_hoi": [] if gia == "khong_hoi" else [{"id": "q1", "hoi": "Chọn?", "lua_chon": ["A", "B"], "de_xuat": 0, "ly_do": "vì"}],

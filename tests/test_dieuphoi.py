@@ -8,7 +8,7 @@ import unittest
 from pathlib import Path
 from unittest import mock
 
-from mebo import ghichu, token_dem, trangthai
+from mebo import ghichu, luu, token_dem, trangthai
 from mebo.dieuphoi import DangBan, DieuPhoi, LoiDieuPhoi
 
 GIA = [sys.executable, "-X", "utf8", str(Path(__file__).with_name("claude_gia.py"))]
@@ -52,7 +52,7 @@ class Vong(unittest.TestCase):
 
     def test_tao_du_cac_file_can(self):
         d = self.da / "Project/Docs"
-        self.assertTrue(all((d / x).exists() for x in ("brief.md", "vedit.py", "kiem_kho_tang.py")))
+        self.assertTrue(all((d / x).exists() for x in ("brief.md", "vedit.py", "nhac.py", "kiem_kho_tang.py")))
         self.assertRegex(self.da.name, r"^001_ChuyenDiHue_\d{6}$")
 
     def test_tao_thieu_brief(self):
@@ -311,6 +311,111 @@ class Vong(unittest.TestCase):
         self.chay()
         self.assertEqual(ghichu.chua_gui(self.da), [])
         self.assertIn("0:42.5", self.nhan()[-1]["nhan"])
+
+
+class Nhac(Vong):
+    def dat(self, da=None, **k):
+        trangthai.ghi(da or self.da, {**trangthai.doc(da or self.da), "trang_thai": "cho_duyet", "ket_qua": {"cau_hoi": []}, **k})
+
+    def lam(self, ham, *a):
+        getattr(self.dp, ham)(self.da, *a)
+        self.dp.cho()
+        t = trangthai.doc(self.da)
+        return t["trang_thai"], t["giai_doan"], t["nhac"]
+
+    def bo_nhac(self, ten="x.mp3"):
+        (self.da / "Sound/Music").mkdir(parents=True, exist_ok=True)
+        (self.da / "Sound/Music" / ten).write_bytes(ten.encode())
+
+    def tu_dau(self, muc):
+        self.da = self.dp.tao({**self.b, "ten": f"M{muc}", "muc_duyet": muc})
+        self.dat(giai_doan="G1" if muc == 3 else "G2")
+        with mock.patch("mebo.source.da_di_chuyen", return_value=True):
+            return self.lam("tra_loi", {})
+
+    def test_ca_hai_muc_deu_dung_hai_lan(self):
+        for muc in (6, 3):
+            self.assertEqual(self.tu_dau(muc), ("cho_duyet", "G3", "goi_y"))
+            with self.assertRaises(LoiDieuPhoi):
+                self.dp.tra_loi(self.da, {})
+            self.assertEqual(trangthai.doc(self.da)["nhac"], "goi_y")
+            with self.assertRaises(LoiDieuPhoi):
+                self.dp.dung_nhac(self.da, ["Sound/Music/x.mp3"])
+            self.bo_nhac()
+            self.assertEqual(self.lam("dung_nhac", ["Sound/Music/x.mp3"]), ("cho_duyet", "G3", "nghe"))
+            with self.assertRaises(LoiDieuPhoi):
+                self.dp.chon_phuong_an(self.da, "z")
+            self.assertEqual(self.lam("chon_phuong_an", "b"), ("cho_duyet", "G3", "da_chon"))
+            n = [x["nhan"] for x in self.nhan()]
+            self.assertTrue("BƯỚC NHẠC: goi_y" in n[-3] and "BƯỚC NHẠC: nghe" in n[-2] and "Êm b" in n[-1] and "BƯỚC NHẠC" not in n[-1])
+            self.assertEqual("Giai đoạn 2" in n[-3], muc == 3)
+            self.assertEqual(self.lam("tra_loi", {})[2], "da_chon")
+
+    def test_co_san_nhac_thi_nghe_luon(self):
+        self.dat(giai_doan="G2")
+        self.bo_nhac()
+        self.assertEqual(self.lam("tra_loi", {}), ("cho_duyet", "G3", "nghe"))
+        n = len(self.nhan())
+        self.assertEqual(self.lam("chua_hop", ""), ("cho_duyet", "G3", "goi_y"))
+        self.assertEqual(len(self.nhan()), n)  # không tốn lượt AI nào
+        self.assertEqual(self.lam("goi_y_lai", "vui hơn"), ("cho_duyet", "G3", "goi_y"))
+        self.assertIn("vui hơn", self.nhan()[-1]["nhan"])
+        self.assertEqual(self.lam("khong_nhac"), ("cho_duyet", "G3", "da_chon"))
+        self.assertIn("không dùng nhạc", self.nhan()[-1]["nhan"])
+
+    def test_du_an_ban_truoc_di_tiep_nhu_cu(self):
+        for g, sau in (("G3", "G4"), ("G4", "G5")):
+            self.dat(giai_doan=g)
+            t = trangthai.doc(self.da)
+            del t["nhac"]
+            trangthai.ghi(self.da, t)
+            self.assertEqual(self.lam("tra_loi", {}), ("cho_duyet", sau, None))
+            self.assertNotIn("BƯỚC NHẠC", self.nhan()[-1]["nhan"])
+
+    def test_thieu_bai_thi_bao_va_chay_lai_dung_buoc(self):
+        self.gia("it_bai")
+        self.assertEqual(self.tu_dau(6), ("loi", "G3", "goi_y"))
+        self.assertIn("5 bài", trangthai.doc(self.da)["thong_bao"])
+        self.gia("ok")
+        self.assertEqual(self.lam("chay"), ("cho_duyet", "G3", "goi_y"))
+        self.assertIn("BƯỚC NHẠC: goi_y", self.nhan()[-1]["nhan"])
+
+    def test_tat_giua_chung_giu_dung_buoc(self):
+        self.tu_dau(6)
+        self.bo_nhac()
+        self.gia("het_han_muc")
+        self.assertEqual(self.lam("dung_nhac", ["Sound/Music/x.mp3"]), ("tam_dung", "G3", "nghe"))
+        self.gia("ok")
+        self.assertEqual(self.lam("chay"), ("cho_duyet", "G3", "nghe"))
+        self.assertIn("Sound/Music/x.mp3", self.nhan()[-1]["nhan"])
+        self.assertTrue((self.da / "Sound/Music/x.mp3").exists())
+
+    def test_lam_lai_nhac(self):
+        with self.assertRaises(LoiDieuPhoi):
+            self.dp.lam_lai_nhac(self.da)
+        self.dat(giai_doan="G5", trang_thai="xong")
+        (self.da / "Export/Final/a.mp4").write_bytes(b"ban cu")
+        cu = self.da / "Project/Docs/vedit.py"
+        cu.write_text("cu", encoding="utf-8")
+        (self.da / "Project/Docs/nhac.py").unlink()
+        with mock.patch("mebo.luu.luu", side_effect=OSError("hết chỗ")), self.assertRaises(OSError):
+            self.dp.lam_lai_nhac(self.da)
+        self.assertEqual((trangthai.doc(self.da)["trang_thai"], cu.read_text(encoding="utf-8")), ("xong", "cu"))
+        self.assertEqual(self.lam("lam_lai_nhac"), ("cho_duyet", "G3", "goi_y"))
+        self.assertEqual(luu.cac_moc(self.da)[0]["ghi"], "Trước khi làm lại nhạc")
+        kho = Path(self.dp.cd["skill"]) / "scripts"
+        for f in ("vedit.py", "nhac.py"):
+            self.assertEqual((self.da / "Project/Docs" / f).read_bytes(), (kho / f).read_bytes())
+        self.assertEqual((self.da / "Export/Final/a.mp4").read_bytes(), b"ban cu")
+        with self.assertRaises(LoiDieuPhoi):
+            self.dp.lam_lai_nhac(self.da)
+
+    def test_ghi_chu_cho_chon_nhac_xong(self):
+        self.tu_dau(6)
+        ghichu.them(self.da, "Export/Preview/a.mp4", 1, "x")
+        with self.assertRaises(LoiDieuPhoi):
+            self.dp.gui_ghi_chu(self.da)
+        self.assertEqual(len(ghichu.chua_gui(self.da)), 1)
 
 
 class GhiChu(unittest.TestCase):

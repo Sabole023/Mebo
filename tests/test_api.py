@@ -72,6 +72,27 @@ class TestPhienBan(Nen):
         mo.assert_called_once_with("https://mixkit.co/a?b=1")
 
 
+class TestNhac(Nen):
+    def test_them_nhac(self):
+        f = self.t / "a.wav"
+        subprocess.run(["ffmpeg", "-v", "error", "-f", "lavfi", "-i", "sine=d=2", str(f)], check=True)
+        ten = self.tao()
+        self.assertEqual(self.api.goi("them_nhac", {"ten": ten, "files": [str(f)]})["du_lieu"], {"xong": ["a.wav"], "loi": []})
+        d = self.api.goi("du_an", {"ten": ten})["du_lieu"]["nhac"]
+        self.assertEqual((d["buoc"], [x["file"] for x in d["file"]]), (None, ["Sound/Music/a.wav"]))
+        self.b = {**self.b, "ten": "Bán hàng", "thuong_mai": True}
+        ten = self.tao()
+        self.assertIn("quyền", self.api.goi("them_nhac", {"ten": ten, "files": [str(f)]})["loi"])
+        self.assertTrue(self.api.goi("them_nhac", {"ten": ten, "files": [str(f)], "xac_nhan": True})["ok"])
+
+    def test_sai_buoc_thi_tu_choi(self):
+        ten = self.tao()
+        for ham, ts in (("dung_nhac", {"files": []}), ("goi_y_lai", {}), ("chua_hop", {}), ("chon_phuong_an", {"id": "a"}), ("khong_nhac", {}), ("lam_lai_nhac", {})):
+            r = self.api.goi(ham, {"ten": ten, **ts})
+            self.assertFalse(r["ok"])
+            self.assertNotIn("ngoài dự kiến", r["loi"])
+
+
 class TestCuaSo(Nen):
     def test_toan_man_hinh_theo_video(self):
         self.assertTrue(self.api.goi("toan_man_hinh", {"bat": True})["ok"])  # chưa có cửa sổ thì bỏ qua

@@ -8,9 +8,10 @@ import webbrowser
 from pathlib import Path
 from urllib.parse import urlsplit
 
-from . import bo_may, brief, caidat, canh, capnhat, dieuphoi, ghichu, luu, source, token_dem, trangthai
+from . import bo_may, brief, caidat, canh, capnhat, dieuphoi, ghichu, luu, nhac, source, token_dem, trangthai
 
 HAM = {"cau_hinh", "danh_sach", "du_an", "kiem_brief", "dem_source", "tao", "chay", "tam_dung", "tra_loi", "hoi",
+       "them_nhac", "dung_nhac", "goi_y_lai", "chua_hop", "chon_phuong_an", "khong_nhac", "lam_lai_nhac",
        "duyet_source", "dua_ve", "them_ghi_chu", "xoa_ghi_chu", "gui_ghi_chu", "doc_chu", "hien_file",
        "chon_file", "chon_folder", "kiem_tra_may", "ban_moi", "cap_nhat", "tin_ban", "da_xem_ban", "mo_lai", "mo_link", "luu", "cac_moc", "ve_moc", "do_chep", "chep", "huy_chep", "luu_cai_dat", "cho_doi", "toan_man_hinh", "dong_app"}
 GOC = Path(__file__).resolve().parent.parent
@@ -112,7 +113,7 @@ class Api:
         if dang_hoi:  # đang trả lời câu hỏi thì màn hình vẫn ở bước cũ
             t["trang_thai"] = t["truoc"]
         return {**{k: t[k] for k in ("giai_doan", "trang_thai", "thong_bao", "ket_qua", "muc_duyet", "luot_bat_dau")},
-                "dang_hoi": dang_hoi, "canh": canh.kho(da), "dai": canh.dai(da),
+                "dang_hoi": dang_hoi, "canh": canh.kho(da), "dai": canh.dai(da), "nhac": {"buoc": t["nhac"], **nhac.doc(da)},
                 "ten": ten, "brief": b, "bang": bang, "token": token_dem.bang(da), "da_di_chuyen": bool(source._nhat_ky(da)),
                 "di_chuyen_du": source.da_di_chuyen(da) if (da / "Project/Docs/bang.csv").exists() else False,
                 "video": liet(["Export/Preview/*", "Export/Final/*"], (".mp4",)),
@@ -150,6 +151,33 @@ class Api:
         n = self.dp.dua_ve(self._du_an(ten))
         self._doi()
         return n
+
+    # --- Nhạc ---
+    def them_nhac(self, ten: str, files: list[str], xac_nhan: bool = False) -> dict:
+        da = self._du_an(ten)
+        if self.dp.brief(da).get("thuong_mai") and not xac_nhan:
+            raise LoiApi("Dự án thương mại: cần xác nhận bạn có quyền dùng nhạc này")
+        r = nhac.them(da, files)
+        self._doi()
+        return r
+
+    def dung_nhac(self, ten: str, files: list[str]):
+        self.dp.dung_nhac(self._du_an(ten), files)
+
+    def goi_y_lai(self, ten: str, them: str = ""):
+        self.dp.goi_y_lai(self._du_an(ten), them)
+
+    def chua_hop(self, ten: str, them: str = ""):
+        self.dp.chua_hop(self._du_an(ten), them)
+
+    def chon_phuong_an(self, ten: str, id: str):
+        self.dp.chon_phuong_an(self._du_an(ten), id)
+
+    def khong_nhac(self, ten: str):
+        self.dp.khong_nhac(self._du_an(ten))
+
+    def lam_lai_nhac(self, ten: str):
+        self.dp.lam_lai_nhac(self._du_an(ten))
 
     # --- Lưu ---
     def luu(self, ten: str, ghi: str = "") -> str:
