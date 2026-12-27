@@ -56,10 +56,35 @@ def _muc(chu: str) -> list[list[float]]:
     return ds if all(len(m) == 2 and all(map(math.isfinite, m)) for m in ds) else []
 
 
-def lop(du_an: Path) -> dict:
-    """Các lớp của plan.csv theo giây, tính chỗ đặt như vedit.py build. `tep` là đường dẫn AI viết, chỉ dùng trong máy."""
+def plan_cua(du_an: Path, video: str) -> str | None:
+    """File kế hoạch của đúng bản này; không chắc thì None, vì vẽ nhầm cảnh thì người dùng ghi chú sai chỗ."""
+    docs, v = Path(du_an) / DOCS, Path(du_an) / video
+
+    def khoa(ten):  # Edit_002_C, plan_002C và plan_Edit_002_C là một
+        return re.sub(r"edit|plan|[^a-z0-9]", "", ten.lower())
+    try:
+        luc, rieng, chung = v.stat().st_mtime, list(docs.glob("plan_*.csv")), docs / "plan.csv"
+        if khoa(v.stem) and (dung := [p for p in rieng if khoa(p.stem) == khoa(v.stem)]):
+            return max(dung, key=lambda p: p.stat().st_mtime).name
+        sua = chung.stat().st_mtime
+        if sua > luc + 2 or any(sua < p.stat().st_mtime <= luc and p.read_bytes() != chung.read_bytes() for p in rieng):
+            return None
+        return chung.name
+    except OSError:
+        return None
+
+
+def cac_ban(du_an: Path, video: list[str]) -> dict:
+    """{"ban": {video: tên kế hoạch}, "plan": {tên kế hoạch: dải}}, bỏ bản không có thông tin."""
+    ban = {v: p for v in video if (p := plan_cua(du_an, v))}
+    plan = {p: d for p in sorted(set(ban.values())) if (d := dai(du_an, p))}
+    return {"ban": {v: p for v, p in ban.items() if p in plan}, "plan": plan}
+
+
+def lop(du_an: Path, plan: str = "plan.csv") -> dict:
+    """Các lớp của kế hoạch theo giây, tính chỗ đặt như vedit.py build. `tep` là đường dẫn AI viết, chỉ dùng trong máy."""
     ra, anh = {}, {PureWindowsPath(c["file"]).stem.lower(): c["anh"] for c in kho(du_an) if c["anh"]}
-    for d in _doc(Path(du_an) / DOCS / "plan.csv"):
+    for d in _doc(Path(du_an) / DOCS / plan):
         a, b = _so(d.get("in") or 0, -1), _so(d.get("out"), -1)
         if a < 0 or b <= a or not d.get("track") or not d.get("file"):
             continue
@@ -77,9 +102,9 @@ def lop(du_an: Path) -> dict:
     return ra
 
 
-def dai(du_an: Path) -> dict | None:
+def dai(du_an: Path, plan: str = "plan.csv") -> dict | None:
     """Các lớp để giao diện vẽ, không kèm đường dẫn trên máy."""
-    lop_ = {t: [{k: v for k, v in c.items() if k != "tep"} for c in ds] for t, ds in lop(du_an).items()}
+    lop_ = {t: [{k: v for k, v in c.items() if k != "tep"} for c in ds] for t, ds in lop(du_an, plan).items()}
     if not lop_.get("V1"):
         return None
     return {"dai": round(max(c["dau"] + c["dai"] for c in lop_["V1"]), 3), "lop": dict(sorted(lop_.items(), key=lambda x: (x[0][0] != "V", int(x[0][1:]))))}

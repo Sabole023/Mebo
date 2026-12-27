@@ -71,6 +71,7 @@ def dung(ten_goi, gd, tt, kq=None, video="doc.mp4", nhieu=False, **k):
             w.writerow(["A3", str(N / "tv/nhac.wav"), 5, 35, 0, "Nhạc nền", -14, "0:-6 12:0 16:-14 17:-14 19:0"])
             if nhieu:
                 w.writerows([[f"{a}{i}", "mat.wav", 0, 2, i, f"Lớp {i}", "", ""] for a, m in (("V", 9), ("A", 15)) for i in range(4, m)])
+        os.utime(da / "Project/Docs/plan.csv", (time.time() - 98.5,) * 2)  # sau Edit_001, trước Edit_002
         (da / "Project/PR/Edit_002.xml").write_text("x")
     trangthai.ghi(da, {**trangthai.doc(da), "giai_doan": gd, "trang_thai": tt, "session_id": "p", "luot_bat_dau": time.time() - 200, **k})
     if kq is not None:

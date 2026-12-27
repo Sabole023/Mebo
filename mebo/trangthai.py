@@ -19,8 +19,12 @@ class KetQuaLoi(Exception):
 
 def doc(du_an: Path) -> dict:
     try:
-        return {**MOI, **doc_json(Path(du_an) / APP / "trang-thai.json", {})}
-    except (ValueError, TypeError):
+        d = {**MOI, **doc_json(Path(du_an) / APP / "trang-thai.json", {})}
+        for h in (d["ket_qua"] or {}).get("cau_hoi") or []:
+            if "phu" not in h:  # câu hỏi lưu từ bản Mebo trước chưa có phần vẽ thẻ
+                h.update(_the(Path(du_an).resolve(), h))
+        return d
+    except (ValueError, TypeError, AttributeError, KeyError):
         return {**MOI, "trang_thai": "loi", "thong_bao": "File trạng thái của dự án bị hỏng"}
 
 
@@ -79,8 +83,12 @@ def doc_cho_duyet(du_an: Path, tu_luc: float) -> dict:
     hoi = d.get("cau_hoi") or []
     if not isinstance(hoi, list) or any(not isinstance(h, dict) or not h.get("id") or not h.get("hoi") for h in hoi):
         raise KetQuaLoi("câu hỏi trong file kết quả sai định dạng")
-    for h in hoi:
-        h["lua_chon"] = [str(x) for x in h.get("lua_chon") or []]
+    da_co = set()
+    for n, h in enumerate(hoi, 1):
+        h["id"] = str(h["id"]) if str(h["id"]) not in da_co else f"{h['id']}#{n}"  # trùng id thì câu này đè câu trả lời của câu kia
+        da_co.add(h["id"])
+        ds = h.get("lua_chon")
+        h["lua_chon"] = [str(x).strip() or f"Lựa chọn {i}" for i, x in enumerate(ds if isinstance(ds, list) else [], 1)]
         i = h.get("de_xuat")
         h["de_xuat"] = i if type(i) is int and 0 <= i < len(h["lua_chon"]) else None
         h.update(_the(du_an, h))

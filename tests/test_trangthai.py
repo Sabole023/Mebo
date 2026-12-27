@@ -35,6 +35,28 @@ class TrangThai(unittest.TestCase):
         self.viet()
         self.assertEqual(tt.doc_cho_duyet(self.da, 0)["tom_tat"], "Đủ cảnh")
 
+    def test_cau_hoi_luu_tu_ban_truoc_van_ve_duoc_the(self):
+        cu = {"id": "q1", "hoi": "Chọn?", "lua_chon": ["A", "B"], "de_xuat": 0, "ly_do": "vì"}
+        tt.ghi(self.da, {**tt.doc(self.da), "trang_thai": "cho_duyet", "ket_qua": {"cong": "G3", "tom_tat": "", "cau_hoi": [cu]}})
+        self.assertEqual(tt.doc(self.da)["ket_qua"]["cau_hoi"], [{**cu, "phu": ["", ""], "hinh": [None, None], "link": [None, None], "them": "vì"}])
+
+    def test_the_da_doc_thi_giu_nguyen(self):
+        self.viet(cau_hoi=[{"id": "q1", "hoi": "Chọn?", "lua_chon": ["A"], "hinh": [2.5], "phu": ["Nhanh"]}])
+        kq = tt.doc_cho_duyet(self.da, 0)
+        tt.ghi(self.da, {**tt.doc(self.da), "ket_qua": kq})
+        self.assertEqual(tt.doc(self.da)["ket_qua"]["cau_hoi"][0]["hinh"], [{"giay": 2.5}])
+
+    def test_id_cau_hoi_la_so_hoac_trung(self):
+        self.viet(cau_hoi=[{"id": 1, "hoi": "Một?"}, {"id": 1, "hoi": "Hai?"}, {"id": "q", "hoi": "Ba?"}])
+        ids = [h["id"] for h in tt.doc_cho_duyet(self.da, 0)["cau_hoi"]]
+        self.assertTrue(all(isinstance(x, str) for x in ids), ids)
+        self.assertEqual((ids[0], len(set(ids))), ("1", 3))
+
+    def test_lua_chon_viet_sai_kieu(self):
+        self.viet(cau_hoi=[{"id": "a", "hoi": "Chọn?", "lua_chon": "Có"}, {"id": "b", "hoi": "Chọn?", "lua_chon": ["", "B"]}])
+        a, b = (h["lua_chon"] for h in tt.doc_cho_duyet(self.da, 0)["cau_hoi"])
+        self.assertEqual((a, b), ([], ["Lựa chọn 1", "B"]))
+
     def test_file_cu_bi_tu_choi(self):
         self.viet()
         os.utime(self.f, (time.time() - 60,) * 2)

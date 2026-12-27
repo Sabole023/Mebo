@@ -37,7 +37,7 @@ small { font-size: 14px; }
 .loi { color: var(--do-sang); overflow-wrap: anywhere; }
 
 /* dấu hỏi */
-.hoi { width: 28px; height: 28px; min-height: 0; padding: 0; background: none; vertical-align: middle; display: inline-grid; place-items: center; flex: none; }
+.hoi, header button.hoi:not(#hieu) { width: 28px; height: 28px; min-height: 0; padding: 0; background: none; vertical-align: middle; display: inline-grid; place-items: center; flex: none; }
 .hoi:hover { background: none; }
 .hoi::before { content: "?"; width: 20px; height: 20px; border: 1px solid #6d6d6d; border-radius: 50%; color: var(--mo); font: 700 14px/18px "Be Vietnam Pro", "Segoe UI", sans-serif; text-align: center; }
 .hoi:hover::before, .hoi:focus-visible::before { border-color: var(--chu); color: var(--chu); }

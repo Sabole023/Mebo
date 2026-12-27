@@ -8,12 +8,13 @@ from pathlib import Path
 from . import canh
 from .tep import doc_json, ghi_json
 
-LUU, NHIP, TAN = "Project/Docs/app/song.json", 20, 8000  # 20 cột mỗi giây
+LUU, NHIP, TAN, DAI_NHAT = "Project/Docs/app/song.json", 20, 8000, 4 * 3600  # 20 cột mỗi giây, đoạn dài nhất 4 giờ
 AN = getattr(subprocess, "CREATE_NO_WINDOW", 0)
 
 
 def _dinh(p: Path, vao: float, dai: float) -> list[int] | None:
     """Đỉnh từng 0,05 giây, từ 0 đến 100."""
+    dai = min(dai, DAI_NHAT)
     try:
         r = subprocess.run(["ffmpeg", "-v", "error", "-nostdin", "-ss", str(vao), "-t", str(dai), "-i", str(p), "-map", "0:a:0", "-ac", "1", "-ar", str(TAN), "-f", "s16le", "-"],
                            capture_output=True, timeout=60, creationflags=AN)
@@ -26,7 +27,7 @@ def _dinh(p: Path, vao: float, dai: float) -> list[int] | None:
     return ra + [0] * (n - len(ra))
 
 
-def doc(du_an: Path, thu_vien: Path) -> dict[str, list]:
+def doc(du_an: Path, thu_vien: Path, plan: str = "plan.csv") -> dict[str, list]:
     """{track tiếng: [hình sóng từng đoạn, hoặc None nếu không đọc được]}, cùng thứ tự với canh.dai."""
     du_an, duoc, viec = Path(du_an).resolve(), [Path(du_an).resolve(), Path(thu_vien).resolve()], {}
     goc = du_an / canh.DOCS
@@ -47,7 +48,7 @@ def doc(du_an: Path, thu_vien: Path) -> dict[str, list]:
         k = f"{p}|{s.st_size}|{s.st_mtime_ns}|{c['vao']}|{c['dai']}"
         viec[k] = (p, c["vao"], c["dai"])
         return k
-    lop = {t: [khoa(c) for c in ds] for t, ds in canh.lop(du_an).items() if t[0] == "A"}
+    lop = {t: [khoa(c) for c in ds] for t, ds in canh.lop(du_an, plan).items() if t[0] == "A"}
     moi = [k for k in viec if k not in cu]
     with ThreadPoolExecutor(4) as ex:
         co = {k: cu[k] for k in viec if k in cu} | dict(zip(moi, ex.map(lambda k: _dinh(*viec[k]), moi)))

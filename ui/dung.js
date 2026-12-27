@@ -2,6 +2,7 @@
 // Màn làm việc: công cụ bên trái, thứ cần xem ở giữa, quyết định bên phải. Bàn dựng chỉ xếp lại các khối này.
 
 const nutLon = (ve, chu, viec, phim = "") => Object.assign(nut([hinh(ve), h("span", {}, chu)], viec, "cc"), { title: phim ? `${chu} (phím ${phim})` : chu, ariaLabel: chu });
+const daiNay = () => D?.dai.plan[D.dai.ban[video]]; // các đoạn của đúng bản đang xem, không biết chắc thì không có
 const laPhim = g => "G3G4G5".includes(g) && D.video.length > 0;
 
 function veMan(g) {
@@ -12,10 +13,10 @@ function veMan(g) {
     const ds = cacBan(g);
     if (banXem[g]?.moi !== ds[0] || !ds.includes(banXem[g].chon)) banXem[g] = { moi: ds[0], chon: ds[0] }; // có bản mới thì chuyển sang
     video = banXem[g].chon;
-    neuDoi("giua", ["video", video, D.video, D.dai], veVideo); neuDoi("moc", [D.ghi_chu, video], veMoc);
+    neuDoi("giua", ["video", video, D.video, daiNay()], veVideo); neuDoi("moc", [D.ghi_chu, video], veMoc);
   } else if (g === "G1" && D.canh.length) neuDoi("giua", ["canh", D.canh, xem.nhom, D.bang], veCanh);
   else neuDoi("giua", ["doc", g, D.giai_doan, D.ket_qua], veDoc);
-  neuDoi("cong-cu", [D.trang_thai, D.dang_hoi, g, D.timeline, D.canh, xem.nhom, D.da_di_chuyen, D.nhac.buoc, !!D.dai, D.video.length, chuaDoc()], () => veCongCu(g));
+  neuDoi("cong-cu", [D.trang_thai, D.dang_hoi, g, D.timeline, D.canh, xem.nhom, D.da_di_chuyen, D.nhac.buoc, !!daiNay(), D.video.length, chuaDoc()], () => veCongCu(g));
   neuDoi("quyet", [D.trang_thai, D.dang_hoi, g, D.ket_qua, D.ghi_chu, D.di_chuyen_du, D.bang, D.thong_bao, go.chon], () => veQuyet(g));
 }
 
@@ -27,7 +28,7 @@ function veCongCu(g) {
   thay($("#cong-cu"),
     !phim && g === "G1" && co.map(([k, chu]) => h("button", { type: "button", class: "cc", "aria-pressed": String(k === nhomNay()), onclick: () => { xem.nhom = k; veDuAn(); } }, h("span", {}, chu), h("b", { class: "so" }, String(D.canh.filter(c => c.nhom === k).length)))),
     phim && Object.assign(nutLon(VE.ghi, "Ghi chú", () => $("#giua-man video")?.ghi(), "M"), { id: "cc-ghi" }),
-    phim && D.dai && Object.assign(nutLon(VE.lop, "Xem layer", moLayer, "V"), { id: "cc-lop" }),
+    phim && daiNay() && Object.assign(nutLon(VE.lop, "Xem layer", moLayer, "V"), { id: "cc-lop" }),
     g === "G3" && nutLamLai(), cl,
     phim && D.timeline.length > 0 && nutLon(VE.mo, TEN_PM() ? `Mở trong ${TEN_PM()}` : "Mở timeline", () => D.timeline.length === 1 ? goi("hien_file", { ten, duong_dan: D.timeline[0] }) : hop("Timeline", cacFile(D.timeline), ["Đóng", null])),
     g === "G1" && D.da_di_chuyen && D.trang_thai !== "dang_chay" && nutLon(VE.ve, "Đưa source về chỗ cũ", duaVe));
@@ -39,7 +40,8 @@ const xongGui = r => { if (r !== undefined) go = {}; return r; }; // gửi đư�
 const guiTraLoi = async duyet => xongGui(await goi("tra_loi", { ten: D.ten, tra_loi: traLoi(), them: go.them, duyet }));
 const guiGhiChu = async () => xongGui(await goi("gui_ghi_chu", { ten: D.ten, tra_loi: D.trang_thai === "xong" ? {} : traLoi(), them: go.them }));
 const canDi = () => D.giai_doan === "G1" && !D.di_chuyen_du, bangHong = () => canDi() && (!D.bang || !!D.bang.loi || D.bang.ngoai.length > 0);
-async function duyet() {
+async function duyet(kem) { // còn lời nhắn chưa gửi thì mở ra cho thấy, không lặng lẽ gửi kèm
+  if (go.them.trim() && kem !== true) return moSua();
   if (canDi()) {
     const chua = !D.brief.da_sao_luu, canh_ = h("p", { class: "loi", hidden: go.sao_luu }, "Nên chép source sang ổ khác trước.");
     if (!await hop(`Di chuyển ${D.bang.dong.length} file vào dự án?`, h("div", { class: "luu-moc" }, h("p", {}, "Tên file giữ nguyên. Bạn đưa về chỗ cũ được sau này."),
@@ -80,12 +82,13 @@ async function moSua() {
     ve();
     return h("div", { class: "luu-moc" }, ul, D.video.length > 0 && !chuaGui().length && h("p", { class: "mo" }, "Muốn chỉ đúng chỗ thì dừng phim rồi bấm Ghi chú."), (!xong || chuaGui().length > 0) && nhan);
   }, ["Đóng", null], !xong && !conHoi(D.ket_qua.cau_hoi, go.chon).length && !bangHong() && ["Duyệt kèm lời nhắn", "duyet"], (!xong || chuaGui().length > 0) && ["Gửi yêu cầu sửa", "gui", "chinh"]);
-  if (v === "duyet") return duyet();
+  if (v === "duyet") return duyet(true);
   if (v === "gui") return chuaGui().length ? guiGhiChu() : guiTraLoi(false);
   veDuAn();
 }
 
 // ---------- Giữa: phim ----------
+let ghiDo = null; // ghi chú đang gõ, chưa lưu
 function veVideo() {
   dongLayer();
   const v = h("video", { preload: "metadata", src: media(D.ten, video) }), nutVe = (id, viec, nhan) => h("button", { type: "button", id, "aria-label": nhan, title: nhan, onclick: viec });
@@ -99,12 +102,13 @@ function veVideo() {
 
   const datAm = () => { v.volume = am.muc; v.muted = am.tat; muc.value = am.tat ? 0 : am.muc; muc.style.setProperty("--p", muc.value * 100 + "%"); thay(loa, hinh(am.tat ? VE.tat : VE.loa)); loa.title = am.tat ? "Bật tiếng" : "Tắt tiếng"; loa.ariaLabel = loa.title; };
   const veDk = () => { khung.classList.remove("ghi"); thay(hang, phat, h("div", { class: "am" }, loa, muc), gio, to); };
-  v.ghi = () => {
-    v.pause(); const giay = v.currentTime, o = h("input", { type: "text", "aria-label": "Nội dung ghi chú", placeholder: `Tại ${phut(giay)}, bạn muốn sửa gì?` });
+  v.ghi = cu => { // cu: ghi chú đang gõ dở
+    v.pause(); const giay = cu?.giay ?? v.currentTime, o = h("input", { type: "text", "aria-label": "Nội dung ghi chú", placeholder: `Tại ${phut(giay)}, bạn muốn sửa gì?`, oninput: () => (ghiDo = { ten: D.ten, video, giay, chu: o.value }) }), xongGhi = () => { ghiDo = null; veDk(); };
+    o.value = cu?.chu ?? "";
     khung.classList.add("ghi"); khung.classList.remove("an");
-    thay(hang, h("form", { onsubmit: async e => { e.preventDefault(); if (await goi("them_ghi_chu", { ten: D.ten, video, giay, loi: o.value }) !== undefined) veDk(); } }, o,
-      h("button", { class: "chinh" }, "Lưu"), h("button", { type: "button", onclick: veDk }, "Bỏ")));
-    o.onkeydown = e => { if (e.key === "Escape") { e.stopPropagation(); veDk(); } }; o.focus();
+    thay(hang, h("form", { onsubmit: async e => { e.preventDefault(); if (await goi("them_ghi_chu", { ten: D.ten, video, giay, loi: o.value }) !== undefined) xongGhi(); } }, o,
+      h("button", { class: "chinh" }, "Lưu"), h("button", { type: "button", onclick: xongGhi }, "Bỏ")));
+    o.onkeydown = e => { if (e.key === "Escape") { e.stopPropagation(); xongGhi(); } }; o.focus();
   };
   // Đang phát mà chuột đứng yên thì thanh điều khiển tự ẩn
   const hien = () => { khung.classList.remove("an"); clearTimeout(henAn); if (!v.paused) henAn = setTimeout(() => khung.classList.add("an"), 2500); };
@@ -114,7 +118,7 @@ function veVideo() {
   const nhip = v.nhip = () => {
     const n = v.duration || 0, t = v.currentTime, p = n ? t / n * 100 + "%" : "0%";
     gio.textContent = `${phut(t)} / ${phut(n)}`; day.style.width = kim.style.left = p; tua.setAttribute("aria-valuenow", String(Math.round(t))); tua.setAttribute("aria-valuetext", phut(t));
-    const i = khuc.length ? D.dai.lop.V1.findIndex(c => t >= c.dau - .01 && t < c.dau + c.dai - .01) : -1;
+    const i = khuc.length ? daiNay().lop.V1.findIndex(c => t >= c.dau - .01 && t < c.dau + c.dai - .01) : -1;
     if (i !== nay) { khuc[nay]?.classList.remove("nay"); khuc[nay = i]?.classList.add("nay"); }
     nhipLayer(v);
     if (!v.paused && v.isConnected) requestAnimationFrame(nhip);
@@ -133,13 +137,14 @@ function veVideo() {
   v.onloadedmetadata = () => {
     tua.setAttribute("aria-valuemax", String(Math.round(v.duration))); xep();
     if (khopBan(v) && !banDung) {
-      const n = v.duration, ds = D.dai.lop.V1;
+      const n = v.duration, ds = daiNay().lop.V1;
       khuc = ds.map(c => { const e = nen(h("div", { class: "khuc", title: c.ten }), D.ten, c.anh); e.style.left = c.dau / n * 100 + "%"; e.style.width = c.dai / n * 100 + "%"; return e; });
       dai.prepend(...khuc); const thieu = ds.map((c, i) => [c, khuc[i]]).filter(([c]) => !c.anh);
       chupKhung(v.src, thieu.map(([c]) => c.dau + c.dai / 2), (i, a) => traiHinh(thieu[i][1], a), () => dai.isConnected);
     }
     if (banDung) veLayer(choLop, v);
     veMoc(); nhip();
+    if (ghiDo?.ten === D.ten && ghiDo.video === video) { v.currentTime = ghiDo.giay; v.ghi(ghiDo); } // vào Cài đặt rồi quay lại thì chữ đang gõ còn nguyên
   };
   const phan = o => e => { const r = o.getBoundingClientRect(); return (e.clientX - r.left) / r.width; };
   keoTua(dai, v, phan(dai)); keoTua(tua, v, phan(tua)); dai.append(kim, moc); thay(to, hinh(VE.to)); veDk(); datAm(); veNut(); khoa.moc = null;
@@ -157,8 +162,9 @@ function veMoc() { // số ghi chú trên dải cảnh và trên hàng đầu c�
 document.addEventListener("keydown", e => {
   const v = $("video"); if (!v || e.ctrlKey || e.altKey || e.metaKey || $("dialog[open]:not(#lop-lon)") || e.target.closest?.("input:not([type=range]), textarea, select") || (e.target.type === "range" && e.key.startsWith("Arrow"))) return;
   if (e.key === " " && e.target.closest?.("button, summary")) return;
-  const nhay = { ArrowLeft: -1, ArrowRight: 1, j: -5, l: 5 }[e.key], lop = $("#lop-lon").open;
-  if (e.key === " " || e.key === "k") v.onclick(); else if (nhay && v.duration) v.currentTime = Math.min(v.duration, Math.max(0, v.currentTime + nhay));
-  else if (e.key === "v") lop ? dongLayer() : $("#cc-lop")?.click(); else if (e.key === "m" && !lop) $("#cc-ghi")?.click(); else if (e.key === "f" && !lop) $("#nut-to")?.click(); else return;
+  const p = e.key.length === 1 ? e.key.toLowerCase() : e.key, nhay = { ArrowLeft: -1, ArrowRight: 1, j: -5, l: 5 }[p], lop = $("#lop-lon").open; // Caps Lock vẫn dùng được phím tắt
+  if (e.repeat && !nhay) return; // giữ phím thì chỉ tua là lặp
+  if (p === " " || p === "k") v.onclick(); else if (nhay && v.duration) v.currentTime = Math.min(v.duration, Math.max(0, v.currentTime + nhay));
+  else if (p === "v") lop ? dongLayer() : $("#cc-lop")?.click(); else if (p === "m" && !lop) $("#cc-ghi")?.click(); else if (p === "f" && !lop) $("#nut-to")?.click(); else return;
   e.preventDefault();
 });

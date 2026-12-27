@@ -442,5 +442,17 @@ class GhiChu(unittest.TestCase):
                 ghichu.them(Path(t), "a.mp4", 1, "  ")
 
 
+class LoiGiaoViec(unittest.TestCase):
+    def test_nhac_viet_cau_hoi_ngan(self):
+        """Phiên nối tiếp hay theo nếp cũ, nên mỗi lượt đều phải nhắc mẫu thẻ. Bước nhạc không có câu hỏi thì không nhắc."""
+        from mebo.dieuphoi import DieuPhoi
+        d = DieuPhoi.__new__(DieuPhoi)
+        t = {"giai_doan": "G3", "muc_duyet": 6, "nhac": "da_chon"}
+        loi = d._giao(t)
+        for x in ("8 chữ", "4 chữ", "phu", "hinh"):
+            self.assertIn(x, loi)
+        self.assertNotIn("4 chữ", d._giao({**t, "nhac": "goi_y"}))
+
+
 if __name__ == "__main__":
     unittest.main()

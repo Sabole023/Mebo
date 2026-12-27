@@ -150,7 +150,7 @@ class TestApi(Nen):
         x = self.api.goi("danh_sach", {})["du_lieu"][0]
         self.assertEqual((x["ten"], x["ten_goi"], x["anh"]), (ten, "Huế", None))
         d = self.api.goi("du_an", {"ten": ten})["du_lieu"]
-        self.assertEqual((d["canh"], d["dai"], d["dang_hoi"]), ([], None, False))
+        self.assertEqual((d["canh"], d["dai"], d["dang_hoi"]), ([], {"ban": {}, "plan": {}}, False))
         da = self.goc / ten
         trangthai.ghi(da, {**trangthai.doc(da), "trang_thai": "dang_chay", "truoc": "cho_duyet"})
         d = self.api.goi("du_an", {"ten": ten})["du_lieu"]

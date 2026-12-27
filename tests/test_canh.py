@@ -1,4 +1,5 @@
 import csv
+import os
 import tempfile
 import unittest
 from pathlib import Path
@@ -58,6 +59,40 @@ class Canh(unittest.TestCase):
         a = canh.dai(self.da)["lop"]["A2"]
         self.assertEqual([(c["file"], c["vao"], c["gain"], c["muc"]) for c in a],
                          [("bài.mp3", 12.0, -18.0, [[2.0, 0.0], [2.5, -12.0]]), ("b.wav", 12.0, 0.0, []), ("c.wav", 12.0, 0.0, [])])
+
+    def dat(self, f, luc, chu="x"):
+        p = self.da / f
+        p.parent.mkdir(parents=True, exist_ok=True)
+        p.write_text(chu, encoding="utf-8")
+        os.utime(p, (luc, luc))
+
+    def test_moi_ban_dung_ke_hoach_cua_no(self):
+        P, D = "Export/Preview/", "Project/Docs/"
+        self.dat(D + "plan.csv", 1000)
+        self.dat(P + "Edit_001.mp4", 1010)
+        self.assertEqual(canh.plan_cua(self.da, P + "Edit_001.mp4"), "plan.csv")
+        for i, x in enumerate("ABC"):  # AI dựng ba phiên bản, plan.csv vẫn là của Edit_001
+            self.dat(f"{D}plan_002{x}.csv", 2000 + i, x)
+            self.dat(f"{P}Edit_002_{x}.mp4", 2010 + i)
+        self.dat(P + "Edit_003.mp4", 3000)
+        self.assertEqual([canh.plan_cua(self.da, f"{P}{x}.mp4") for x in ("Edit_001", "Edit_002_A", "Edit_002_C", "Edit_003", "khong_co")],
+                         ["plan.csv", "plan_002A.csv", "plan_002C.csv", None, None])  # Edit_003 không chắc theo kế hoạch nào
+        self.dat(D + "plan.csv", 4000)  # kế hoạch đã sửa cho bản sau thì không còn là của Edit_001
+        self.assertIsNone(canh.plan_cua(self.da, P + "Edit_001.mp4"))
+
+    def test_ban_luu_giong_het_thi_van_dung_plan(self):
+        self.dat("Project/Docs/plan.csv", 1000)
+        self.dat("Project/Docs/plan_Edit_002.csv", 1005)
+        self.dat("Export/Final/Phim.mp4", 1100)
+        self.assertEqual(canh.plan_cua(self.da, "Export/Final/Phim.mp4"), "plan.csv")
+
+    def test_dai_theo_tung_ban(self):
+        for ten, out in (("plan_Edit_001.csv", "2"), ("plan_Edit_002.csv", "3")):
+            self.ghi(self.da / "Project/Docs" / ten, {"track": "V1", "file": "x/a.mov", "in": "0", "out": out})
+        for n in "123":
+            self.dat(f"Export/Preview/Edit_00{n}.mp4", 1)
+        d = canh.cac_ban(self.da, [f"Export/Preview/Edit_00{n}.mp4" for n in "123"])
+        self.assertEqual({v: d["plan"][p]["dai"] for v, p in d["ban"].items()}, {"Export/Preview/Edit_001.mp4": 2, "Export/Preview/Edit_002.mp4": 3})
 
     def test_khong_co_hoac_hong(self):
         self.assertIsNone(canh.dai(self.da))

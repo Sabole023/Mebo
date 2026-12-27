@@ -112,17 +112,20 @@ class Api:
         dang_hoi = t["trang_thai"] == "dang_chay" and t["truoc"] is not None
         if dang_hoi:  # đang trả lời câu hỏi thì màn hình vẫn ở bước cũ
             t["trang_thai"] = t["truoc"]
+        video = liet(["Export/Preview/*", "Export/Final/*"], (".mp4",))
         return {**{k: t[k] for k in ("giai_doan", "trang_thai", "thong_bao", "ket_qua", "muc_duyet", "luot_bat_dau")},
-                "dang_hoi": dang_hoi, "canh": canh.kho(da), "dai": canh.dai(da), "nhac": {"buoc": t["nhac"], **nhac.doc(da)},
+                "dang_hoi": dang_hoi, "canh": canh.kho(da), "dai": canh.cac_ban(da, video), "nhac": {"buoc": t["nhac"], **nhac.doc(da)},
                 "ten": ten, "brief": b, "bang": bang, "token": token_dem.bang(da), "da_di_chuyen": bool(source._nhat_ky(da)),
                 "di_chuyen_du": source.da_di_chuyen(da) if (da / "Project/Docs/bang.csv").exists() else False,
-                "video": liet(["Export/Preview/*", "Export/Final/*"], (".mp4",)),
+                "video": video,
                 "timeline": liet(["Project/PR/*", "Project/DR/*"], (".xml", ".otio", ".prproj")),
                 "ghi_chu": ghichu.tat_ca(da), "hoi_dap": self.dp.hoi_dap(da),
                 "nhat_ky": list(self.dp.nhat_ky.get(ten, []))}
 
-    def song(self, ten: str) -> dict:
-        return song.doc(self._du_an(ten), Path(self.cd["thu_vien"]))
+    def song(self, ten: str, video: str = "") -> dict:
+        da = self._du_an(ten)
+        plan = canh.plan_cua(da, self._file(ten, video).relative_to(da).as_posix()) if video else "plan.csv"
+        return song.doc(da, Path(self.cd["thu_vien"]), plan) if plan else {}
 
     def kiem_brief(self, b: dict) -> list[str]:
         return brief.thieu(b)

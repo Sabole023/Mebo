@@ -80,7 +80,8 @@ class DieuPhoi:
             dau = "" if a == b else f"Làm từ Giai đoạn {a[1]}, rồi "
             return f"{dau}{'l' if dau else 'L'}àm BƯỚC NHẠC: {t['nhac']} của Giai đoạn 3, theo mục Bước nhạc trong quy ước. Chưa dựng tinh. Ghi cho-duyet.json rồi dừng ở cổng {b}."
         viec = f"Làm Giai đoạn {a[1]}" if a == b else f"Làm từ Giai đoạn {a[1]} đến hết Giai đoạn {b[1]}"
-        return f"{viec}, ghi cho-duyet.json rồi dừng ở cổng {b}."
+        return (f"{viec}, ghi cho-duyet.json rồi dừng ở cổng {b}. Câu hỏi hiện thành thẻ có hình, nên viết đúng mẫu mới trong quy ước dù lượt trước viết khác: "
+                "`hoi` tối đa 8 chữ, mỗi `lua_chon` tối đa 4 chữ, lợi ích ghi ở `phu`, hình thật ghi ở `hinh`, lý do ghi ở `them`.")
 
     def _lan_dau(self, t: dict) -> str:
         return self._mo_dau(t) + self._giao(t)

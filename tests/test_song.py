@@ -2,6 +2,7 @@ import csv
 import math
 import struct
 import tempfile
+import subprocess
 import unittest
 import wave
 from pathlib import Path
@@ -58,6 +59,14 @@ class Song(unittest.TestCase):
         from mebo import canh
         self.plan(["V2+A3", "a.mov", 0, 1, 0, ""], ["A3", "b.wav", 0, 0, 0, "bỏ dòng này"], ["A3", "c.wav", 0, 1, 4, ""])
         self.assertEqual({k: len(v) for k, v in song.doc(self.da, self.tv).items()}, {k: len(v) for k, v in canh.dai(self.da)["lop"].items() if k[0] == "A"})
+
+
+class DoanSaiDoDai(unittest.TestCase):
+    def test_so_giay_vo_ly_khong_lam_day_bo_nho(self):
+        with tempfile.TemporaryDirectory() as t:
+            f = Path(t) / "a.wav"
+            subprocess.run(["ffmpeg", "-v", "error", "-f", "lavfi", "-i", "sine=d=1", str(f)], check=True)
+            self.assertLessEqual(len(song._dinh(f, 0, 200_000)), 20 * 4 * 3600)
 
 
 if __name__ == "__main__":

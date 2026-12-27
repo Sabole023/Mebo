@@ -33,7 +33,7 @@ function veCauHoi() {
   o.value = daKhac || !n ? chon || "" : "";
   const xong = h("button", { type: "button", class: "chinh", disabled: !o.value.trim(), onclick: () => traCau(c, o.value.trim(), n > 0) }, "Dùng ý này");
   o.oninput = () => (xong.disabled = !o.value.trim());
-  o.onkeydown = e => { if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); if (!xong.disabled) xong.click(); } else if (e.key === "Escape" && tuGo) { e.preventDefault(); e.stopPropagation(); tuGo = false; veCauHoi(); } };
+  o.onkeydown = e => { if (e.key === "Enter" && !e.shiftKey && !e.isComposing) { e.preventDefault(); if (!xong.disabled) xong.click(); } else if (e.key === "Escape" && tuGo) { e.preventDefault(); e.stopPropagation(); tuGo = false; veCauHoi(); } };
   const go_ = (...nutThem) => h("div", { class: "lc-go" }, o, h("div", { class: "hang" }, nutThem, xong));
   if (n) the.push(h("div", { class: "lc-o" }, h("button", { type: "button", class: "lc-the" + (coHinh ? "" : " khong-hinh"), "aria-pressed": String(daKhac), onclick: () => { tuGo = true; veCauHoi(); $("#cau-hoi textarea").focus(); } },
     coHinh && h("div", { class: "lc-hinh trong" }, hinh(VE.but)), h("span", { class: "lc-so", "aria-hidden": "true" }, String(n + 1)), h("b", { class: "lc-ten" }, "Ý khác"), h("small", {}, daKhac ? chon : "Bạn tự ghi"))));
@@ -53,6 +53,6 @@ function veCauHoi() {
 const lui = () => { dongCauHoi(); veDuAn(); };
 document.getElementById("cau-hoi").addEventListener("cancel", e => { e.preventDefault(); lui(); });
 document.getElementById("cau-hoi").addEventListener("keydown", e => {
-  if (e.ctrlKey || e.altKey || e.metaKey || e.target.closest("textarea") || !/^[1-9]$/.test(e.key)) return;
+  if (e.repeat || e.ctrlKey || e.altKey || e.metaKey || e.target.closest("textarea") || !/^[1-9]$/.test(e.key)) return;
   const t = document.querySelectorAll("#cau-hoi .lc-the")[+e.key - 1]; if (t) { e.preventDefault(); t.click(); }
 });
