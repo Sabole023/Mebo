@@ -18,9 +18,11 @@ def main() -> None:
     import webview
     from webview.dom import DOMEventHandler
 
-    from mebo import mayphat
+    from mebo import caidat, mayphat
     from mebo.api import Api
 
+    caidat.them_duong(GOC)
+    ctypes.windll.shell32.SetCurrentProcessExplicitAppUserModelID("Sabole.Mebo")  # thanh tác vụ hiện biểu tượng Mebo, không phải Python
     api = Api(GOC / "caidat.json")
     url, dong = mayphat.mo(api, GOC / "ui")
     api.cua_so = w = webview.create_window("Mebo", url, width=1240, height=820, min_size=(820, 600), text_select=True, background_color="#0b0b0b")
@@ -40,7 +42,7 @@ def main() -> None:
 
     w.events.loaded += san_sang
     w.events.closing += dang_dong
-    webview.start()
+    webview.start(icon=str(GOC / "ui/mebo.ico"))
     dong()
     del khoa
 

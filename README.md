@@ -1,4 +1,4 @@
-# Mebo
+<h1><picture><source media="(prefers-color-scheme: dark)" srcset="ui/logo-toi.png"><img src="ui/logo-sang.png" alt="Mebo" height="72"></picture></h1>
 
 App Windows nhẹ để dựng video cùng AI. Bạn khai brief và source, AI phân loại cảnh, dựng, chỉnh màu và xuất theo một quy trình có sẵn. Mebo dừng ở từng bước để bạn xem, ghi chú theo mốc giây và duyệt. Kết quả là timeline mở được trong Premiere hoặc DaVinci Resolve, kèm bản xem thử.
 
@@ -6,8 +6,8 @@ App Windows nhẹ để dựng video cùng AI. Bạn khai brief và source, AI p
 
 ## Cần gì
 
-- Windows 11 và [Python](https://www.python.org/downloads/) 3.11 trở lên (tích "Add python.exe to PATH" khi cài)
-- [FFmpeg](https://ffmpeg.org/download.html), gọi được bằng lệnh `ffmpeg`
+- Windows 11 (64-bit)
+- [FFmpeg](https://ffmpeg.org/download.html). Máy chưa có thì bộ cài hỏi để tải giúp
 - Một AI trong bảng dưới
 
 | Bạn có | Cài gì | Tình trạng |
@@ -20,14 +20,15 @@ Gói tháng không kèm API key; API tính tiền riêng theo lượng dùng. Go
 
 ## Cài
 
-1. Bấm **Code > Download ZIP**, giải nén vào một folder cố định (ví dụ `D:\Mebo`).
-2. Mở PowerShell trong folder đó và chạy:
-
-```powershell
-python cai_dat.py
-```
-
+1. Tải **[Mebo-Cai-Dat.exe](https://github.com/Sabole023/Mebo/releases/latest/download/Mebo-Cai-Dat.exe)** và mở lên. Không cần cài Python, không cần quyền quản trị.
+2. Bộ cài chưa ký số nên Windows có thể hiện cảnh báo SmartScreen. Kiểm tra bạn tải đúng từ trang GitHub này; tin thì chọn **More info > Run anyway**.
 3. Mở **Mebo** trên màn hình, vào **Cài đặt**, chọn AI và folder dự án, bấm **Lưu**. Thiếu gì thì trang này liệt kê; đủ rồi thì hiện *Máy đã sẵn sàng*.
+
+<details><summary>Cài từ mã nguồn</summary>
+
+Cần [Python](https://www.python.org/downloads/) 3.11 trở lên (tích "Add python.exe to PATH") và FFmpeg gọi được bằng lệnh `ffmpeg`. Tải ZIP, giải nén vào một folder cố định, mở PowerShell trong đó và chạy `python cai_dat.py`.
+
+</details>
 
 **Dùng Antigravity:** mở `%USERPROFILE%\.gemini\antigravity-cli\settings.json` và cho phép ba lệnh mà quy trình cần:
 
@@ -80,4 +81,4 @@ Rê chuột vào dấu **?** ở góc trên bên phải để xem dự án đã 
 python -X utf8 tests/chay_het.py
 ```
 
-Mỗi AI là một module, xem `mebo/bo_may.py`. Giấy phép MIT. Font Be Vietnam Pro đi kèm theo giấy phép SIL OFL 1.1 (`ui/font/OFL.txt`).
+Mỗi AI là một module, xem `mebo/bo_may.py`. Logo xuất từ `cong_cu/ve_logo.py`. Đẩy nhãn `v` kèm số trong `PHIEN-BAN` thì GitHub tự đóng bộ cài, cài thử rồi mới đăng. Giấy phép MIT. Font Be Vietnam Pro đi kèm theo giấy phép SIL OFL 1.1 (`ui/font/OFL.txt`).

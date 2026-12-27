@@ -2,6 +2,7 @@
 import os
 import re
 import shutil
+import winreg
 from pathlib import Path
 
 from .tep import doc_json, ghi_chu, ghi_json
@@ -15,6 +16,27 @@ def mac_dinh(san: Path = Path("F:/"), nha: Path | None = None) -> dict:
     if not (tv / "licenses.csv").exists():
         ghi_chu(tv / "licenses.csv", "file,nguon,tac_gia,link,giay_phep,thuong_mai,ghi_cong,ngay\n")
     return {"goc": goc.as_posix(), "thu_vien": tv.as_posix()}
+
+
+def _duong_windows() -> str:
+    """PATH đang lưu của người dùng; phần mềm vừa cài xong có ở đây trước khi app khác thấy."""
+    try:
+        with winreg.OpenKey(winreg.HKEY_CURRENT_USER, "Environment") as k:
+            return str(winreg.QueryValueEx(k, "Path")[0])
+    except OSError:
+        return ""
+
+
+def them_duong(goc: Path, may: str | None = None) -> None:
+    """Bản cài đặt có Python riêng: để lệnh python của AI dùng đúng bản đó."""
+    kem, co = Path(goc) / "python", os.environ.get("PATH", "").split(os.pathsep)
+    dau = [str(kem), str(kem / "Scripts")] if (kem / "python.exe").is_file() else []
+    thay = {os.path.normcase(x.rstrip("\\/")) for x in co}
+    for x in os.path.expandvars(_duong_windows() if may is None else may).split(os.pathsep):
+        if x.strip() and (khoa := os.path.normcase(x.rstrip("\\/"))) not in thay:
+            thay.add(khoa)
+            co.append(x)
+    os.environ["PATH"] = os.pathsep.join([*dau, *co])
 
 
 def tao_ho_so(skill: Path) -> None:

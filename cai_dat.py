@@ -7,7 +7,8 @@ from pathlib import Path
 GOC = Path(__file__).resolve().parent
 LOI_TAT = """
 $s = (New-Object -ComObject WScript.Shell).CreateShortcut((Join-Path ([Environment]::GetFolderPath('Desktop')) 'Mebo.lnk'))
-$s.TargetPath = $env:MEBO_PY; $s.Arguments = '"' + $env:MEBO_APP + '"'; $s.WorkingDirectory = $env:MEBO_GOC; $s.Save()
+$s.TargetPath = $env:MEBO_PY; $s.Arguments = '"' + $env:MEBO_APP + '"'; $s.WorkingDirectory = $env:MEBO_GOC
+$s.IconLocation = Join-Path $env:MEBO_GOC 'ui\mebo.ico'; $s.Save()
 """
 
 

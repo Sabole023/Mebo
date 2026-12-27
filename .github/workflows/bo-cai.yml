@@ -1,0 +1,54 @@
+name: bo-cai
+on:
+  push:
+    branches: [bo-cai]
+    tags: ["v*"]
+permissions:
+  contents: write
+jobs:
+  bo-cai:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+      - name: Kiểm số phiên bản
+        shell: pwsh
+        run: |
+          $ban = (Get-Content PHIEN-BAN).Trim()
+          if ($env:GITHUB_REF -like 'refs/tags/*' -and $env:GITHUB_REF_NAME -ne "v$ban") { Write-Host "::error::nhãn $env:GITHUB_REF_NAME khác PHIEN-BAN $ban"; exit 1 }
+          "BAN=$ban" >> $env:GITHUB_ENV
+      - run: python -X utf8 cong_cu/kiem_repo.py
+      - run: python -X utf8 bo_cai/dong_goi.py "${{ runner.temp }}/goi"
+      - name: Đóng gói
+        shell: pwsh
+        run: |
+          $f = "$env:RUNNER_TEMP\inno.exe"
+          Invoke-WebRequest https://github.com/jrsoftware/issrc/releases/download/is-6_7_3/innosetup-6.7.3.exe -OutFile $f
+          if ((Get-FileHash $f).Hash -ne '9c73c3bae7ed48d44112a0f48e66742c00090bdb5bef71d9d3c056c66e97b732') { Write-Host '::error::Inno Setup không khớp mã kiểm tra'; exit 1 }
+          Start-Process $f "/VERYSILENT /SUPPRESSMSGBOXES /NORESTART /DIR=`"$env:RUNNER_TEMP\inno`"" -Wait
+          $ra = & "$env:RUNNER_TEMP\inno\ISCC.exe" "/DBan=$env:BAN" "/DNguon=$env:RUNNER_TEMP\goi" "/O$env:RUNNER_TEMP\ra" bo_cai\mebo.iss 2>&1
+          $ra | Select-Object -Last 15
+          if ($LASTEXITCODE) { Write-Host "::error::$(($ra | Select-Object -Last 4) -join ' | ')"; exit 1 }
+          $e = Get-Item "$env:RUNNER_TEMP\ra\Mebo-Cai-Dat.exe"
+          Write-Host "::notice::$([math]::Round($e.Length / 1MB, 1)) MB, SHA-256 $((Get-FileHash $e).Hash)"
+      - name: Cài thử
+        shell: pwsh
+        run: ./bo_cai/thu_cai.ps1 "$env:RUNNER_TEMP\ra\Mebo-Cai-Dat.exe"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: bo-cai
+          path: |
+            ${{ runner.temp }}/ra/Mebo-Cai-Dat.exe
+            ${{ runner.temp }}/cua-so.png
+      - name: Đăng bản phát hành
+        if: startsWith(github.ref, 'refs/tags/v')
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          $f = "$env:RUNNER_TEMP\ra\Mebo-Cai-Dat.exe"
+          $n = "Tải **Mebo-Cai-Dat.exe**, mở lên và làm theo. Không cần cài Python.`n`nBộ cài chưa ký số nên Windows có thể hiện cảnh báo SmartScreen. Chỉ mở file tải từ trang này.`n`nSHA-256: ``$((Get-FileHash $f).Hash)``"
+          gh release create $env:GITHUB_REF_NAME $f --title "Mebo $env:BAN" --notes $n --verify-tag
