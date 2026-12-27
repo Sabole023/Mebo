@@ -1,6 +1,6 @@
 # Nhạc và nhịp cảm xúc (dự kiến 0.6.0)
 
-Trạng thái: chờ duyệt. Mục ghi **[đề xuất]** là lựa chọn của người thiết kế, chưa được người dùng quyết riêng.
+Trạng thái: đã duyệt ngày 27/12/2026. Mục ghi **[đề xuất]** là lựa chọn của người thiết kế, chưa được người dùng quyết riêng.
 
 ## 1. Mục đích
 
@@ -49,6 +49,7 @@ Vui, ấm      ▸ ...
 - Người dùng thả file của mình vào; nên có 3 đến 5 bài, tối thiểu 1. Mebo **chép** vào `Sound/Music`, file gốc giữ nguyên.
 - Nhận mp3, wav, m4a, aac, flac, ogg. File bị khóa hoặc hỏng thì báo tên file và lý do, các file khác vẫn dùng được.
 - Nút **Gợi ý bài khác** kèm ô nói muốn cảm giác gì.
+- Nút phụ **Phim này không dùng nhạc** cho phim chỉ cần tiếng thật **[đề xuất]**.
 - Đã có nhạc trong `Sound/Music` hoặc khai trong brief thì bỏ qua lần dừng này.
 
 **Lần dừng 2: Nghe 3 phương án**
