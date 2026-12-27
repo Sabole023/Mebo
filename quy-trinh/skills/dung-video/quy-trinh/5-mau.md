@@ -29,7 +29,7 @@ Dòng đầu cho ảnh khung giữa của mọi shot kèm độ sáng trung bìn
 1. Nhóm clip theo địa điểm và ánh sáng. Cảnh ngoài trời hoặc nơi khác thì cân riêng, không ép giống trong nhà. Mỗi nhóm chọn một shot chuẩn (da rõ, sáng đúng) và **sửa nó trước**.
 2. **Khớp sáng trước màu.** Dòng lệnh thứ hai so từng shot với shot chuẩn: đưa mức đen và mức trắng về gần nhau trước, vì trung bình bằng nhau vẫn có thể lệch chân đen. Cảnh có người thì khớp theo **khuôn mặt**, không theo tường hay nền: cắt vùng mặt của hai shot, đưa về cùng cỡ rồi mới so. Shot nhợt thường thiếu chân đen: dùng `--black` âm, đừng hạ exposure cả khung.
 3. Rồi mới tới màu: `--temp`, sau đó `--tint`. Da đã khớp mà chỉ trời lệch thì sửa riêng trời trong Resolve, đừng kéo temp cả khung.
-4. Điền LUT vào cột `lut` của `plan0.csv`, chạy lại `prep`, `match` không có `--raw`, rồi `preview`.
+4. Điền LUT vào cột `lut` của `plan0.csv`, chạy lại `prep`, `match` không có `--raw`, rồi `preview`. Xong nhóm nào thì điền LUT và chạy `prep` ngay cho nhóm đó: app Mebo hiện cảnh trước và sau theo plan để người dùng xem trong lúc bạn làm tiếp.
 
 | Tình trạng | Thử từ |
 |---|---|
@@ -40,7 +40,7 @@ Dòng đầu cho ảnh khung giữa của mọi shot kèm độ sáng trung bìn
 | Mù, bạc màu | contrast 0.28 đến 0.3, sat 0.2; hình tối đi thì hạ pivot |
 | Lớp hiện tại nhạt cạnh ký ức đủ màu | sat -0.35 cho hiện tại, ký ức để 0 |
 
-Giá trị chỉ là điểm thử, luôn xem lại ảnh. Nạp LUT trong Resolve: Project Settings > Color Management > Open LUT Folder, chép file vào, Update Lists, áp ở trang Color.
+Giá trị chỉ là điểm thử, luôn xem lại ảnh. Nạp LUT trong Resolve: Project Settings > Color Management > Open LUT Folder, chép file vào, Update Lists, áp ở trang Color. Timeline `.fcpxml` (`--cho davinci`) đã mang sẵn màu từng cảnh: lúc nhập tích **Use color information**. Riêng độ no thì DaVinci không nhận, phải gõ số Saturation; số đó và những LUT phải áp tay (`null`) nằm trong file `.mau.json` cạnh timeline.
 
 **Bước 4, hướng dẫn cho người dùng làm trong Resolve:**
 - **Da**: cân cả ảnh trước (node riêng, Gamma đặt Linear, chỉnh Gain tới khi vật trắng hoặc xám trung tính trên parade, giữ chút ấm nếu đèn ấm). Da còn nhạt mới khoanh vùng: node riêng, Qualifier chấm vào da, bật Highlight, thu Hue/Sat/Lum tới khi áo và nền biến mất, làm mềm bằng Matte Finesse (Denoise, chút Blur). Kéo Offset rất nhẹ về đỏ nếu da tái. Kiểm bằng đường skin tone trên vectorscope, vì nền xung quanh đánh lừa mắt.

@@ -60,6 +60,7 @@ MAC_DINH = {
     "agy_nang": "",
     "che_do": "tiet_kiem",  # hoặc chat_luong
     "bo_cuc": "rap_phim",  # hoặc ban_dung: cách bày màn xem phim
+    "ban_cuoi": "nhanh",  # nén bản cuối bằng card NVIDIA nếu có; ky: bằng CPU, chậm hơn, hình nhỉnh hơn một chút
     "ngoai": [],  # dự án người dùng lưu ra ngoài folder gốc
 }
 

@@ -116,13 +116,13 @@ function veTren() {
   $("#ten").textContent = da ? D.brief.ten || D.ten : ""; $("#ten").title = da ? D.ten : "";
   const i = da ? +D.giai_doan[1] : -1, xong = da && D.trang_thai === "xong";
   $("#buoc").hidden = !da;
-  neuDoi("tren", [da && [i, xong, buocXem()]], () => { // chỉ vẽ lại khi đổi mục, để ô sáng trượt được
+  neuDoi("tren", [da && [i, xong, buocXem(), D.trang_thai === "dang_chay"]], () => { // chỉ vẽ lại khi đổi mục, để ô sáng trượt được
     const o = $("#buoc .o-sang") || h("i", { class: "o-sang" });
     thay($("#buoc"), da ? [o, Object.entries(BUOC).map(([g, chu], n) => {
       if (!n && i) return null; // Brief chỉ hiện khi đang ở bước đó
       const qua = xong || n < i;
       return h("button", { type: "button", class: qua ? "xong" : n === i ? "dang" : "", disabled: !qua && n !== i, "aria-current": n === i ? "step" : null,
-        "aria-pressed": qua || n === i ? String(buocXem() === g) : null, title: qua ? "Xem lại mục này" : n === i ? null : "Chưa tới mục này", onclick: () => { truot = true; xem.buoc = n === i && !xong ? null : g; khoa = {}; veDuAn(); } }, hinh(HINH[g]), h("span", {}, chu), qua && hinh("M5 12.5l4.5 4.5L19 7", "tich"));
+        "aria-pressed": qua || n === i ? String(buocXem() === g) : null, title: qua ? "Xem lại mục này" : n === i ? null : "Chưa tới mục này", onclick: () => { truot = true; xem.buoc = n === i && !xong ? null : g; khoa = {}; veDuAn(); } }, hinh(HINH[g]), h("span", {}, chu), n === i && D.trang_thai === "dang_chay" && h("b", { id: "phan-buoc", class: "so" }), qua && hinh("M5 12.5l4.5 4.5L19 7", "tich"));
     })] : []);
     datO();
   }, giu);
@@ -177,14 +177,15 @@ async function moXuat() {
     const chan = d.thieu.length > 0 || !d.du_cho, x = $("#hop .hang .chinh"); if (x) x.disabled = chan;
     thay(tin, h("p", {}, `${d.so_file} file, ${gb(d.dung_luong)}. Ổ đích còn ${gb(d.trong)}.`),
       d.thieu.length > 0 && h("p", { class: "loi" }, `Không còn thấy ${d.thieu.length} file`, hoi(d.thieu.join(", "), "File nào")), !d.du_cho && h("p", { class: "loi" }, "Ổ đích không đủ chỗ."),
-      pm !== "CapCut" && d.co_mau && h("p", {}, "Màu chưa gắn vào hình", hoi("Hình giữ màu gốc nên sẽ khác bản xem thử. File LUT và bảng ghi LUT nào cho đoạn nào nằm trong folder 06 Màu.", "Màu")),
+      pm !== "CapCut" && d.co_mau && (pm === "DaVinci" ? h("p", {}, "Màu đi kèm timeline", hoi("Lúc nhập vào DaVinci, tích ô Use color information thì từng cảnh có sẵn màu. DaVinci không nhận độ no màu, nên bảng trong folder 06 Màu ghi số Saturation cần gõ cho từng đoạn, và đoạn nào phải áp LUT bằng tay.", "Màu"))
+        : h("p", {}, "Màu chưa gắn vào hình", hoi("Hình giữ màu gốc nên sẽ khác bản xem thử. File LUT và bảng ghi LUT nào cho đoạn nào nằm trong folder 06 Màu.", "Màu"))),
       h("div", { class: "noi-luu" }, h("span", { class: "mo", title: d.dich }, dich ? d.dich : "Lưu trong dự án, folder Export"), h("button", { type: "button", onclick: async () => { const f = await goi("chon_folder"); if (!f?.length) return; const m = await goi("do_xuat", { ten, video: ban, dich: f[0] }); if (m) { d = m; dich = f[0]; ve(); } } }, "Đổi chỗ lưu")));
   };
   const cho = hop(`Xuất project ${tenFile(ban).replace(/\.mp4$/i, "")}`, h("div", { class: "xuat" }, the, tin), ["Đóng", null], ["Xuất", true, "chinh"]);
   ve();
   if (!await cho) return;
   const ra = await goi("xuat", { ten, video: ban, phan_mem: pm, dich }); if (!ra) return;
-  if (await hop("Đã xuất project", h("div", { class: "luu-moc" }, h("p", {}, ra), h("p", { class: "mo" }, pm === "CapCut" ? "Kéo mọi file trong folder 00 vào đầu timeline CapCut." : `Trong ${pm}, chọn File, Import${pm === "DaVinci" ? ", Timeline" : ""} rồi mở “Mở file này”.`)), ["Đóng", null], ["Mở folder", true, "chinh"])) goi("mo_xuat");
+  if (await hop("Đã xuất project", h("div", { class: "luu-moc" }, h("p", {}, ra), h("p", { class: "mo" }, pm === "CapCut" ? "Kéo mọi file trong folder 00 vào đầu timeline CapCut." : `Trong ${pm}, chọn File, Import${pm === "DaVinci" ? ", Timeline" : ""} rồi mở “Mở file này”.${pm === "DaVinci" && d.co_mau ? " Tích Use color information để có màu." : ""}`)), ["Đóng", null], ["Mở folder", true, "chinh"])) goi("mo_xuat");
 }
 function veChep() {
   const e = $("#chep"); e.hidden = !dangChep; if (!dangChep) return thay(e);
@@ -311,7 +312,7 @@ document.addEventListener("dragleave", () => $("#tha")?.classList.remove("vao"))
 
 // ---------- Dự án ----------
 let khoa = {}, video = null, banXem = {}, go = {}, am = { muc: 1, tat: false };
-async function moDuAn(ten) { xem = { trang: "du_an", ten, buoc: null }; khoa = {}; video = null; banXem = {}; D = null; await taiDuAn(); }
+async function moDuAn(ten) { tienDo = null; xem = { trang: "du_an", ten, buoc: null }; khoa = {}; video = null; banXem = {}; D = null; await taiDuAn(); }
 async function taiDuAn() {
   const ten = xem.ten, d = await goi("du_an", { ten });
   if (!d || xem.ten !== ten || xem.trang !== "du_an") return;
@@ -333,6 +334,7 @@ function veDuAn() {
   if (dangChonNhac()) veNhac();
   else if (!hai) neuDoi("man", ["giua", D.trang_thai, D.giai_doan, D.nhac.buoc, D.luot_bat_dau, D.thong_bao], veGiua);
   else veMan(g);
+  taiMau();
   neuDoi("nk", D.nhat_ky, () => { const n = $("#nk"); if (!n) return; const cuoi = n.scrollTop + n.clientHeight >= n.scrollHeight - 30;
     thay(n, D.nhat_ky.length ? D.nhat_ky.map(x => h("div", {}, x)) : h("div", {}, "Chưa có gì")); if (cuoi) n.scrollTop = n.scrollHeight;
     const v = $("#viec-nay"); if (v) v.textContent = D.nhat_ky.at(-1) || "Đang mở AI"; });
@@ -346,8 +348,10 @@ function veGiua() {
   khoa.nk = null;
   const ten = D.ten, tt = D.trang_thai, nk = h("details", {}, h("summary", {}, "Xem nhật ký"), h("div", { id: "nk" }));
   const nhan = h("textarea", { "aria-label": `Nhắn ${CH.ai}`, placeholder: "Nhắn thêm nếu cần, ví dụ: source nằm ở ổ E" });
-  thay($("#chinh"), h("div", { class: "giua" }, h("div", { class: "chay" }, tt === "dang_chay" ? [
-    h("div", { class: "song", "aria-hidden": "true" }, Array.from({ length: 7 }, () => h("i"))),
+  const mau = tt === "dang_chay" && D.giai_doan === "G4" && D.video.length > 0;
+  if (mau) video = cacBan("G4")[0]; // ghi chú màu trong lúc chạy gắn vào bản mới nhất
+  thay($("#chinh"), h("div", { class: "giua" + (mau ? " chay-mau" : "") }, h("div", { class: "chay" }, tt === "dang_chay" ? [
+    khoiTienDo(),
     h("h1", {}, { goi_y: "Đang tìm nhạc", nghe: "Đang ghép nhạc để nghe thử" }[D.nhac.buoc] || DANG[D.giai_doan]), h("p", { id: "viec-nay", class: "mo" }), h("p", { id: "dong-ho", class: "mo so" }),
     h("div", { class: "hang" }, nut("Tạm dừng", () => goi("tam_dung", { ten }))), nk] : [
     h("h1", {}, tt === "moi" ? "Sẵn sàng" : TT[tt]), D.thong_bao && h("p", { class: tt === "loi" ? "loi" : "mo" }, D.thong_bao),
@@ -355,8 +359,8 @@ function veGiua() {
     h("div", { class: "hang" }, nut(tt === "moi" ? "Bắt đầu" : "Chạy tiếp",
       () => nhan.value.trim() ? goi("tra_loi", { ten, tra_loi: {}, them: nhan.value, duyet: false }) : goi("chay", { ten }), "chinh"),
       tt !== "moi" && D.nhac.buoc === "nghe" && nut("Chọn lại nhạc", () => goi("chua_hop", { ten })),
-      D.da_di_chuyen && nut("Đưa source về chỗ cũ", duaVe)), tt !== "moi" && nk])));
-  dongHo();
+      D.da_di_chuyen && nut("Đưa source về chỗ cũ", duaVe)), tt !== "moi" && nk]), mau && khungMau()));
+  dongHo(); veTienDo(); hoiTienDo();
 }
 async function duaVe() {
   const v = await hop("Đưa source về chỗ cũ?", h("p", {}, "Các file trong Video raw quay lại đúng vị trí ban đầu." + (D.giai_doan !== "G1" ? " Timeline đã tạo sẽ mất liên kết với source." : "")), ["Hủy", null], ["Đưa về", true, "chinh"]);
@@ -419,6 +423,7 @@ function veChat() {
 // ---------- Cài đặt ----------
 const CHON_AI = [
   ["bo_may", "AI", [["claude", "Claude Code"], ["antigravity", "Gemini, thử nghiệm"]], "Ảnh trích từ source được gửi tới hãng AI bạn chọn. Với Gemini API key loại miễn phí, Google có thể dùng và cho người đọc dữ liệu đó: đừng dùng với hình người thật."],
+  ["ban_cuoi", "Bản cuối", [["nhanh", "Nhanh"], ["ky", "Kỹ nhất"]], "Nhanh: card NVIDIA nén, không có card thì tự dùng CPU. Kỹ nhất: luôn dùng CPU, lâu hơn, cảnh chuyển động nhanh nhỉnh hơn một chút. Bản xem thử luôn làm nhanh."],
   ["che_do", "Chế độ", [["tiet_kiem", "Tiết kiệm token"], ["chat_luong", "Chất lượng cao nhất"]], "Tiết kiệm: model nhẹ cho các bước nhẹ, model mạnh cho dựng và màu. Chất lượng cao nhất: model mạnh cho mọi bước."],
 ];
 const DUONG = [["thu_vien", "Thư viện", true, "Folder nhạc, font, SFX dùng chung."], ["skill", "Quy trình dựng", true], ["claude", "Claude Code", false, "Để trống thì tự tìm."], ["agy", "Antigravity CLI", false, "Để trống thì tự tìm."],

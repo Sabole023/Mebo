@@ -21,6 +21,7 @@ python Project/Docs/vedit.py export master.mov Export/Final/TenDuAn_1080p_v01.mp
 ```
 
 - Dòng đầu xuất thẳng từ plan, khi người dùng không chỉnh gì thêm trong Resolve. Dòng sau dùng master DNxHR HQ `.mov` xuất từ trang Deliver, nên giữ mọi chỉnh sửa của người dùng.
+- Máy có card NVIDIA thì `export` tự nén bằng card, không có hoặc lỗi thì tự về CPU. `--card khong` để luôn dùng CPU. Trong app Mebo, người dùng chọn điều này ở Cài đặt, đừng tự thêm `--card`.
 - Thêm `--h265` cho bản chất lượng cao (CRF 18, bỏ qua `--mbps`).
 - Báo limiter phải ép nhiều nghĩa là có một tiếng quá to: hạ nó trong plan, đừng để limiter làm bẹp cả bài.
 

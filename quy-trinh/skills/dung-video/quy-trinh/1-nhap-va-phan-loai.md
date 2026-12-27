@@ -6,6 +6,8 @@
 python Project/Docs/vedit.py scan "<source>" "Project/Docs/scan" --fps 30
 ```
 
+Source ở nhiều chỗ thì ghi hết trước folder ra: `scan "<source 1>" "<source 2>" "Project/Docs/scan"`. Source chưa đổi thì chạy lại lệnh này không quét lại và giữ nguyên các cột bạn đã điền.
+
 **Xếp source vào dự án:** quét tại chỗ trước như trên, xem ảnh, rồi viết `Project/Docs/bang.csv` gồm `file,loai,the` (`loai`: `A roll`, `B roll`, `C roll`, `SoundMic`; `the`: tên thẻ nhớ, chỉ cần khi trùng tên file). Cho người dùng duyệt bảng này rồi mới chạy:
 
 ```

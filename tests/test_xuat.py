@@ -92,8 +92,28 @@ class Xuat(unittest.TestCase):
 
     def test_xuat_lai_khong_ghi_de(self):
         a, b = self.chay("DaVinci"), self.chay("DaVinci")
-        self.assertEqual([p.name for p in a.glob("Mở file này*")], ["Mở file này.fcpxml"])
+        self.assertEqual([p.name for p in a.glob("Mở file này*")], ["Mở file này.fcpxml"])  # file số màu tạm không lọt vào folder xuất
         self.assertEqual((a.name[-7:], b.name[-11:]), ("DaVinci", "DaVinci (2)"))
+
+    def test_mau_cho_davinci(self):
+        n = 17
+        for ten, no in (("nhạt.cube", .6), ("giữ.cube", 1)):
+            with open(self.da / "Project/Docs" / ten, "w", encoding="utf-8") as f:
+                f.write(f"LUT_3D_SIZE {n}\n")
+                for i in range(n ** 3):
+                    m = [i % n / 16, i // n % n / 16, i // n // n / 16]
+                    y = .2126 * m[0] + .7152 * m[1] + .0722 * m[2]
+                    f.write(" ".join(f"{(y + (c - y) * no) * .9:.6f}" for c in m) + "\n")
+        self.dong[0][6], self.dong[1][6], self.dong[2][6] = "nhạt.cube", "giữ.cube", "ấm.cube"
+        self.ghi()
+        d = self.chay("DaVinci")
+        with open(d / "06 Màu/Màu cho từng đoạn.csv", encoding="utf-8-sig") as f:
+            ds = {x["LUT"]: (x["Saturation"], x["Việc cần làm trong DaVinci"]) for x in csv.DictReader(f)}
+        self.assertEqual(ds["nhạt.cube"], ("30", "Đã có màu trong timeline. Gõ Saturation 30 ở trang Color"))
+        self.assertEqual(ds["giữ.cube"], ("50", "Đã có màu trong timeline"))
+        self.assertEqual(ds["ấm.cube"], ("", "Áp LUT này bằng tay ở trang Color"))
+        x = ET.parse(d / "Mở file này.fcpxml")
+        self.assertEqual([c.get("slope").split()[0] for c in x.iter("info-asc-cdl")], ["0.900000"] * 2)
 
     def test_capcut(self):
         d = self.chay("CapCut")

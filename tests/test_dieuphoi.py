@@ -8,7 +8,7 @@ import unittest
 from pathlib import Path
 from unittest import mock
 
-from mebo import ghichu, luu, token_dem, trangthai
+from mebo import ghichu, luu, tiendo, token_dem, trangthai
 from mebo.dieuphoi import DangBan, DieuPhoi, LoiDieuPhoi
 
 GIA = [sys.executable, "-X", "utf8", str(Path(__file__).with_name("claude_gia.py"))]
@@ -93,6 +93,69 @@ class Vong(unittest.TestCase):
         self.chay()
         self.assertTrue(self.nhan()[-1]["resume"])
         self.assertIn("đừng làm lại phần đã xong", self.nhan()[-1]["nhan"])
+
+    def test_tien_do_trong_luot(self):
+        self.gia("ngu_sau_tin")
+        self.assertIsNone(self.dp.tien_do(self.da))
+        self.dp.chay(self.da)
+        self.doi(lambda: (self.dp.tien_do(self.da) or {}).get("phan", 0) > 0)
+        a = self.dp.tien_do(self.da)
+        self.assertEqual([v["ten"] for v in a["viec"]], ["Đọc brief", "Viết kế hoạch"])
+        self.dp.tam_dung(self.da)
+        self.dp.cho()
+        self.assertIsNone(self.dp.tien_do(self.da))
+        tu = trangthai.doc(self.da)["viec"]["tu"]
+        self.gia("ok")
+        self.chay()  # chạy tiếp sau khi ngắt vẫn là lượt cũ
+        d = tiendo.doc(self.da)
+        self.assertEqual((d["tu"], d["phan"], d["xong"]), (tu, 1, ["G0.doc", "G0.ke"]))
+        self.dp.tra_loi(self.da, {}, "sửa lại", duyet=False)
+        self.dp.cho()
+        self.assertTrue(trangthai.doc(self.da)["trang_thai"] == "cho_duyet" and tiendo.doc(self.da)["tu"] > tu)
+
+    def test_dem_hong_khong_lam_hong_luot(self):
+        for loi in (RuntimeError("hỏng ngay từ đầu"), [None, *[RuntimeError("hỏng giữa chừng")] * 50]):
+            with mock.patch("mebo.tiendo.TienDo.nhip", side_effect=loi), mock.patch("traceback.print_exc"):
+                self.dp.chay(self.da) if trangthai.doc(self.da)["trang_thai"] == "moi" else self.dp.tra_loi(self.da, {}, "sửa", duyet=False)
+                self.dp.cho()
+            self.assertEqual(trangthai.doc(self.da)["trang_thai"], "cho_duyet")
+
+    def test_cai_dat_ban_cuoi_toi_vedit(self):
+        self.dp.cd["ban_cuoi"] = "ky"
+        self.chay()
+        self.assertEqual((self.da / "Project/Docs/app/ban-cuoi.txt").read_text(encoding="utf-8"), "ky")
+
+    def test_quet_san(self):
+        import subprocess
+        src = self.t / "quay"
+        src.mkdir()
+        for x in ("a", "b"):
+            subprocess.run(["ffmpeg", "-v", "error", "-f", "lavfi", "-i", "testsrc=s=160x90:r=30:d=1", str(src / f"{x}.mp4")], check=True)
+        self.dp.quet_san(self.da, [str(src), str(self.src)])
+        self.dp._quet[0].wait(60)
+        with open(self.da / "Project/Docs/scan/inventory.csv", encoding="utf-8-sig") as f:
+            self.assertEqual(len(list(csv.DictReader(f))), 3)
+        self.dp._thoi_quet()
+        self.assertIsNone(self.dp._quet)
+
+    def test_dung_quet_truoc_khi_di_chuyen(self):
+        import subprocess
+        from mebo import nhom
+        self.den_g1()
+        p = subprocess.Popen([sys.executable, "-c", "import time; time.sleep(60)"])
+        self.dp._quet = (p, nhom.ganh(p))
+        self.dp.duyet_source(self.da)
+        self.assertIsNotNone(p.wait(5))
+
+    def test_chot_phim_thi_xoa_doan_tam(self):
+        kho = self.da / "Project/Docs/app/doan"
+        kho.mkdir(parents=True)
+        (kho / "a.mp4").write_bytes(b"x")
+        (self.da / "Export/Final").mkdir(parents=True, exist_ok=True)
+        (self.da / "Export/Final/v01.mp4").write_bytes(b"x")
+        trangthai.ghi(self.da, {**trangthai.doc(self.da), "giai_doan": "G5", "trang_thai": "cho_duyet", "nhac": "da_chon", "ket_qua": {"cau_hoi": []}})
+        self.dp.tra_loi(self.da, {})
+        self.assertEqual((trangthai.doc(self.da)["trang_thai"], kho.exists(), (self.da / "Export/Final/v01.mp4").exists()), ("xong", False, True))
 
     def test_mat_phien_thi_mo_phien_moi(self):
         self.chay()

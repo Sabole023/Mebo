@@ -3,7 +3,7 @@
 Từ bản 21.1, script Python đã chuyển sang Studio, và điều khiển Resolve từ bên ngoài cũng cần Studio. Vì vậy không hứa bấm nút trong Resolve thay người dùng. Nhập file timeline thì bản Free vẫn làm được:
 
 1. Tạo **project mới**, đặt Timeline frame rate đúng fps trong brief **trước khi** đưa media vào (sau đó không đổi được).
-2. File > Import > Timeline (Ctrl+Shift+I), chọn file `.otio`. Nếu trống hoặc lỗi, thử file `.xml`. Premiere dùng `.xml`. Muốn giữ đủ tiếng stereo, mốc âm lượng, khung hình và fps thì chạy `build` với `--cho davinci` rồi mở file `.fcpxml`.
+2. File > Import > Timeline (Ctrl+Shift+I), chọn file `.otio`. Nếu trống hoặc lỗi, thử file `.xml`. Premiere dùng `.xml`. Muốn giữ đủ tiếng stereo, mốc âm lượng, khung hình và fps thì chạy `build` với `--cho davinci` rồi mở file `.fcpxml`, tích **Use color information** để có luôn màu từng cảnh (đã đo trên Resolve 21 Free ngày 27/12/2026: lệch tối đa 4/255 sau khi gõ số Saturation).
 3. Clip đỏ: chọn clip, chuột phải, Relink Selected Clips, chỉ tới folder source.
 4. So tổng thời lượng và vài điểm cắt với preview.
 

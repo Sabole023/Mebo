@@ -1,6 +1,6 @@
-"""vedit.py - scan | soi | prep | convert | card | beat | lut | build | layers | preview | match | export | pace | qc   (Python 3.10+, FFmpeg 5.1+)
+"""vedit.py - scan | soi | prep | convert | card | beat | lut | build | layers | preview | match | export | pace | qc | xong   (Python 3.10+, FFmpeg 5.1+)
 pip install opentimelineio otio-fcp-adapter pillow numpy"""
-import argparse, csv, hashlib, json, math, os, re, shutil, statistics, subprocess as sp, sys, tempfile
+import argparse, csv, hashlib, json, math, os, re, shutil, statistics, subprocess as sp, sys, tempfile, threading, time
 from concurrent.futures import ThreadPoolExecutor
 from fractions import Fraction
 from pathlib import Path, PureWindowsPath
@@ -20,6 +20,53 @@ def run(cmd, cwd=None):
     return r.stdout, r.stderr
 
 def ff(*a, cwd=None): return run(["ffmpeg", "-hide_banner", "-nostdin", "-y", *a], cwd)
+
+MAY = {"f": None, "luc": 0.0}; KHOA = threading.Lock()  # tien do cho app Mebo doc; khong chay trong app thi khong ghi gi
+
+def noi_app(*ds):  # folder rieng cua app trong du an chua plan, hoac chua noi dang dung
+    for p in (*ds, Path.cwd()):
+        for q in (Path(p).resolve(), *Path(p).resolve().parents):
+            if (q / "Project/Docs/app").is_dir(): return q / "Project/Docs/app"
+
+def may(viec, xong, tong):  # khong bao gio lam hong lenh chinh
+    with KHOA:
+        if not MAY["f"] or time.time() - MAY["luc"] < .3 and xong < tong: return
+        try:
+            f = MAY["f"]; f.parent.mkdir(exist_ok=True); t = f.with_name(f"{f.stem}.{os.getpid()}.tam")
+            t.write_text(json.dumps(dict(lenh=f.stem, viec=viec, xong=round(xong, 2), tong=round(tong, 2), luc=time.time(), pid=os.getpid())), encoding="utf-8"); os.replace(t, f); MAY["luc"] = time.time()
+        except OSError: pass
+
+def ff_theo(viec, giay, *a, cwd=None):  # nhu ff, va bao da nen toi giay thu may
+    with tempfile.TemporaryFile() as e:
+        p = sp.Popen([str(x) for x in ("ffmpeg", "-hide_banner", "-nostdin", "-y", "-progress", "pipe:1", "-stats_period", "0.5", *a)], stdout=sp.PIPE, stderr=e, text=True, encoding="utf-8", errors="replace", cwd=cwd)
+        with p.stdout:
+            for x in p.stdout:
+                if m := re.match(r"out_time_us=(\d+)", x): may(viec, min(giay, int(m[1]) / 1e6), giay)
+        if p.wait(): e.seek(0); sys.exit(f"LOI: ffmpeg {viec}\n" + e.read().decode("utf-8", "replace")[-1500:])
+
+# do ngay 27/12/2026 tren 4 loai canh: VMAF tu -0,8 (chuyen dong nhanh) den +2,0 so voi x264 slow cung bitrate; spatial-aq lam canh nhanh kem di
+NVENC = ["-c:v", "h264_nvenc", "-preset", "p5", "-tune", "hq", "-rc", "vbr", "-multipass", "qres", "-temporal-aq", 1, "-rc-lookahead", 32, "-bf", 4, "-b_ref_mode", "middle"]
+GIAI = ["-hwaccel", "d3d11va"] if os.name == "nt" else []  # giai ma bang card; may khong co thi FFmpeg tu ve CPU
+CARD = []
+
+def co_card():  # nen that vai khung: co card ma driver tu choi thi cung coi nhu khong co
+    if not CARD: CARD.append(not sp.run(["ffmpeg", "-v", "error", "-nostdin", "-f", "lavfi", "-i", "color=s=320x240:r=30:d=0.2", *map(str, NVENC), "-b:v", "1M", "-f", "null", "-"], capture_output=True).returncode)
+    return CARD[0]
+
+def dung_card(o, app):  # Cai dat cua Mebo: "ky" la nen bang CPU nhu cu
+    chon = getattr(o, "card", None)
+    if not chon:
+        try: chon = "khong" if app and (app / "ban-cuoi.txt").read_text("utf-8").strip() == "ky" else "auto"
+        except OSError: chon = "auto"
+    return chon == "auto" and co_card()
+
+def don_kho(kho, dung, toi_da=10 * 10**9):  # bo doan lau khong dung nhat; doan vua dung trong mot gio co the dang duoc lenh khac doc
+    ds = sorted(((p.stat(), p) for p in kho.glob("*.mp4")), key=lambda x: x[0].st_mtime); tong = sum(a.st_size for a, _ in ds)
+    for a, p in ds:
+        if time.time() - a.st_mtime < 3600 or p.stem in dung: continue
+        if tong > toi_da or p.name.startswith("tam-"):
+            try: p.unlink(); tong -= a.st_size
+            except OSError: pass
 
 def rate(s):  # 29.97 -> 30000/1001
     f = Fraction(str(s)); n = round(f)
@@ -71,26 +118,49 @@ def soi(o):
     print("anh:", o.out)
 
 def scan(o):
-    out = Path(o.out); (out / "sheets").mkdir(parents=True, exist_ok=True)
+    out = Path(o.out); (out / "sheets").mkdir(parents=True, exist_ok=True); so, khoa = out / "dau.json", out / "dang-quet"
+    def cho():
+        try: return time.time() - khoa.stat().st_mtime < 60
+        except OSError: return False
+    if cho(): print("app dang quet san, cho lay ket qua")
+    while cho(): time.sleep(.5)
+    files = sorted(x for s in map(Path, o.src) for x in ([s.resolve()] if s.is_file() else s.resolve().rglob("*")) if x.suffix.lower() in VID | AUD and out.resolve() not in x.resolve().parents)
+    dau = {str(p): [p.stat().st_size, p.stat().st_mtime_ns, o.o] for p in files}
+    try: cu = json.loads(so.read_text("utf-8"))
+    except (OSError, ValueError): cu = dict(dau={}, fps=None, anh={})
+    if cu["dau"] == dau and cu["fps"] == o.fps and (out / "inventory.csv").exists(): print(f"{len(files)} file, da co san ->", out / "inventory.csv"); return
+    xong = []; khoa.touch()
     def one(job):
+        r = quet(job); xong.append(1); may("quet", len(xong), len(files))
+        try: khoa.touch()
+        except OSError: pass
+        return r
+    def quet(job):
         i, p = job
         try: d = probe(p)
         except SystemExit: return dict(file=p, flags="BROKEN")
         r = dict(file=p, sec=round(d["dur"], 2), w=d["w"], h=d["h"], fps=round(float(d["fps"] or 0), 3), tc=d["tc"], made=d["made"],
                  mb=round(p.stat().st_size / 1e6, 1), flags=" ".join(flags(d, rate(o.fps) if o.fps else None)))
-        if d["v"]:  # nhay toi 9 moc, khong giai ma ca clip
+        a = cu["anh"].get(str(p))
+        if d["v"] and a and cu["dau"].get(str(p)) == dau[str(p)] and (out / "sheets" / a[0]).exists():
+            r.update(codec=d["v"]["codec_name"], pix=d["v"].get("pix_fmt"), transfer=d["v"].get("color_transfer", "?"), sheet=a[0], blur=a[1])
+        elif d["v"]:  # nhay toi 9 moc, khong giai ma ca clip
             r.update(codec=d["v"]["codec_name"], pix=d["v"].get("pix_fmt"), transfer=d["v"].get("color_transfer", "?"))
             sheet = out / "sheets" / f"{i:04d}_{p.stem}.jpg"
+            if sheet.name in giu: sheet = sheet.with_name(f"{i:04d}_{p.stem}_{hashlib.md5(str(p).encode()).hexdigest()[:4]}.jpg")
             try:
                 e = bang9(p, 0, d["dur"], o.o, sheet)
                 m = re.findall(r"blur mean: ([\d.]+)", e); r.update(blur=m[-1] if m else "", sheet=sheet.name)
             except SystemExit: r["flags"] += " NO-SHEET"
         return r
-    files = sorted(x for x in Path(o.src).rglob("*") if x.suffix.lower() in VID | AUD and out.resolve() not in x.resolve().parents)
-    with ThreadPoolExecutor(4) as ex: rows = list(ex.map(one, enumerate(files, 1)))
+    giu = {a[0] for p, a in cu["anh"].items() if cu["dau"].get(p) == dau.get(p)}  # anh con dung cua lan quet truoc
+    try:
+        with ThreadPoolExecutor(4) as ex: rows = list(ex.map(one, enumerate(files, 1)))
+    finally: khoa.unlink(missing_ok=True)
     cols = "file sec w h fps codec pix transfer tc made mb blur flags sheet rotate tag take verdict reason".split()
     with open(out / "inventory.csv", "w", newline="", encoding="utf-8-sig") as f:
         w = csv.DictWriter(f, cols); w.writeheader(); w.writerows(rows)
+    so.write_text(json.dumps(dict(dau=dau, fps=o.fps, anh={str(r["file"]): [r["sheet"], r["blur"]] for r in rows if r.get("sheet")})), encoding="utf-8")
     print(f"{len(rows)} file, {sum(r.get('sec', 0) for r in rows)/60:.1f} phut ->", out / "inventory.csv")
 
 def convert(o):
@@ -284,7 +354,29 @@ def hai_kenh(x):  # track tieng cua FCP7 XML chi co mot kenh: ghi kieu Premiere,
     f = ET.Element("format"); them(ET.SubElement(f, "samplecharacteristics"), ("depth", 16), ("samplerate", 48000)); n = ET.Element("numOutputChannels"); n.text = "2"
     for k, e in enumerate((n, f, o)): a.insert(k, e)
 
-def ghi_fcpxml(out, ten, tr, fps, khung, where, tc):  # cho DaVinci: doc FCP7 XML thi no bien moi track thanh mono, OTIO thi mat khung hinh va fps
+def cdl(f):
+    """LUT -> (slope, offset, power), do no: thu DaVinci nap duoc theo tung clip. LUT ma cach nay ta sai qua 8/255 thi tra None."""
+    import numpy as np
+    try:
+        t = Path(f).read_text("utf-8", errors="replace"); n = int(re.search(r"(?m)^LUT_3D_SIZE\s+(\d+)", t)[1])
+        if any([float(v) for v in m[1].split()] != [x] * 3 for k, x in (("MIN", 0), ("MAX", 1)) for m in [re.search(rf"(?m)^DOMAIN_{k}\s+(.+)$", t)] if m): return None
+        L = np.array([x.split() for x in t.splitlines() if re.match(r"\s*[-+.\d]", x)], float).reshape(n, n, n, 3)  # [b][g][r]
+    except (OSError, TypeError, ValueError): return None
+    g = np.linspace(0, 1, n); k = np.arange(n); sop = []
+    for y in L[k, k, k].T:
+        m, tot = (y > .02) & (y < .98), None
+        if m.sum() < 4: return None
+        for p in np.arange(.4, 2.51, .01):
+            (s, o), *_ = np.linalg.lstsq(np.c_[g[m], np.ones(m.sum())], y[m] ** (1 / p), rcond=None); e = np.abs(np.clip(g * s + o, 0, 1) ** p - y).max()
+            if s > 0 and (tot is None or e < tot[0]): tot = e, s, o, p
+        if not tot: return None
+        sop.append(tot[1:])
+    s, o, p = np.array(sop).T; j = np.unique(np.linspace(n // 8, n - 1 - n // 8, 9).round().astype(int)); b, gr, r = np.meshgrid(g[j], g[j], g[j], indexing="ij")
+    Z = np.clip(np.stack([r, gr, b], -1) * s + o, 0, 1) ** p; l = (Z @ [.2126, .7152, .0722])[..., None]; Y = L[np.ix_(j, j, j)]
+    lech = lambda v: np.abs(np.clip(l + (Z - l) * v, 0, 1) - Y); no = min(np.arange(0, 2.01, .01), key=lambda v: (lech(v) ** 2).mean())
+    return None if lech(no).max() > 8 / 255 else ((s, o, p), float(no))
+
+def ghi_fcpxml(out, ten, tr, fps, khung, where, tc, mau=None):  # cho DaVinci: doc FCP7 XML thi no bien moi track thanh mono, OTIO thi mat khung hinh va fps
     from urllib.parse import quote
     from xml.etree import ElementTree as ET
     g = lambda n: (lambda x: f"{x.numerator}/{x.denominator}s")(Fraction(n) / fps)
@@ -324,6 +416,9 @@ def ghi_fcpxml(out, ten, tr, fps, khung, where, tc):  # cho DaVinci: doc FCP7 XM
             tu, s, cha = [k for k in khoi if k[0] <= c["at"]][-1]; e = doan(cha, c, n[0], s + c["at"] - tu, lane=str(lop)); nho.append((e, c)) if n[0] == "V" else None
     for e, c in nho:  # DTD: ghi chu nam sau cac clip gan kem
         if c["note"]: ET.SubElement(e, "marker", start=g(tc(c) + c["a"]), duration=g(1), value=c["note"])
+        if c["lut"] and (m := (mau or {}).get(c["lut"])):  # DaVinci chi doc khi tich "Use color information" luc nhap
+            if x.find("resources/effect[@id='r2']") is None: ET.SubElement(R, "effect", id="r2", name="Color Correction", uid="FFColorCorrectionEffect")
+            ET.SubElement(ET.SubElement(e, "filter-video", ref="r2", name="Color Correction"), "info-asc-cdl", {k: " ".join(f"{q:.6f}" for q in v) for k, v in zip(("slope", "offset", "power"), m[0])})
     ET.indent(x, "    "); Path(out).write_text('<?xml version="1.0" encoding="UTF-8"?>\n<!DOCTYPE fcpxml>\n' + ET.tostring(x, encoding="unicode") + "\n", encoding="utf-8")
 
 def ghi_am(x, tr, fps):  # bo loc audiolevels cua FCP7 XML: gia tri la he so nhan, when tinh tu dau file nhu in/out
@@ -431,7 +526,10 @@ def build(o):
         for m in c.markers: m.marked_range = ot.TimeRange(m.marked_range.start_time - c.media_reference.available_range.start_time, T(1))
     otio.adapters.write_to_file(tl, str(out.with_suffix(".xml")), adapter_name="fcp_xml")
     dau = next((c["d"] for n, L in tr_all.items() if n[0] == "V" for c in L), dict(w=1920, h=1080)); khung = o.size.split("x") if o.size else (dau["w"], dau["h"])
-    if o.cho == "davinci": ghi_fcpxml(out.with_suffix(".fcpxml"), o.name, tr_all, fps, khung, where, so_tc)
+    if o.cho == "davinci":
+        mau = {f: cdl(f) for f in {c["lut"] for n, L in tr_all.items() if n[0] == "V" for c in L if c["lut"]}}
+        ghi_fcpxml(out.with_suffix(".fcpxml"), o.name, tr_all, fps, khung, where, so_tc, mau)
+        out.with_suffix(".mau.json").write_text(json.dumps({Path(f).name: dict(no=round(50 * m[1]) if m else None) for f, m in mau.items()}, ensure_ascii=False), encoding="utf-8")  # no: so go vao o Saturation; null: phai ap LUT tay
     sua_xml(out.with_suffix(".xml"), khung, fps, {"/" + "/".join(where(c["p"]).parts[1:]).lower() for L in tr_all.values() for c in L if not c["d"]["a"]}, tr_all, {"/" + "/".join(where(c["p"]).parts[1:]).lower(): c["d"]["a"].get("channels", 1) for L in tr_all.values() for c in L if c["d"]["a"]})
     with open(out.with_suffix(".bang.csv"), "w", newline="", encoding="utf-8-sig") as f:  # nhung thu timeline khong mang theo
         w = csv.writer(f); w.writerow("moc_giay track clip gain_dB fade_frame lut ghi_chu muc".split())
@@ -447,15 +545,35 @@ def preview(o, final=None, tr=None):  # final: tham so hinh cua export, tieng gi
             "-bsf:v", "h264_metadata=colour_primaries=1:transfer_characteristics=1:matrix_coefficients=1:video_full_range_flag=0:chroma_sample_loc_type=0"]
     r709 = "setparams=colorspace=bt709:color_primaries=bt709:color_trc=bt709"
     tmp = ["-c:v", "libx264", "-crf", 12, "-preset", "ultrafast", *enc[6:], *nhan]
-    fit = f"scale={w}:{h}:force_original_aspect_ratio=decrease:out_color_matrix=bt709:out_range=tv,pad={w}:{h}:(ow-iw)/2:(oh-ih)/2,setsar=1,fps={fps},settb=AVTB,setparams=range=tv:colorspace=bt709:color_primaries=bt709:color_trc=bt709"
+    app = noi_app(o.plan); kho = app / "doan" if app and shutil.disk_usage(app).free > 20 * 10**9 else None
+    if kho: kho.mkdir(exist_ok=True)
+    vua = f"scale={w}:{h}:force_original_aspect_ratio=decrease"; fit = f"{vua}:out_color_matrix=bt709:out_range=tv,pad={w}:{h}:(ow-iw)/2:(oh-ih)/2,setsar=1,fps={fps},settb=AVTB,setparams=range=tv:colorspace=bt709:color_primaries=bt709:color_trc=bt709"
     with tempfile.TemporaryDirectory() as t:
-        t = Path(t); parts, jobs = [], []
-        def look(c, k):
+        t = Path(t); parts, jobs, lam = [], {}, []
+        def look(c):  # thu nho roi moi ap LUT: it diem anh hon bon lan voi source 4K
             v = c["d"]["v"]  # khong ghi nhan mau (hoac chi vo file co ghi): coi la bt709, neu khong FFmpeg doan la 601 va doi mau
             g = r709 + "," if v.get("pix_fmt", "").startswith("yuv") and v.get("color_space", "unknown") in ("unknown", "bt709") else ""
             if not c["lut"]: return g + fit
-            shutil.copy(c["lut"], t / f"{k}.cube"); return (g and g + "scale=in_color_matrix=bt709,format=gbrp10le,") + f"lut3d={k}.cube,{fit}"
-        def piece(args): parts.append(f"{len(parts):05d}.mp4"); jobs.append([*args, "-an", *tmp, parts[-1]])
+            b = Path(c["lut"]).read_bytes(); k = hashlib.md5(b).hexdigest(); (t / f"{k}.cube").write_bytes(b); trong = "gbrap10le" if v.get("pix_fmt", "").startswith("yuva") else "gbrp10le"
+            return (f"{g}{vua}:in_color_matrix=bt709,format={trong}," if g else vua + ",") + f"lut3d={k}.cube,{fit}"
+        def dau(x): return [str(x), x.stat().st_size, x.stat().st_mtime_ns] if isinstance(x, Path) else str(x)
+        def piece(args):  # ten doan la dau cua moi thu lam ra no: file, moc, noi dung LUT, khung hinh, fps
+            k = hashlib.md5(json.dumps(["v1", *map(dau, args), *tmp], default=str).encode()).hexdigest(); jobs[k] = [*args, "-an", *tmp]; parts.append((kho or t) / f"{k}.mp4")
+        def mot(k):
+            q = (kho or t) / f"{k}.mp4"
+            try: os.utime(q); xong(); return
+            except OSError: pass
+            a, tam = jobs[k], q.with_name(f"tam-{os.getpid()}-{k}.mp4"); card = [y for x in a for y in (*(GIAI if x == "-ss" else []), x)]
+            try:
+                try: ff(*card, tam, cwd=t)
+                except SystemExit: ff(*a, tam, cwd=t)
+                try: os.replace(tam, q)
+                except PermissionError:  # lenh khac vua lam xong dung doan nay
+                    if not q.exists(): raise
+            finally: tam.unlink(missing_ok=True)
+            lam.append(k); xong()
+        dem = []
+        def xong(): dem.append(1); may("ghep", len(dem), len(jobs))
         seg = lambda c, off, n: ["-ss", sec(c["a"] + off), "-t", sec(n), "-i", c["p"].resolve()]
         cur, V = 0, tr["V1"]
         for i, c in enumerate(V):
@@ -464,26 +582,34 @@ def preview(o, final=None, tr=None):  # final: tham so hinh cua export, tieng gi
             if hd:
                 p, n = V[i - 1], 2 * hd
                 piece([*seg(p, p["n"] - hd, n), *seg(c, -hd, n), "-filter_complex",
-                       f"[0:v]{look(p, f'a{i}')}[a];[1:v]{look(c, f'b{i}')}[b];[a][b]xfade=duration={sec(n)}:offset=0", "-frames:v", n])
-            if c["n"] - hd - nx > 0: piece([*seg(c, hd, c["n"] - hd - nx), "-vf", look(c, f"c{i}"), "-frames:v", c["n"] - hd - nx])
+                       f"[0:v]{look(p)}[a];[1:v]{look(c)}[b];[a][b]xfade=duration={sec(n)}:offset=0", "-frames:v", n])
+            if c["n"] - hd - nx > 0: piece([*seg(c, hd, c["n"] - hd - nx), "-vf", look(c), "-frames:v", c["n"] - hd - nx])
             cur = c["at"] + c["n"]
-        with ThreadPoolExecutor(3) as ex: list(ex.map(lambda a: ff(*a, cwd=t), jobs))
-        (t / "l.txt").write_text("".join(f"file '{p}'\n" for p in parts))
-        ins, fc, last, au = ["-f", "concat", "-i", "l.txt"], [], "0:v", []
+        with ThreadPoolExecutor(3) as ex: list(ex.map(mot, jobs))
+        (t / "l.txt").write_text("".join("file '" + p.as_posix().replace("'", "'\\''") + "'\n" for p in parts), encoding="utf-8")
+        ins, fc, last, au = ["-f", "concat", "-safe", 0, "-i", "l.txt"], [], "0:v", []
         k = 1
         for name, L in tr.items():
             for c in L if name != "V1" else []:
                 ins += seg(c, 0, c["n"]); st = sec(c["at"])
                 if name[0] == "V":
-                    fc.append(f"[{k}:v]{look(c, f'v{k}')},format=yuva420p,setpts=PTS+{st}/TB[o{k}]".replace("pad=", "format=yuva420p,pad=").replace("(oh-ih)/2,", "(oh-ih)/2:color=black@0,", 1))
+                    fc.append(f"[{k}:v]{look(c)},format=yuva420p,setpts=PTS+{st}/TB[o{k}]".replace("pad=", "format=yuva420p,pad=").replace("(oh-ih)/2,", "(oh-ih)/2:color=black@0,", 1))
                     fc.append(f"[{last}][o{k}]overlay=eof_action=pass[x{k}]"); last = f"x{k}"
                 else:
                     fc.append(f"[{k}:a]{loc_tieng(c, fps)}[a{k}]"); au.append(f"[a{k}]")
                 k += 1
         if au: fc.append("".join(au) + f"amix={len(au)}:normalize=0{'' if final else ',alimiter=limit=0.84:level=0'},apad[a]")
         mp = ["-map", f"[{last}]" if last != "0:v" else last] + (["-map", "[a]", *(["-c:a", "pcm_f32le"] if final else ["-c:a", "aac", "-b:a", "384k"])] if au else [])
-        ff(*ins, *(["-filter_complex", ";".join(fc)] if fc else []), *mp, *(final or enc), "-movflags", "+faststart", "-t", sec(cur), Path(o.out).resolve(), cwd=t)
-    print("OK", o.out)
+        nen(final or [enc], float(cur / fps), [*ins, *(["-filter_complex", ";".join(fc)] if fc else []), *mp], ["-movflags", "+faststart", "-t", sec(cur), Path(o.out).resolve()], t)
+        if kho: don_kho(kho, set(jobs))
+    print("OK", o.out, f"| doan: lam {len(lam)}, dung lai {len(jobs) - len(lam)}")
+
+def nen(cach, giay, vao, ra, cwd=None):  # thu tung cach nen: card dang ban hoac hong thi ve CPU
+    for i, c in enumerate(cach):
+        try: return ff_theo("nen", giay, *vao, *c, *ra, cwd=cwd)
+        except SystemExit:
+            if i == len(cach) - 1: raise
+            print("card khong nen duoc, chuyen sang CPU")
 
 def layers(o):  # moi track mot file, cung bat dau o giay 0 va dai bang V1, de tha vao CapCut la khop
     fps = rate(o.fps); tr = levels(load(o.plan, fps), fps); w, h = o.size.split("x"); out = Path(o.outdir); out.mkdir(parents=True, exist_ok=True)
@@ -512,32 +638,35 @@ def loud(e): return tuple(float(re.findall(k + r":\s+(-?[\d.]+|-?inf) " + u, e)[
 def export(o):  # plan.csv hoac master .mov tu Resolve -> ban cuoi dung loudness; hinh chi nen mot lan
     M, out = float(o.mbps), Path(o.out)
     vc = ["-c:v", "libx265", "-preset", "medium", "-crf", 18, "-tag:v", "hvc1"] if o.h265 else ["-c:v", "libx264", "-preset", "slow", "-b:v", f"{M}M", "-maxrate", f"{M * 1.5}M", "-bufsize", f"{M * 2}M"]
-    vc += ["-pix_fmt", "yuv420p", "-video_track_timescale", 90000, "-color_primaries", "bt709", "-color_trc", "bt709", "-colorspace", "bt709"]
+    chung = ["-pix_fmt", "yuv420p", "-video_track_timescale", 90000, "-color_primaries", "bt709", "-color_trc", "bt709", "-colorspace", "bt709"]
+    cach = [[*vc, *chung]]; app = noi_app(*([o.src] if o.src.lower().endswith(".csv") else []), out.parent)
+    if not o.h265 and dung_card(o, app): cach.insert(0, [*NVENC, *vc[4:], *chung])
     if out.exists(): sys.exit("LOI: file da co, dat ten so tiep theo")
     with tempfile.TemporaryDirectory(dir=out.resolve().parent) as t:
         m = Path(t) / "m.mov"
-        if o.src.lower().endswith(".csv"): preview(SimpleNamespace(plan=o.src, out=m, fps=o.fps, size=o.size, crf=14), vc)
-        else: ff("-i", o.src, "-map", "0:v:0", "-map", "0:a:0?", *vc, "-c:a", "pcm_f32le", "-ar", 48000, m)
+        if o.src.lower().endswith(".csv"): preview(SimpleNamespace(plan=o.src, out=m, fps=o.fps, size=o.size, crf=14), cach)
+        else: nen(cach, probe(o.src)["dur"], ["-i", o.src, "-map", "0:v:0", "-map", "0:a:0?", "-c:a", "pcm_f32le", "-ar", 48000], [m])
         if not probe(m)["a"]: ff("-i", m, "-c", "copy", "-movflags", "+faststart", out); print("OK", out, "(khong co tieng)"); return
         chain = lambda g: f"volume={g:.2f}dB,aresample=192000,alimiter=limit=0.84:level=0,aresample=48000"; g, first = 0.0, None
         for k in range(4):  # limiter an bot mot chut nen do lai vai lan
+            may("tieng", k, 5)
             I, P = loud(ff("-i", m, "-vn", "-af", (chain(g) if k else "anull") + ",ebur128=peak=true", "-f", "null", "-")[1]); first = first or (I, P)
             if I < -70 or k and abs(I - o.lufs) < .2: break
             g += o.lufs - I
-        ff("-i", m, "-c:v", "copy", *(["-tag:v", "hvc1"] if o.h265 else []), "-af", chain(g), "-c:a", "aac", "-b:a", "384k", "-ar", 48000, "-movflags", "+faststart", out)
+        ff("-i", m, "-c:v", "copy", *(["-tag:v", "hvc1"] if o.h265 else []), "-af", chain(g), "-c:a", "aac", "-b:a", "384k", "-ar", 48000, "-movflags", "+faststart", out); may("tieng", 5, 5)
     print(f"OK {out}: tieng goc {first[0]} LUFS, dinh {first[1]} dB, da chinh {g:+.1f} dB")
     if first[1] + g > 5: print(f"XEM LAI: limiter phai ep {first[1] + g + 1.5:.0f} dB o dinh, nen ha tieng dot ngot trong plan")
 
 def match(o):  # bang khung giua moi shot tren V1 (da ap LUT) + so do, de tim shot lech mau
     import numpy as np
     from PIL import Image, ImageDraw
-    fps = rate(o.fps); V = load(o.plan, fps)["V1"]; H, C = 240, 8
+    fps = rate(o.fps); V = load(o.plan, fps)["V1"]; H, C = 240, 8; xem = []
     def grab(c):
         with tempfile.TemporaryDirectory() as t:
             use = c["lut"] and not o.raw
             if use: shutil.copy(c["lut"], Path(t) / "a.cube")
             ff("-ss", f"{float((c['a'] + c['n'] // 2) / fps):.3f}", "-i", c["p"].resolve(), "-frames:v", 1, "-vf", ("lut3d=a.cube," if use else "") + f"scale=-2:{H}", "a.png", cwd=t)
-            return Image.open(Path(t) / "a.png").convert("RGB")
+            xem.append(1); may("do mau", len(xem), len(V)); return Image.open(Path(t) / "a.png").convert("RGB")
     with ThreadPoolExecutor(4) as ex: A = list(ex.map(grab, V))
     W = max(a.width for a in A); im = Image.new("RGB", (C * W, -(-len(A) // C) * (H + 30))); g = ImageDraw.Draw(im); S = []
     for i, (a, c) in enumerate(zip(A, V)):
@@ -580,11 +709,12 @@ def qc(o):
     if o.fps and d["fps"] != rate(o.fps): bad.append(f"fps {float(d['fps']):.3f}, can {o.fps}")
     if o.size and o.size != f"{d['w']}x{d['h']}": bad.append(f"khung {d['w']}x{d['h']}, can {o.size}")
     if a and abs(float(v.get("duration", d["dur"])) - float(a.get("duration", d["dur"]))) > .15: bad.append("do dai hinh va tieng lech nhau")
-    _, e = ff("-v", "error", "-i", o.file, "-f", "null", "-")
-    if e.strip(): bad.append("loi giai ma: " + e.strip()[:200])
+    ex = ThreadPoolExecutor(1); loi = ex.submit(ff, "-v", "error", "-i", o.file, "-f", "null", "-"); may("kiem", 0, 1)
     out, e = ff("-i", o.file, "-filter_complex", "[0:v:0]scale=320:-2,format=yuv420p,split[p][q];[p]blackdetect=d=0.1:pix_th=0.06,freezedetect=n=0.001:d=1.5,nullsink;"
         "[q]tblend=all_mode=difference,signalstats,metadata=print:key=lavfi.signalstats.YAVG:file=-[z]" + (";[0:a:0]silencedetect=n=-50dB:d=2,ebur128=peak=true[s]" if a else ""),
         "-map", "[z]", *(["-map", "[s]"] if a else []), "-f", "null", "-")
+    ex.shutdown()
+    if (x := loi.result()[1].strip()): bad.append("loi giai ma: " + x[:200])
     D = [float(x) for x in re.findall(r"YAVG=([\d.]+)", out)]; fps = float(d["fps"]); tc = lambda n: f"{int(n / fps // 60)}:{n / fps % 60:05.2f}"
     near = lambda i: statistics.median(D[max(0, i - 6):i] + D[i + 1:i + 7] or [0])
     cuts = [i for i in range(len(D)) if D[i] > 12 and D[i] > 4 * near(i)]
@@ -629,13 +759,22 @@ def qc(o):
     for x in warn: print("XEM LAI", x)
     print("KET QUA:", "KHONG DAT" if bad else "DAT PHAN TU DONG, con phai xem bang mat")
 
+def xong(o):  # mot lenh thay cho build, preview, qc va match; hai buoc kiem chay cung luc
+    out = Path(o.out); out.parent.mkdir(parents=True, exist_ok=True)
+    if o.timeline: Path(o.timeline).parent.mkdir(parents=True, exist_ok=True); build(SimpleNamespace(plan=o.plan, out=o.timeline, fps=o.fps, name=o.name or Path(o.timeline).stem, root=None, home=None, cho=o.cho, size=None, tieng=None))
+    preview(SimpleNamespace(plan=o.plan, out=o.out, fps=o.fps, size=o.size, crf=20))
+    goi = lambda *a: sp.run([sys.executable, "-X", "utf8", __file__, *map(str, a)], capture_output=True, text=True, encoding="utf-8", errors="replace")
+    with ThreadPoolExecutor(2) as ex: ds = list(ex.map(lambda a: goi(*a), (("match", o.plan, out.with_suffix(".mau.jpg"), "--fps", o.fps), ("qc", out, "--fps", o.fps, "--size", o.size, "--plan", o.plan))))
+    for r in ds: print(r.stdout, r.stderr, sep="")
+    if any(r.returncode for r in ds): sys.exit("LOI: buoc kiem khong chay het")
+
 A = argparse.ArgumentParser(); s = A.add_subparsers(required=True)
 def cmd(f, *args):
     p = s.add_parser(f.__name__); p.set_defaults(f=f)
     for n, kw in args: p.add_argument(n, **kw)
 r, FPS, SIZE = dict(required=True), ("--fps", dict(required=True)), ("--size", dict(default="1920x1080"))
 num = lambda n, d: (n, dict(type=float, default=d))
-cmd(scan, ("src", {}), ("out", {}), ("--fps", {}), ("--o", dict(type=int, default=240)))
+cmd(scan, ("src", dict(nargs="+")), ("out", {}), ("--fps", {}), ("--o", dict(type=int, default=240)))
 cmd(soi, ("file", {}), ("out", {}), num("--tu", 0), num("--den", 0))
 cmd(convert, ("file", {}), ("out", {}), FPS, ("--start", {}), ("--end", {}), ("--dnx", dict(action="store_true")), ("--rotate", dict(type=int, default=0, choices=[0, 90, 180, 270])), ("--fill", {}), num("--cx", .5), num("--cy", .5), num("--zoom", 1), num("--slow", 1), num("--push", 0), ("--clean", {}))
 cmd(prep, ("plan", {}), ("outdir", {}), ("newplan", {}), FPS, ("--fill", {}))
@@ -646,9 +785,16 @@ cmd(build, ("plan", {}), ("out", {}), FPS, ("--name", r), ("--root", {}), ("--ho
 cmd(layers, ("plan", {}), ("outdir", {}), FPS, SIZE)
 cmd(preview, ("plan", {}), ("out", {}), FPS, ("--size", dict(default="960x540")), ("--crf", dict(default=20)))
 cmd(match, ("plan", {}), ("out", {}), FPS, ("--raw", dict(action="store_true")), ("--hero", dict(type=int)), ("--shots", {}))
-cmd(export, ("src", {}), ("out", {}), ("--fps", dict(default="30")), SIZE, num("--mbps", 16), num("--lufs", -14), ("--h265", dict(action="store_true")))
+cmd(export, ("src", {}), ("out", {}), ("--fps", dict(default="30")), SIZE, num("--mbps", 16), num("--lufs", -14), ("--h265", dict(action="store_true")), ("--card", dict(choices=["auto", "khong"])))
 cmd(pace, ("src", {}), ("--fps", dict(default="30")))
 cmd(qc, ("file", {}), ("--fps", {}), ("--size", {}), ("--plan", {}), num("--lufs", -14))
+cmd(xong, ("plan", {}), ("out", {}), FPS, ("--size", dict(default="960x540")), ("--timeline", {}), ("--name", {}), ("--cho", dict(default="premiere", choices=["premiere", "davinci"])))
 if __name__ == "__main__":
     for st in (sys.stdout, sys.stderr): st.reconfigure(encoding="utf-8")
-    o = A.parse_args(); o.f(o)
+    o = A.parse_args(); goc = noi_app(*[x for x in (getattr(o, k, None) for k in ("plan", "src", "file", "out")) if isinstance(x, str)])
+    if goc and o.f in (scan, preview, export, match, qc, xong): MAY["f"] = goc / f"may/{o.f.__name__}.json"
+    try: may("bat dau", 0, 1); o.f(o)
+    except BaseException as e:
+        if not isinstance(e, SystemExit) or e.code: MAY["luc"] = 0; may("loi", 1, 1)
+        raise
+    may("xong", 1, 1)

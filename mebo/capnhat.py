@@ -8,7 +8,7 @@ import zipfile
 from pathlib import Path
 
 KHO = "Sabole023/Mebo"
-RIENG = {"caidat.json", "ban-da-xem.txt", "NHAT-KY.md", "ho-so-nguoi-dung.md"}
+RIENG = {"caidat.json", "ban-da-xem.txt", "thoi-gian.json", "NHAT-KY.md", "ho-so-nguoi-dung.md"}
 
 
 class LoiCapNhat(Exception):

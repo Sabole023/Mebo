@@ -1,15 +1,17 @@
 """Nối brief, trạng thái, source và Claude thành một vòng làm việc."""
 import os
 import shutil
+import subprocess
 import threading
 import time
+import traceback
 from collections import deque
 from datetime import date, datetime
 from pathlib import Path
 from typing import Callable
 
 from . import brief as B
-from . import bo_may, claude_code, ghichu, luu, nhac, source, token_dem, trangthai
+from . import bo_may, claude_code, ghichu, luu, nhac, nhom, source, tiendo, token_dem, trangthai
 from .tep import doc_json, ghi_chu, ghi_json
 from .trangthai import APP, GIAI_DOAN
 
@@ -37,12 +39,13 @@ def _bi_chan(k) -> str:
 
 
 class DieuPhoi:
-    def __init__(self, cd: dict, khi_doi: Callable[[], None], tao_lenh=None):
+    def __init__(self, cd: dict, khi_doi: Callable[[], None], tao_lenh=None, lich_su: Path | None = None):
         self.cd, self._khi_doi, self.bm = cd, khi_doi, bo_may.chon(cd)
-        self._tao_lenh = tao_lenh or self.bm.lenh
+        self._tao_lenh, self._gia = tao_lenh or self.bm.lenh, tao_lenh is not None
         self._khoa = threading.Lock()
         self._luot = self._luong = self.dang_chay = None
         self.nhat_ky, self.han_muc = {}, {}
+        self._td, self._ls, self._quet = None, tiendo.LichSu(lich_su), None
 
     # --- Tạo ---
     def tao(self, b: dict) -> Path:
@@ -60,7 +63,29 @@ class DieuPhoi:
         ghi_chu(docs / "brief.md", B.ghi_md(b))
         ghi_json(du_an / APP / "brief.json", b)
         trangthai.ghi(du_an, {**trangthai.doc(du_an), "muc_duyet": b["muc_duyet"]})
+        if not self._gia:
+            self.quet_san(du_an, b["source"])
         return du_an
+
+    def quet_san(self, du_an: Path, src: list[str]) -> None:
+        """Máy quét source ngay, để AI vào là có sẵn ảnh và bảng. Chỉ đọc source; hỏng thì AI tự quét như cũ."""
+        docs = Path(du_an) / "Project/Docs"
+        try:
+            p = subprocess.Popen([self.cd["python"], "-X", "utf8", str(docs / "vedit.py"), "scan", *src, str(docs / "scan"), "--fps", "30"], cwd=du_an,
+                                 stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, creationflags=claude_code._AN)
+            self._quet = (p, nhom.ganh(p))
+        except OSError:
+            self._quet = None
+
+    def _thoi_quet(self) -> None:
+        """Dừng lần quét của app trước khi di chuyển source, để không còn ai đang mở file."""
+        if self._quet:
+            p, h = self._quet
+            if p.poll() is None:
+                nhom.tat(h)
+                p.wait(10)
+            nhom.dong(h)
+            self._quet = None
 
     def _chep_cong_cu(self, du_an: Path) -> None:
         for f in CONG_CU:
@@ -90,7 +115,7 @@ class DieuPhoi:
         muc = "đủ 6 chốt" if t["muc_duyet"] == 6 else "nhanh 3 chốt"
         return (self.bm.mo_dau(self.cd) + "Dự án này được giao từ app Mebo. "
                 f"Thư viện dùng chung: {self.cd['thu_vien']}. Mức duyệt: {muc}. Brief: Project/Docs/brief.md. "
-                "App đã chép sẵn vedit.py, nhac.py và kiem_kho_tang.py vào Project/Docs. "
+                "App đã chép sẵn vedit.py, nhac.py và kiem_kho_tang.py vào Project/Docs, và đang quét source vào Project/Docs/scan: cứ chạy lệnh scan như quy trình, nó dùng lại kết quả đó. "
                 f"Ổ dự án còn trống {shutil.disk_usage(self.cd['goc']).free // 10**9} GB. ")
 
     @staticmethod
@@ -119,7 +144,9 @@ class DieuPhoi:
         if not t["viec"]:
             nhan = self._lan_dau(t) if not t["session_id"] and t["giai_doan"] == "G0" else (
                 "Tiếp tục việc đang làm dở. Kiểm tra những gì đã có trong dự án trước khi làm tiếp. " + self._giao(t))
-            t["viec"] = {"nhan": nhan, "ghi_chu": []}
+            cu = tiendo.doc(du_an)  # lượt trước hỏng giữa chừng: đếm tiếp, không quay về 0
+            con = {"tu": cu["tu"]} if t["trang_thai"] == "loi" and cu.get("buoc") == tiendo.cac_buoc(t, self._dich(t["giai_doan"], t["muc_duyet"])) and cu.get("phan", 1) < 1 else {}
+            t["viec"] = {"nhan": nhan, "ghi_chu": [], **con}
         self._mo(du_an, t, t["viec"]["nhan"])
 
     def tra_loi(self, du_an: Path, tra_loi: dict, them: str = "", duyet: bool = True) -> None:
@@ -137,6 +164,7 @@ class DieuPhoi:
             raise LoiDieuPhoi("Chưa có bản cuối trong Export/Final")
         if duyet and g == "G5" and not hoi and not them:
             trangthai.ghi(du_an, {**t, "trang_thai": "xong", "thong_bao": ""})
+            shutil.rmtree(du_an / APP / "doan", ignore_errors=True)  # đoạn dựng tạm; bản cuối đã chốt nên không cần nữa
             self._khi_doi()
             return
         dong = [f"Người dùng đã duyệt cổng {g}." if duyet else f"Người dùng chưa duyệt cổng {g}, yêu cầu sửa."]
@@ -154,7 +182,7 @@ class DieuPhoi:
             if t["nhac"] is None and self._dich(t["giai_doan"], t["muc_duyet"]) == "G3":
                 self._vao_buoc_nhac(du_an, t)
         dong.append(self._giao(t))
-        self._giao_moi(du_an, t, "\n".join(dong), duyet_cuoi=duyet and g == "G5")
+        self._giao_moi(du_an, t, "\n".join(dong), duyet_cuoi=duyet and g == "G5", sua=not duyet)
 
     # --- Nhạc: hai lần dừng nằm trong G3 ---
     def _vao_buoc_nhac(self, du_an: Path, t: dict) -> None:
@@ -182,13 +210,13 @@ class DieuPhoi:
     def goi_y_lai(self, du_an: Path, them: str) -> None:
         t = self._o_buoc_nhac(du_an, "goi_y")
         self._giao_moi(du_an, t, "Người dùng muốn danh sách nhạc khác" + (f": {them.strip()}" if them.strip() else ".") +
-                       "\nViết lại goi-y.json, không lặp bài đã gợi ý. Giữ cam-xuc.json nếu vẫn đúng. " + self._giao(t))
+                       "\nViết lại goi-y.json, không lặp bài đã gợi ý. Giữ cam-xuc.json nếu vẫn đúng. " + self._giao(t), sua=True)
 
     def chua_hop(self, du_an: Path, them: str = "") -> None:
         """Quay lại bước chọn nhạc. Không có lời nhắn thì không cần gọi AI."""
         t = {**self._o_buoc_nhac(du_an, "nghe"), "nhac": "goi_y"}
         if them.strip():
-            return self._giao_moi(du_an, t, f"Người dùng nghe 3 phương án và chưa ưng: {them.strip()}\nGợi ý lại nhạc theo ý này, không lặp bài đã gợi ý. " + self._giao(t))
+            return self._giao_moi(du_an, t, f"Người dùng nghe 3 phương án và chưa ưng: {them.strip()}\nGợi ý lại nhạc theo ý này, không lặp bài đã gợi ý. " + self._giao(t), sua=True)
         with self._mot_minh():
             trangthai.ghi(du_an, {**t, "trang_thai": "cho_duyet", "viec": None, "thong_bao": ""})
         self._khi_doi()
@@ -230,7 +258,7 @@ class DieuPhoi:
                 "".join(f"\n- {h['hoi']} → {tra_loi[h['id']]}" for h in (t["ket_qua"] or {}).get("cau_hoi") or [] if (tra_loi or {}).get(h["id"])) +
                 (f"\nLời nhắn thêm: {them.strip()}" if them.strip() else "") +
                 "\nSửa theo ghi chú, xuất phiên bản mới (không ghi đè bản cũ). " + self._giao(t))
-        self._giao_moi(du_an, t, nhan, [g["id"] for g in ds])
+        self._giao_moi(du_an, t, nhan, [g["id"] for g in ds], sua=True)
 
     def hoi(self, du_an: Path, chu: str) -> None:
         t = trangthai.doc(du_an)
@@ -252,6 +280,7 @@ class DieuPhoi:
         if not b.get("da_sao_luu") and not xac_nhan_chua_sao_luu:
             raise LoiDieuPhoi("Source chưa có bản sao lưu. Cần xác nhận thêm trước khi di chuyển")
         with self._mot_minh():
+            self._thoi_quet()
             return source.di_chuyen(du_an, self.cd["skill"], b["source"])
 
     def dua_ve(self, du_an: Path) -> int:
@@ -279,8 +308,22 @@ class DieuPhoi:
                 dp._khoa.release()
         return K()
 
-    def _giao_moi(self, du_an, t, nhan, ghi_chu_ids=(), duyet_cuoi=False):
-        self._mo(du_an, {**t, "viec": {"nhan": nhan, "ghi_chu": list(ghi_chu_ids), "duyet_cuoi": duyet_cuoi}}, nhan)
+    def _giao_moi(self, du_an, t, nhan, ghi_chu_ids=(), duyet_cuoi=False, sua=False):
+        self._mo(du_an, {**t, "viec": {"nhan": nhan, "ghi_chu": list(ghi_chu_ids), "duyet_cuoi": duyet_cuoi, "sua": sua}}, nhan)
+
+    def tien_do(self, du_an: Path) -> dict | None:
+        td = self._td
+        return td.anh_chup() if td and self.dang_chay == Path(du_an) else None
+
+    def _dem_tien_do(self, du_an: Path, t: dict) -> tiendo.TienDo | None:
+        ghi_chu(du_an / APP / "ban-cuoi.txt", self.cd.get("ban_cuoi") or "nhanh")  # vedit.py đọc file này khi xuất
+        b, den = self.brief(du_an), self._dich(t["giai_doan"], t["muc_duyet"])
+        ai = f"{bo_may.ma(self.cd)} {self.bm.model(self.cd, t['giai_doan'], den) or ''}".strip()
+        try:
+            return tiendo.TienDo(du_an, tiendo.cac_buoc(t, den), t["viec"]["tu"], self._ls, b, ai, self.cd.get("ban_cuoi") or "nhanh", bool(t["viec"].get("sua")), bool(b.get("nhac")))
+        except Exception:
+            traceback.print_exc()
+            return None
 
     def _mo(self, du_an: Path, t: dict, nhan: str, cau_hoi: str | None = None) -> None:
         du_an = Path(du_an)
@@ -296,14 +339,17 @@ class DieuPhoi:
                 if f.exists():
                     os.replace(f, f.with_name(f"cho-duyet.{datetime.now():%Y%m%d-%H%M%S-%f}.json"))
             t = {**t, "trang_thai": "dang_chay", "luot_bat_dau": time.time(), "thong_bao": ""}
+            if cau_hoi is None:
+                t["viec"] = {"tu": t["luot_bat_dau"], **t["viec"]}  # chạy tiếp sau khi ngắt thì vẫn tính từ lúc giao việc
             trangthai.ghi(du_an, t)
+            self._td = self._dem_tien_do(du_an, t) if cau_hoi is None else None
             nk = self.nhat_ky.setdefault(du_an.name, deque(maxlen=300))
 
             self._luot, dem = self._mo_luot(du_an, t, nhan, cau_hoi, nk)
             self._luong = threading.Thread(target=self._theo_doi, args=(du_an, t, nhan, dem, truoc, cau_hoi, khoa), daemon=True)
             self._luong.start()
         except BaseException:
-            self.dang_chay = self._luot = None
+            self.dang_chay = self._luot = self._td = None
             khoa.__exit__()
             raise
         self._khi_doi()
@@ -319,6 +365,8 @@ class DieuPhoi:
 
         def su_kien(d):
             dem.nhan(d)
+            if self._td:
+                self._td.su_kien(d)
             if cau_hoi is None and not t["viec"].get("da_gui") and d.get("session_id") and d.get("type") != "result":
                 # ghi ngay, để app tắt đột ngột vẫn nối lại được phiên này
                 t.update(session_id=d["session_id"], phien_giai_doan=t["giai_doan"], phien_model=model, phien_may=bo_may.ma(self.cd),
@@ -333,6 +381,20 @@ class DieuPhoi:
         return luot, dem
 
     def _theo_doi(self, du_an, t, nhan, dem, truoc, cau_hoi, khoa):
+        td, het = self._td, threading.Event()
+
+        def thu(viec):
+            try:
+                viec()
+            except Exception:  # đếm sai thì mất con số, không được làm hỏng lượt chạy
+                traceback.print_exc()
+
+        def nhip():
+            while not het.wait(1):
+                thu(td.nhip)
+        dem_nhip = threading.Thread(target=nhip, daemon=True)
+        if td:
+            dem_nhip.start()
         try:
             k = self._luot.cho()
             if k.loi == "mat_phien":
@@ -354,10 +416,15 @@ class DieuPhoi:
                 t = self._ket_thuc(du_an, t, truoc, cau_hoi, k)
             except Exception as e:
                 t = {**t, "trang_thai": "loi", "thong_bao": f"App gặp lỗi khi đọc kết quả: {e}"}
+            het.set()
+            if td:
+                dem_nhip.join(5)
+                thu(lambda: td.dung(t["trang_thai"] in ("cho_duyet", "xong")))
             t["thong_bao"] = t["thong_bao"].replace(claude_code.TEN, self.bm.TEN).replace(claude_code.GOI, self.bm.GOI)
             trangthai.ghi(du_an, {**t, "truoc": None})
         finally:
-            self.dang_chay = self._luot = None
+            het.set()
+            self.dang_chay = self._luot = self._td = None
             khoa.__exit__()
             self._khi_doi()
 

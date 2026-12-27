@@ -32,6 +32,11 @@ class Logic(unittest.TestCase):
                             ({"trang_thai": "xong"}, "mo_ban_cuoi", "can_sua"), ({"trang_thai": "xong", "soGhi": 1}, "gui_ghi", "mo_ban_cuoi")):
             self.assertEqual(self.js("nutChinh", {"trang_thai": "cho_duyet", "soHoi": 0, "soGhi": 0, **ts}), {"do": do, "xam": xam}, ts)
 
+    def test_chu_phut(self):
+        for doan, chu in (((600, 1500), "10 đến 25 phút"), ((660, 780), "khoảng 12 phút"), ((5, 30), "chưa tới 1 phút"), ((20, 100), "khoảng 1 phút"),
+                          ((2000, 2300), "khoảng 35 phút"), ((7000, 14000), "2 đến 4 giờ"), ((5400, 6000), "khoảng 1,5 giờ")):
+            self.assertEqual(self.js("chuPhut", doan), chu, doan)
+
     def test_ten_track(self):
         c = lambda dai, file="x.mov": {"dai": dai, "file": file}
         ten = lambda lop: {x["ma"]: x["ten"] for x in self.js("tenTrack", lop)}

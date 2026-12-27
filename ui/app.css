@@ -471,3 +471,53 @@ dialog .tep { width: min(700px, 80vw); margin-top: 0; }
   #luu span { display: none; }
   .hai > div { padding: 16px; }
 }
+
+/* tiến độ */
+#tien-do { display: grid; justify-items: center; gap: 16px; width: 100%; }
+.vong { fill: none; transform: rotate(-90deg); flex: none; width: 26px; height: 26px; }
+.vong circle { stroke-width: 4.5; }
+.nen-v { stroke: #333; }
+.day-v { stroke: var(--do); transition: stroke-dasharray .6s linear; }
+.vong-lon { position: relative; width: 168px; height: 168px; display: grid; place-content: center; }
+.vong-lon .vong { position: absolute; inset: 0; width: 100%; height: 100%; }
+.vong-lon .vong circle { stroke-width: 2.4; }
+.vong-lon b { font-size: 42px; line-height: 1.1; letter-spacing: -.03em; }
+.vong-lon small { color: var(--mo); }
+.gio-con .con { font-size: 20px; font-weight: 500; }
+.viec { width: min(360px, 100%); display: grid; gap: 4px; }
+.viec li { display: flex; align-items: center; gap: 14px; min-height: 40px; padding: 4px 12px; border-radius: 10px; text-align: left; font-size: 16px; color: #8f8f8f; }
+.viec .dang { background: var(--mat); color: #fff; font-weight: 700; }
+.viec .xong { color: #c9c9c9; }
+.viec .tich { width: 26px; height: 26px; padding: 5px; border-radius: 50%; background: var(--do); color: #fff; stroke-width: 3; }
+.viec .sap .day-v { stroke: none; }
+.viec b { margin-left: auto; font-weight: 500; }
+#phan-buoc { font-weight: 500; }
+@media (max-height: 760px) { #tien-do { gap: 8px; } .vong-lon { width: 116px; height: 116px; } .vong-lon b { font-size: 30px; } .viec li { min-height: 32px; padding-block: 2px; } .chay { gap: 7px; } .chay:has(#tien-do) h1 { font-size: 26px; } }
+
+/* so màu */
+.giua.chay-mau { display: grid; grid-template-columns: minmax(270px, 330px) minmax(0, 1fr); gap: 24px; padding: 18px 24px; height: 100%; align-items: stretch; }
+.chay-mau .chay { align-self: center; max-height: 100%; overflow-y: auto; }
+#mau { min-height: 0; min-width: 0; flex: 1; height: 100%; display: flex; flex-direction: column; gap: 12px; }
+.mau-lon { flex: 1; min-height: 0; display: grid; place-items: center; container-type: size; }
+.mau-khung { position: relative; border-radius: 10px; overflow: hidden; background: #000; touch-action: none; user-select: none; cursor: ew-resize; }
+.mau-khung:not(:has(.mau-vach)) { cursor: default; }
+.mau-khung img { display: block; max-width: 100cqw; max-height: 100cqh; min-height: min(60cqh, 100%); }
+.mau-truoc { position: absolute; inset: 0; }
+.mau-truoc img { width: 100%; height: 100%; }
+.mau-vach { position: absolute; top: 0; bottom: 0; width: 44px; margin-left: -22px; display: grid; place-items: center; }
+.mau-vach::before { content: ""; position: absolute; top: 0; bottom: 0; width: 3px; background: #fff; }
+.mau-vach i { position: relative; width: 38px; height: 38px; border-radius: 50%; background: #fff; display: grid; place-items: center; }
+.mau-vach i::before { content: "\2039\00a0\203a"; color: #111; font: 700 20px/1 "Segoe UI", sans-serif; margin-top: -4px; }
+.nhan-m { position: absolute; top: 12px; background: rgb(0 0 0 / .72); font-size: 14px; padding: 4px 12px; border-radius: 9px; pointer-events: none; }
+.nhan-m.trai { left: 12px; } .nhan-m.phai { right: 12px; }
+.mau-ten { flex: none; display: flex; align-items: center; gap: 12px; min-height: 44px; }
+.mau-ten span { color: var(--mo); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.mau-ten > button { margin-left: auto; flex: none; }
+.mau-ten form { flex: 1; min-width: 0; display: flex; gap: 8px; }
+.mau-ten input { min-width: 0; }
+.mau-dai { flex: none; display: flex; gap: 8px; overflow-x: auto; padding: 3px 3px 8px; }
+.mau-dai button { position: relative; flex: none; width: 104px; height: 66px; min-height: 0; padding: 0; background: #2b2b2b center / cover; }
+.mau-dai button[aria-pressed=true] { box-shadow: 0 0 0 3px var(--do); }
+.mau-dai b { position: absolute; left: 5px; bottom: 5px; min-width: 24px; padding: 0 5px; border-radius: 6px; background: rgb(0 0 0 / .78); font-size: 14px; line-height: 22px; }
+.mau-dai .tich { position: absolute; right: 5px; bottom: 5px; width: 22px; height: 22px; padding: 4px; border-radius: 50%; background: var(--do); color: #fff; stroke-width: 3; }
+@media (max-height: 700px) { .mau-dai button { width: 82px; height: 50px; } }

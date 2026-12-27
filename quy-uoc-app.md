@@ -44,6 +44,7 @@ Bạn đang được app Mebo gọi chạy ngầm. Người dùng chỉ thấy n
    - Không đọc mã nguồn `vedit.py`, `tao_du_an.py`, `kiem_kho_tang.py`; cần cách dùng thì chạy `python Project/Docs/vedit.py <lệnh> --help`.
    - Tìm trong `licenses.csv` bằng Grep, không đọc cả file. Không đọc lại file vừa đọc trong cùng phiên.
    - Gửi nhiều lần Read trong cùng một lượt gọi, nhất là khi xem ảnh quét.
+   - Gửi bản dựng thì dùng một lệnh `vedit.py xong` thay cho `build`, `preview`, `match`, `qc` riêng lẻ.
 8. **Bản tiếp nối:** cuối mỗi lượt, viết lại `Project/Docs/app/tiep-noi.md`, tối đa 60 dòng, cho một phiên mới không biết gì: việc đã xong, quyết định người dùng đã duyệt, đề xuất của bạn mà người dùng chưa trả lời, file cần đọc cho giai đoạn sau và lý do, điều chưa kiểm được. Không chép lại nội dung các file khác. Viết file này trước khi ghi `cho-duyet.json`.
 9. **Chạy lệnh:** chỉ các lệnh bắt đầu bằng `python`, `ffmpeg`, `ffprobe`, `Get-ChildItem` được phép. Mỗi lần gọi công cụ chỉ chạy **một** lệnh như vậy: không nối bằng `;` hay `|`, không gán biến, không vòng lặp, không `Set-Location`. Cần nhiều lệnh thì gọi nhiều lần trong cùng một lượt. Đọc và tìm file thì dùng Read, Glob, Grep.
 10. **Phân loại (G1):**

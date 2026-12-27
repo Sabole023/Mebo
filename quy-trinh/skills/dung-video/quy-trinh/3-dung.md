@@ -174,6 +174,14 @@ python Project/Docs/vedit.py build Project/Docs/plan.csv "Project/DR/TenDuAn_Edi
 python Project/Docs/vedit.py preview Project/Docs/plan.csv "Export/Preview/Edit_001.mp4" --fps 30
 ```
 
+**Một lệnh thay cho bốn** (`build`, `preview`, `match`, `qc`), nên dùng khi gửi bản dựng:
+
+```
+python Project/Docs/vedit.py xong Project/Docs/plan.csv "Export/Preview/Edit_001.mp4" --fps 30 --size 960x540 --timeline "Project/DR/TenDuAn_Edit_001" --name "TenDuAn_[OFFLINE]_Edit_001" --cho davinci
+```
+
+Đọc cả phần `match` và `qc` nó in ra; ảnh màu ở `Edit_001.mau.jpg`, storyboard ở `Edit_001.board01.jpg`. `--cho premiere` khi brief ghi Premiere. Trong dự án của app Mebo, sửa một cảnh rồi chạy lại chỉ dựng lại cảnh đó và mối nối cạnh nó.
+
 `build` từ chối plan bị chồng clip, thiếu handle, sai fps hoặc codec cần chuyển đổi. Hãy sửa plan, đừng lách. Video dọc thì thêm `--size 720x1280` cho preview. Sau đó chạy `qc` với `--plan` trên bản preview và đọc hết các trang storyboard trước khi gửi.
 
 ## Tự chấm trước khi gửi

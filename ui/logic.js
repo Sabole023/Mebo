@@ -19,4 +19,12 @@ function tenTrack(lop) {
   const dai = t => Math.max(0, ...lop[t].map(c => c.dai)), nhac = A.filter(t => t !== "A1").sort((a, b) => dai(b) - dai(a))[0];
   return [...V, ...A].map(ma => ({ ma, ten: ma === "V1" ? "Hình" : ma[0] === "V" ? (lop[ma].every(c => /^T\d+/i.test(c.file)) ? "Chữ" : "Hình chồng") : ma === "A1" ? "Tiếng thật" : ma === nhac ? "Nhạc" : "Hiệu ứng" }));
 }
-if (typeof module !== "undefined") module.exports = { conHoi, chonHet, nutChinh, tenTrack };
+// [ít, nhiều] giây thành chữ. Hai đầu gần nhau thì nói một số; cách xa thì nói cả khoảng, không giả vờ biết chắc.
+function chuPhut([it, nhieu]) {
+  const tron = s => { const p = s / 60; return p < 1 ? 1 : p < 20 ? Math.round(p) : Math.round(p / 5) * 5; }, so = p => String(p).replace(".", ","), gio = p => Math.round(p / 30) / 2;
+  if (nhieu < 60) return "chưa tới 1 phút";
+  const a = tron(it), b = tron(nhieu), gan = nhieu / Math.max(it, 1) <= 1.6 || b - a <= 1;
+  if (a >= 90) return gan || gio(a) === gio(b) ? `khoảng ${so(gio((a + b) / 2))} giờ` : `${so(gio(a))} đến ${so(gio(b))} giờ`;
+  return gan ? `khoảng ${tron((it + nhieu) / 2)} phút` : `${a} đến ${b} phút`;
+}
+if (typeof module !== "undefined") module.exports = { chuPhut, conHoi, chonHet, nutChinh, tenTrack };

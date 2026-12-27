@@ -94,6 +94,6 @@ Mỗi dự án, chép hai script vào `Project/Docs/` rồi chạy từ folder g
 cp "${CLAUDE_SKILL_DIR}/scripts/vedit.py" "${CLAUDE_SKILL_DIR}/scripts/kiem_kho_tang.py" Project/Docs/
 ```
 
-(PowerShell: `Copy-Item "${CLAUDE_SKILL_DIR}/scripts/*.py" Project/Docs/`.) `vedit.py` có 13 lệnh: `scan`, `soi`, `prep`, `convert`, `card`, `beat`, `lut`, `build`, `preview`, `match`, `export`, `pace`, `qc`. `tao_du_an.py` (`tao`, `nhap`) chạy thẳng từ folder skill. Đừng viết lại script; thiếu tính năng thì báo trước khi sửa.
+(PowerShell: `Copy-Item "${CLAUDE_SKILL_DIR}/scripts/*.py" Project/Docs/`.) `vedit.py` có 15 lệnh: `scan`, `soi`, `prep`, `convert`, `card`, `beat`, `lut`, `build`, `preview`, `match`, `export`, `pace`, `qc`, `layers`, và `xong` gộp `build`, `preview`, `match`, `qc`. `tao_du_an.py` (`tao`, `nhap`) chạy thẳng từ folder skill. Đừng viết lại script; thiếu tính năng thì báo trước khi sửa.
 
 **Bắt đầu:** đọc `ho-so-nguoi-dung.md`, `quy-trinh/0-chuan-bi-va-brief.md`, kho tàng 1 và 5, rồi hỏi các câu của G0. Nếu dự án đã có `brief.md`, đọc nó cùng `kho-tang-ap-dung.md` để biết đang ở giai đoạn nào rồi làm tiếp.

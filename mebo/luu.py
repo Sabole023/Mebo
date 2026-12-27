@@ -17,6 +17,7 @@ GIU = {".csv", ".json", ".md", ".txt", ".otio", ".xml", ".prproj", ".drp", ".drt
 CHU = {".csv", ".json", ".md", ".txt", ".otio", ".xml", ".py"}  # file chữ có thể ghi đường dẫn của dự án
 KHOI = 4 * 1024 * 1024
 NHAT_KY = "Project/Docs/nhat-ky-nhap.csv"
+TAM = (f"{APP}/doan", f"{APP}/may", f"{APP}/mau")  # đoạn dựng sẵn, số đo tiến độ, ảnh màu: máy tự làm lại được
 
 
 class LoiLuu(Exception):
@@ -26,7 +27,7 @@ class LoiLuu(Exception):
 # --- Mốc ---
 def _file_moc(du_an: Path) -> list[Path]:
     """Timeline, kế hoạch, ghi chú, trạng thái. Không lấy video, và không lấy bảng token vì token đã dùng là đã dùng."""
-    bo = (du_an / MOC, du_an / APP / "token.json")
+    bo = (du_an / MOC, du_an / APP / "token.json", *(du_an / x for x in TAM))
     return [p for p in (du_an / "Project").rglob("*") if p.suffix.lower() in GIU and not any(p.is_relative_to(b) for b in bo)
             and p.is_file() and p.stat().st_size < 50_000_000]
 
@@ -52,6 +53,10 @@ def cac_moc(du_an: Path) -> list[dict]:
         except (ValueError, KeyError, TypeError):
             continue
     return ra
+
+
+def _can_chep(du_an: Path) -> list[Path]:
+    return [p for p in du_an.rglob("*") if not any(p.is_relative_to(du_an / x) for x in TAM)]
 
 
 def _doc(p: Path) -> bytes:
@@ -84,7 +89,7 @@ def _phien_moi(du_an: Path) -> None:
 # --- Chép dự án ---
 def do(du_an: Path, dich: Path, khai: list[str]) -> dict:
     du_an = Path(du_an).resolve()
-    ds = [p.stat().st_size for p in du_an.rglob("*") if p.is_file()]
+    ds = [p.stat().st_size for p in _can_chep(du_an) if p.is_file()]
     trong = shutil.disk_usage(dich).free
     return {"so_file": len(ds), "dung_luong": sum(ds), "trong": trong, "du_cho": sum(ds) < trong,
             "source_ngoai": sum(not p.resolve().is_relative_to(du_an) for p in source.liet_ke(khai))}
@@ -142,7 +147,8 @@ def chep(du_an: Path, dich: Path, so: int, them_ten: str = "", bao=lambda x: Non
     dich = dich.resolve()
     if dich.is_relative_to(du_an):
         raise LoiLuu("Không chép dự án vào trong chính nó được. Chọn folder khác")
-    files = [p for p in du_an.rglob("*") if p.is_file()]
+    tat = _can_chep(du_an)
+    files = [p for p in tat if p.is_file()]
     tong, trong = sum(p.stat().st_size for p in files), shutil.disk_usage(dich).free
     if tong >= trong:
         raise LoiLuu(f"Ổ đích không đủ chỗ: cần {tong / 1e9:.1f} GB, còn {trong / 1e9:.1f} GB")
@@ -160,7 +166,7 @@ def chep(du_an: Path, dich: Path, so: int, them_ten: str = "", bao=lambda x: Non
         bao(min(1, xong / (2 * tong or 1)))
     tam.mkdir()
     try:
-        for p in du_an.rglob("*"):
+        for p in tat:
             if p.is_dir():
                 (tam / p.relative_to(du_an)).mkdir(parents=True, exist_ok=True)
         for p in files:

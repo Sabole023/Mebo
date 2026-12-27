@@ -63,6 +63,19 @@ class TestBoCuc(Nen):
         self.assertTrue(self.api.goi("luu_cai_dat", {"cd": cd})["ok"])
         self.assertEqual(self.api.cd["bo_cuc"], "ban_dung")
 
+    def test_ban_cuoi(self):
+        cd = {"skill": str(GOC_APP / "quy-trinh/skills/dung-video"), "thu_vien": str(self.t)}
+        self.assertEqual(self.api.cd["ban_cuoi"], "nhanh")
+        self.assertFalse(self.api.goi("luu_cai_dat", {"cd": {**cd, "ban_cuoi": "la"}})["ok"])
+        self.assertTrue(self.api.goi("luu_cai_dat", {"cd": {**cd, "ban_cuoi": "ky"}})["ok"])
+        self.assertEqual(self.api.dp.cd["ban_cuoi"], "ky")
+
+    def test_tien_do_va_mau_goi_duoc(self):
+        ten = self.tao()
+        self.assertEqual(self.api.goi("tien_do", {"ten": ten}), {"ok": True, "du_lieu": None})
+        self.assertEqual(self.api.goi("mau_canh", {"ten": ten}), {"ok": True, "du_lieu": {"canh": [], "dang_lam": False}})
+        self.assertFalse(self.api.goi("mau_canh", {"ten": ten, "video": "../../x.mp4"})["ok"])
+
     def test_song_goi_duoc(self):
         self.assertEqual(self.api.goi("song", {"ten": self.tao()}), {"ok": True, "du_lieu": {}})
 

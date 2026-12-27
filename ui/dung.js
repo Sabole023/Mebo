@@ -6,28 +6,30 @@ const daiNay = () => D?.dai.plan[D.dai.ban[video]]; // các đoạn của đúng
 const laPhim = g => "G3G4G5".includes(g) && D.video.length > 0;
 
 function veMan(g) {
-  const phim = laPhim(g), bc = phim ? (CH.cd.bo_cuc === "ban_dung" ? "phim ban-dung" : "phim rap-phim") : "";
-  neuDoi("man", ["man", g, bc], () => { const m = khoa.man; khoa = { man: m }; dongLayer();
+  const mau = laMau(g), phim = laPhim(g) && !mau, bc = phim ? (CH.cd.bo_cuc === "ban_dung" ? "phim ban-dung" : "phim rap-phim") : "";
+  neuDoi("man", ["man", g, bc, mau], () => { const m = khoa.man; khoa = { man: m }; dongLayer();
     thay($("#chinh"), h("div", { class: `man ${bc}` }, h("div", { id: "cong-cu" }), h("div", { id: "giua-man" }), h("div", { id: "quyet" }), phim && h("div", { id: "duoi" }))); });
-  if (phim) {
+  if (phim || mau) {
     const ds = cacBan(g);
     if (banXem[g]?.moi !== ds[0] || !ds.includes(banXem[g].chon)) banXem[g] = { moi: ds[0], chon: ds[0] }; // có bản mới thì chuyển sang
     video = banXem[g].chon;
-    neuDoi("giua", ["video", video, D.video, daiNay()], veVideo); neuDoi("moc", [D.ghi_chu, video], veMoc);
+    if (mau) { neuDoi("giua", ["mau", video, D.video], () => thay($("#giua-man"), chonBanXem(ds), khungMau())); neuDoi("moc", [D.ghi_chu, video], () => MAU.khoa && MAU.ghi === null && veMauLon()); }
+    else { neuDoi("giua", ["video", video, D.video, daiNay()], veVideo); neuDoi("moc", [D.ghi_chu, video], veMoc); }
   } else if (g === "G1" && D.canh.length) neuDoi("giua", ["canh", D.canh, xem.nhom, D.bang], veCanh);
   else neuDoi("giua", ["doc", g, D.giai_doan, D.ket_qua], veDoc);
-  neuDoi("cong-cu", [D.trang_thai, D.dang_hoi, g, D.timeline, D.canh, xem.nhom, D.da_di_chuyen, D.nhac.buoc, !!daiNay(), !!dangChep, D.video.length, chuaDoc()], () => veCongCu(g));
+  neuDoi("cong-cu", [mau, D.trang_thai, D.dang_hoi, g, D.timeline, D.canh, xem.nhom, D.da_di_chuyen, D.nhac.buoc, !!daiNay(), !!dangChep, D.video.length, chuaDoc()], () => veCongCu(g));
   neuDoi("quyet", [D.trang_thai, D.dang_hoi, g, D.ket_qua, D.ghi_chu, D.di_chuyen_du, D.bang, D.thong_bao, go.chon], () => veQuyet(g));
 }
 
 // ---------- Trái: công cụ ----------
 const TEN_PM = () => /davinci/i.test(D.brief.phan_mem || "") ? "DaVinci" : /premiere/i.test(D.brief.phan_mem || "") ? "Premiere" : "";
 function veCongCu(g) {
-  const phim = laPhim(g), ten = D.ten, co = NHOM.filter(([k]) => D.canh.some(c => c.nhom === k));
+  const phim = laPhim(g), mau = laMau(g), ten = D.ten, co = NHOM.filter(([k]) => D.canh.some(c => c.nhom === k));
   const cl = nutLon(VE.ai, CH.ai, moChat); if (chuaDoc()) cl.append(h("i", { class: "cham", title: "Có lời mới" }));
   thay($("#cong-cu"),
     !phim && g === "G1" && co.map(([k, chu]) => h("button", { type: "button", class: "cc", "aria-pressed": String(k === nhomNay()), onclick: () => { xem.nhom = k; veDuAn(); } }, h("span", {}, chu), h("b", { class: "so" }, String(D.canh.filter(c => c.nhom === k).length)))),
-    phim && Object.assign(nutLon(VE.ghi, "Ghi chú", () => $("#giua-man video")?.ghi(), "M"), { id: "cc-ghi" }),
+    g === "G4" && phim && nutLon(mau ? VE.phat : HINH.G4, mau ? "Xem phim" : "Xem màu", () => { xem.phim = mau; veDuAn(); }),
+    phim && Object.assign(nutLon(VE.ghi, "Ghi chú", () => mau ? ghiMau() : $("#giua-man video")?.ghi(), "M"), { id: "cc-ghi" }),
     phim && daiNay() && Object.assign(nutLon(VE.lop, "Xem layer", moLayer, "V"), { id: "cc-lop" }),
     phim && daiNay() && Object.assign(nutLon(VE.xuat, "Xuất project", moXuat), { id: "cc-xuat", disabled: D.trang_thai === "dang_chay" || D.dang_hoi || !!dangChep }),
     g === "G3" && nutLamLai(), cl,
@@ -149,11 +151,12 @@ function veVideo() {
   };
   const phan = o => e => { const r = o.getBoundingClientRect(); return (e.clientX - r.left) / r.width; };
   keoTua(dai, v, phan(dai)); keoTua(tua, v, phan(tua)); dai.append(kim, moc); thay(to, hinh(VE.to)); veDk(); datAm(); veNut(); khoa.moc = null;
-  thay($("#giua-man"), ban.length > 1 && h("select", { class: "ban", "aria-label": "Chọn bản để xem", onchange: e => chonBan(e.target.value) },
-    ban.map((p, i) => h("option", { value: p, selected: p === video }, (p.startsWith("Export/Final/") ? "Bản cuối: " : "Bản dựng: ") + tenFile(p) + (i ? "" : " (mới nhất)")))), san);
+  thay($("#giua-man"), chonBanXem(ban), san);
   thay($("#duoi"), banDung ? choLop : dai);
 }
-function toiGiay(g) { if (g.video !== video && D.video.includes(g.video)) chonBan(g.video); const v = $("#giua-man video"); if (!v) return;
+const chonBanXem = ban => ban.length > 1 && h("select", { class: "ban", "aria-label": "Chọn bản để xem", onchange: e => chonBan(e.target.value) },
+  ban.map((p, i) => h("option", { value: p, selected: p === video }, (p.startsWith("Export/Final/") ? "Bản cuối: " : "Bản dựng: ") + tenFile(p) + (i ? "" : " (mới nhất)"))));
+function toiGiay(g) { if (laMau(buocXem())) { xem.phim = true; veDuAn(); } if (g.video !== video && D.video.includes(g.video)) chonBan(g.video); const v = $("#giua-man video"); if (!v) return;
   const dat = () => (v.currentTime = g.giay); v.readyState ? dat() : v.addEventListener("loadedmetadata", dat, { once: true }); }
 function veMoc() { // số ghi chú trên dải cảnh và trên hàng đầu của các layer
   const v = $("#giua-man video"); if (!v?.duration) return;
@@ -161,6 +164,7 @@ function veMoc() { // số ghi chú trên dải cảnh và trên hàng đầu c�
     const e = h("button", { type: "button", class: "sohieu", title: g.loi, "aria-label": `Ghi chú ${i + 1}: ${g.loi}`, onclick: () => toiGiay(g) }, String(i + 1)); e.style.left = g.giay / v.duration * 100 + "%"; return e; }));
 }
 document.addEventListener("keydown", e => {
+  if (e.key.toLowerCase() === "m" && $("#mau") && !$("dialog[open]") && !e.ctrlKey && !e.altKey && !e.metaKey && !e.target.closest?.("input, textarea, select")) { e.preventDefault(); return ghiMau(); }
   const v = $("video"); if (!v || e.ctrlKey || e.altKey || e.metaKey || $("dialog[open]:not(#lop-lon)") || e.target.closest?.("input:not([type=range]), textarea, select") || (e.target.type === "range" && e.key.startsWith("Arrow"))) return;
   if (e.key === " " && e.target.closest?.("button, summary")) return;
   const p = e.key.length === 1 ? e.key.toLowerCase() : e.key, nhay = { ArrowLeft: -1, ArrowRight: 1, j: -5, l: 5 }[p], lop = $("#lop-lon").open; // Caps Lock vẫn dùng được phím tắt

@@ -53,6 +53,16 @@ class Moc(NenLuu):
         m = self.goi("cac_moc", ten=self.ten)
         self.assertEqual((len(m), m[0]["giai_doan"]), (2, "G4"))  # chỗ vừa rời đi cũng quay lại được
 
+    def test_khong_giu_do_tam_cua_may(self):
+        for x in ("doan/a.mp4", "may/export.json", "mau/a.jpg"):
+            (self.docs / "app" / x).parent.mkdir(exist_ok=True)
+            (self.docs / "app" / x).write_bytes(b"tam")
+        self.goi("luu", ten=self.ten)
+        self.assertEqual(list((self.docs / "app/moc").rglob("export.json")), [])
+        moi = self.goc / self.goi("chep", ten=self.ten)
+        self.assertEqual([x for x in ("doan", "may", "mau") if (moi / "Project/Docs/app" / x).exists()], [])
+        self.assertTrue((moi / "Project/Docs/plan.csv").exists())
+
     def test_moc_khong_chep_video(self):
         self.goi("luu", ten=self.ten)
         moc = [p for p in (self.docs / "app/moc").rglob("*") if p.is_file()]

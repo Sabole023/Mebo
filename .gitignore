@@ -6,6 +6,7 @@ __pycache__/
 *.hong
 caidat.json
 ban-da-xem.txt
+thoi-gian.json
 NHAT-KY.md
 ho-so-nguoi-dung.md
 .env

@@ -1,5 +1,6 @@
 """Gom một bản dựng thành folder để mở tiếp trong Premiere, DaVinci hoặc CapCut. Source chỉ được đọc, không gọi AI."""
 import csv
+import json
 import re
 import shutil
 import subprocess
@@ -127,16 +128,24 @@ def _chay(lenh: list[str], huy) -> None:
             raise LoiXuat("Không dựng được timeline: " + " ".join(cuoi)[-400:])
 
 
-def _bang_mau(tam: Path, dong: list[dict]) -> None:
+def _bang_mau(tam: Path, dong: list[dict], da_nap: dict | None = None) -> None:
+    """da_nap: chỉ có khi xuất cho DaVinci. Mỗi LUT: màu đã nằm trong timeline (kèm số Saturation phải gõ thêm), hoặc phải áp LUT bằng tay."""
+    def viec(lut):
+        if da_nap is None:
+            return []
+        no = (da_nap.get(lut) or {}).get("no")
+        if no is None:
+            return ["", "Áp LUT này bằng tay ở trang Color"]
+        return [no, "Đã có màu trong timeline" + ("" if abs(no - 50) <= 1 else f". Gõ Saturation {no} ở trang Color")]
     with open(tam / MAU / BANG, "w", encoding="utf-8-sig", newline="") as f:
         w = csv.writer(f)
-        w.writerow(["Track", "Đoạn", "File", "LUT", "Ghi chú"])
+        w.writerow(["Track", "Đoạn", "File", "LUT", "Ghi chú", *([] if da_nap is None else ["Saturation", "Việc cần làm trong DaVinci"])])
         dem = {}
         for d in dong:
             for t in d["track"].upper().split("+"):
                 dem[t] = dem.get(t, 0) + 1
                 if t[0] == "V" and d.get("lut"):
-                    w.writerow([t, dem[t], Path(d["file"]).name, Path(d["lut"]).name, d.get("note") or ""])
+                    w.writerow([t, dem[t], Path(d["file"]).name, Path(d["lut"]).name, d.get("note") or "", *viec(Path(d["lut"]).name)])
 
 
 def xuat(du_an: Path, video: str, phan_mem: str, dich: str | None = None, ten: str = "", bao=lambda phan, viec: None, huy=lambda: False) -> Path:
@@ -168,8 +177,6 @@ def xuat(du_an: Path, video: str, phan_mem: str, dich: str | None = None, ten: s
             (tam / c).parent.mkdir(exist_ok=True)
             if luu._chep_file(p, tam / c, theo) != luu._bam(tam / c, theo):
                 raise LoiXuat(f"Bản chép không khớp với bản gốc: {p.name}. Đã bỏ bản chép, bản gốc còn nguyên")
-        if d["co_mau"]:
-            _bang_mau(tam, dong)
         plan = tam / "plan.csv"
         with open(plan, "w", encoding="utf-8-sig", newline="") as f:
             w = csv.DictWriter(f, [k for k in dong[0] if k != "moi"], extrasaction="ignore")
@@ -185,6 +192,12 @@ def xuat(du_an: Path, video: str, phan_mem: str, dich: str | None = None, ten: s
             _chay(_lenh("build", plan, tam / XML, "--fps", fps, "--size", khung, "--name", goc, "--root", moi, "--home", tam, "--cho", phan_mem.lower(), "--tieng", tam / SAN), huy)
             for x in (".otio", ".bang.csv", *([".xml"] if phan_mem == "DaVinci" else [])):  # DaVinci đọc XML thì tiếng thành mono, nên có file .fcpxml riêng
                 (tam / XML).with_suffix(x).unlink(missing_ok=True)
+        mau, da_nap = (tam / XML).with_suffix(".mau.json"), None
+        if mau.exists():
+            da_nap = json.loads(mau.read_text("utf-8"))
+            mau.unlink()
+        if d["co_mau"]:
+            _bang_mau(tam, dong, da_nap)
         plan.unlink()
         for lan in range(20):  # phần mềm diệt virus có thể đang giữ file vừa chép
             try:
