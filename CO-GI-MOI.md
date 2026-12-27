@@ -1,5 +1,12 @@
 # Có gì mới
 
+## 0.7.0
+- Giao diện mới "Rạp phim": phim nằm giữa, mọi thứ khác gọn lại. Thích kiểu cũ thì vào Cài đặt, chọn Bàn dựng
+- Câu hỏi ngắn hơn, có hình, bấm chọn như chơi game; câu hỏi cũ vẫn mở lại được
+- Xem mọi layer của phim: hình, chữ, tiếng thật, nhạc, hiệu ứng; bật tắt được
+- Xuất project sang Premiere, DaVinci hoặc CapCut: một folder chia sẵn, giữ từng đoạn cắt, chuyển mờ và âm lượng
+- Mỗi bản dựng giờ hiện đúng kế hoạch của chính nó
+
 ## 0.6.0
 - Chọn nhạc trước khi dựng: Mebo vẽ đường cảm xúc của phim và gợi ý ít nhất 20 bài kèm link nghe
 - Thả file nhạc của bạn vào, nghe thử 3 phương án trên chính bản dựng nháp rồi chọn bản đúng cảm xúc

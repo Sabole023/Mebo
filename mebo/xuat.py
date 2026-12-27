@@ -182,8 +182,8 @@ def xuat(du_an: Path, video: str, phan_mem: str, dich: str | None = None, ten: s
         if phan_mem == "CapCut":
             _chay(_lenh("layers", plan, tam / KEO, "--fps", fps, "--size", khung), huy)
         else:
-            _chay(_lenh("build", plan, tam / XML, "--fps", fps, "--size", khung, "--name", goc, "--root", moi, "--home", tam, "--tieng", tam / SAN), huy)
-            for x in (".otio", ".bang.csv"):
+            _chay(_lenh("build", plan, tam / XML, "--fps", fps, "--size", khung, "--name", goc, "--root", moi, "--home", tam, "--cho", phan_mem.lower(), "--tieng", tam / SAN), huy)
+            for x in (".otio", ".bang.csv", *([".xml"] if phan_mem == "DaVinci" else [])):  # DaVinci đọc XML thì tiếng thành mono, nên có file .fcpxml riêng
                 (tam / XML).with_suffix(x).unlink(missing_ok=True)
         plan.unlink()
         for lan in range(20):  # phần mềm diệt virus có thể đang giữ file vừa chép

@@ -85,13 +85,14 @@ class Xuat(unittest.TestCase):
         self.assertTrue(all(p.is_file() and p.is_relative_to(d) for p in u), u)
         c = x.find(".//sequence/media/video/format/samplecharacteristics")
         self.assertEqual((c.findtext("width"), c.findtext("height")), ("180", "320"))
-        self.assertEqual(len(x.findall(".//effectid")), 5)  # 3 đoạn tiếng thật, nhạc, hiệu ứng
+        self.assertEqual(len(x.findall(".//effectid")), 10)  # 3 đoạn tiếng thật, nhạc, hiệu ứng, mỗi đoạn hai kênh
         self.assertIn("ấm.cube", (d / "06 Màu/Màu cho từng đoạn.csv").read_text(encoding="utf-8-sig"))
         self.assertEqual({p: (p.stat().st_mtime_ns, p.read_bytes()) for p in truoc}, truoc)
         self.khong_rac()
 
     def test_xuat_lai_khong_ghi_de(self):
         a, b = self.chay("DaVinci"), self.chay("DaVinci")
+        self.assertEqual([p.name for p in a.glob("Mở file này*")], ["Mở file này.fcpxml"])
         self.assertEqual((a.name[-7:], b.name[-11:]), ("DaVinci", "DaVinci (2)"))
 
     def test_capcut(self):

@@ -184,7 +184,7 @@ async function moXuat() {
   ve();
   if (!await cho) return;
   const ra = await goi("xuat", { ten, video: ban, phan_mem: pm, dich }); if (!ra) return;
-  if (await hop("Đã xuất project", h("div", { class: "luu-moc" }, h("p", {}, ra), h("p", { class: "mo" }, pm === "CapCut" ? "Kéo mọi file trong folder 00 vào đầu timeline CapCut." : `Trong ${pm}, chọn File, Import rồi mở “Mở file này.xml”.`)), ["Đóng", null], ["Mở folder", true, "chinh"])) goi("mo_xuat");
+  if (await hop("Đã xuất project", h("div", { class: "luu-moc" }, h("p", {}, ra), h("p", { class: "mo" }, pm === "CapCut" ? "Kéo mọi file trong folder 00 vào đầu timeline CapCut." : `Trong ${pm}, chọn File, Import${pm === "DaVinci" ? ", Timeline" : ""} rồi mở “Mở file này”.`)), ["Đóng", null], ["Mở folder", true, "chinh"])) goi("mo_xuat");
 }
 function veChep() {
   const e = $("#chep"); e.hidden = !dangChep; if (!dangChep) return thay(e);

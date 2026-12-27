@@ -89,3 +89,8 @@ Mọi file bắt đầu ở giây 0 và dài bằng phim, nên đặt cả vào 
 - Không thêm thư viện mới.
 
 Xong phần này và người dùng đồng ý thì mới phát hành 0.7.0.
+
+## Đo thật ngày 27/12/2026
+- Premiere 2027 đọc XML: đủ track stereo, chuyển mờ, chữ, mốc âm lượng, khung dọc. Tiếng lệch nhiều nhất 0,4 dB.
+- DaVinci 21 đọc XML thì mọi track tiếng thành mono, đọc OTIO thì mất khung hình và fps. Bản DaVinci dùng file FCPXML, giữ được cả ba.
+- DaVinci tự xếp file mono sang track mono, nên track có lẫn mono và stereo sẽ bị tách; vị trí và âm lượng vẫn đúng. Ghi chú trên clip không hiện trong DaVinci.

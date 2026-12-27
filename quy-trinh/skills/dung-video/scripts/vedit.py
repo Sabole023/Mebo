@@ -250,6 +250,82 @@ def tieng_san(L, fps, dir):  # XML chi tang duoc 12 dB: doan can hon thi xuat sa
         ff("-ss", float(c["a"] / fps), "-t", float(c["n"] / fps), "-i", c["p"], "-vn", "-af", loc_tieng({**c, "at": 0}, fps), "-c:a", "pcm_s24le", q)
         c.update(p=q, d=probe(q), a=0, end=c["n"], gain=0.0, muc=[], fade=0)
 
+def hai_kenh(x):  # track tieng cua FCP7 XML chi co mot kenh: ghi kieu Premiere, hai track mot cap, neu khong nhac stereo thanh mono
+    import copy
+    from xml.etree import ElementTree as ET
+    a = x.find(".//sequence/media/audio"); so = {}
+    if a is None: return
+    def them(e, *cap):
+        for k, v in cap: ET.SubElement(e, k).text = str(v)
+    for f in x.iter("file"):
+        m = f.find("media/audio")
+        if m is not None: so[f.get("id")] = int(m.get("kenh", 1)); m.attrib.clear(); them(ET.SubElement(m, "samplecharacteristics"), ("depth", 16), ("samplerate", 48000)); them(m, ("channelcount", so[f.get("id")]))
+    goc = {c.get("id"): c for c in x.findall(".//sequence/media/video//clipitem") if c.find("file") is not None}
+    for c in a.iter("clipitem"):  # clip tieng giong het clip hinh thi otio chi ghi lai id: chep day du ra, them id rieng
+        if c.find("file") is None and c.get("id") in goc:
+            for k, e in enumerate(copy.deepcopy([e for e in goc[c.get("id")] if e.tag not in ("filter", "marker", "link")])):
+                if e.tag == "file": [e.remove(z) for z in list(e)]
+                c.insert(k, e)
+            c.set("id", c.get("id") + "-1")
+    T = a.findall("track"); o = ET.Element("outputs")
+    for i in (1, 2):
+        g = ET.SubElement(o, "group"); them(g, ("index", i), ("numchannels", 1), ("downmix", 0)); them(ET.SubElement(g, "channel"), ("index", i))
+    for i, t in enumerate(T):
+        u = copy.deepcopy(t); a.insert(list(a).index(t) + 1, u)
+        for k, e in enumerate((t, u)):
+            e.attrib.update(currentExplodedTrackIndex=str(k), totalExplodedTrackCount="2", premiereTrackType="Stereo"); them(e, ("outputchannelindex", k + 1))
+            for c in e.findall("clipitem"):
+                f = c.find("file"); n = so.get(f.get("id"), 1); c.set("premiereChannelType", "stereo" if n > 1 else "mono")
+                if k: c.set("id", c.get("id") + "-2"); [f.remove(z) for z in list(f)]
+                them(ET.SubElement(c, "sourcetrack"), ("mediatype", "audio"), ("trackindex", 2 if k and n > 1 else 1))
+        for j, (c, d) in enumerate(zip(t.findall("clipitem"), u.findall("clipitem")), 1):
+            for e in (c, d):
+                for k, r in enumerate((c, d), 1): them(ET.SubElement(e, "link"), ("linkclipref", r.get("id")), ("mediatype", "audio"), ("trackindex", 2 * i + k), ("clipindex", j), ("groupindex", 1))
+    f = ET.Element("format"); them(ET.SubElement(f, "samplecharacteristics"), ("depth", 16), ("samplerate", 48000)); n = ET.Element("numOutputChannels"); n.text = "2"
+    for k, e in enumerate((n, f, o)): a.insert(k, e)
+
+def ghi_fcpxml(out, ten, tr, fps, khung, where, tc):  # cho DaVinci: doc FCP7 XML thi no bien moi track thanh mono, OTIO thi mat khung hinh va fps
+    from urllib.parse import quote
+    from xml.etree import ElementTree as ET
+    g = lambda n: (lambda x: f"{x.numerator}/{x.denominator}s")(Fraction(n) / fps)
+    x = ET.Element("fcpxml", version="1.9"); R = ET.SubElement(x, "resources"); co = {}
+    dang = lambda i, w, h, f: ET.SubElement(R, "format", id=i, name="FFVideoFormatRateUndefined", frameDuration=f"{f.denominator}/{f.numerator}s", width=str(w), height=str(h))
+    dang("r0", *khung, fps); ET.SubElement(R, "effect", id="r1", name="Cross Dissolve", uid="FxPlug:4731E73A-8DAC-4113-9A30-AE85B1761265")
+    def nguon(c):
+        if c["p"] not in co:
+            d, i = c["d"], f"r{len(R)}"; k = dict(id=i, name=c["p"].name, start=g(tc(c)), duration=g(c["end"]))
+            if d["v"]: dang(i + "f", d["w"], d["h"], d["fps"]); k.update(hasVideo="1", format=i + "f")
+            if d["a"]: k.update(hasAudio="1", audioSources="1", audioChannels=str(d["a"].get("channels", 1)))
+            u = where(c["p"]).as_posix(); ET.SubElement(ET.SubElement(R, "asset", k), "media-rep", kind="original-media", src="file://localhost/" + quote(u.lstrip("/"), safe="/:")); co[c["p"]] = i
+        return co[c["p"]]
+    def doan(cha, c, loai, cho, **k):
+        s, i = tc(c), nguon(c); e = ET.SubElement(cha, "clip", name=c["p"].name, offset=g(cho), start=g(s + c["a"]), duration=g(c["n"]), tcFormat="NDF", **k)
+        if loai == "A":
+            n = c["d"]["a"].get("channels", 1)
+            ds = [(f, f"{max(-100, v):.4f}") for f, v in moc_am(c, fps)]; m = ET.SubElement(e, "adjust-volume", amount=ds[0][1])
+            if len(ds) > 1:
+                m = ET.SubElement(ET.SubElement(m, "param", name="amount", value=ds[0][1]), "keyframeAnimation")
+                for f, v in ds: ET.SubElement(m, "keyframe", time=g(s + c["a"] + f), value=v)
+            ET.SubElement(e, "audio", ref=i, offset=g(s), start=g(s), duration=g(c["end"]), srcCh="1, 2" if n > 1 else "1")
+        else: ET.SubElement(e, "video", ref=i, offset=g(s), start=g(s), duration=g(c["end"]))
+        return e
+    dau = 3600 * round(fps); dai = max(c["at"] + c["n"] for L in tr.values() for c in L)
+    q = ET.SubElement(ET.SubElement(ET.SubElement(ET.SubElement(x, "library"), "event", name=ten), "project", name=ten), "sequence", format="r0", tcStart=g(dau), tcFormat="NDF", duration=g(dai))
+    sp_, khoi, cur, nho = ET.SubElement(q, "spine"), [], 0, []
+    def trong(tu, den): khoi.append((tu, 0, ET.SubElement(sp_, "gap", name="Gap", offset=g(dau + tu), start="0/1s", duration=g(den - tu))))
+    for c in tr["V1"]:
+        if c["at"] > cur: trong(cur, c["at"])
+        if c["fade"]:
+            t = ET.SubElement(sp_, "transition", name="Cross Dissolve", offset=g(dau + c["at"] - c["fade"] // 2), duration=g(c["fade"])); ET.SubElement(t, "filter-video", ref="r1", name="Cross Dissolve")
+        e = doan(sp_, c, "V", dau + c["at"]); khoi.append((c["at"], tc(c) + c["a"], e)); cur = c["at"] + c["n"]; nho.append((e, c))
+    if dai > cur: trong(cur, dai)
+    for lop, (n, L) in enumerate(((n, L) for n, L in tr.items() if n != "V1"), 1):
+        for c in L:
+            tu, s, cha = [k for k in khoi if k[0] <= c["at"]][-1]; e = doan(cha, c, n[0], s + c["at"] - tu, lane=str(lop)); nho.append((e, c)) if n[0] == "V" else None
+    for e, c in nho:  # DTD: ghi chu nam sau cac clip gan kem
+        if c["note"]: ET.SubElement(e, "marker", start=g(tc(c) + c["a"]), duration=g(1), value=c["note"])
+    ET.indent(x, "    "); Path(out).write_text('<?xml version="1.0" encoding="UTF-8"?>\n<!DOCTYPE fcpxml>\n' + ET.tostring(x, encoding="unicode") + "\n", encoding="utf-8")
+
 def ghi_am(x, tr, fps):  # bo loc audiolevels cua FCP7 XML: gia tri la he so nhan, when tinh tu dau file nhu in/out
     from xml.etree import ElementTree as ET
     A = [L for n, L in tr.items() if n[0] == "A"]
@@ -309,7 +385,7 @@ def levels(tr, fps):  # gain "=-27": tu do am luong doan do va dua ve -27 dB tru
 def goc_du_an(plan):  # folder du an: noi co "Video raw", khong co thi dung folder chua plan
     return next((p for p in (plan, *plan.parents) if (p / "Video raw").is_dir()), plan)
 
-def sua_xml(out, khung, fps, cam, tr):  # Premiere: can file://localhost/F%3a/, ten file thuong, khung hinh cua sequence, khong khai tieng cho file cam
+def sua_xml(out, khung, fps, cam, tr, kenh):  # Premiere: can file://localhost/F%3a/, ten file thuong, khung hinh cua sequence, khong khai tieng cho file cam
     from urllib.parse import unquote
     from xml.etree import ElementTree as ET
     x = ET.parse(out)
@@ -318,12 +394,13 @@ def sua_xml(out, khung, fps, cam, tr):  # Premiere: can file://localhost/F%3a/, 
         if u is not None: u.text = re.sub(r"^file:///([A-Za-z]):/", r"file://localhost/\1%3a/", u.text)
         if n is not None: n.text = unquote(n.text)
         m = f.find("media")
+        if m is not None and m.find("audio") is not None and u is not None: m.find("audio").set("kenh", str(next((v for k, v in kenh.items() if unquote(u.text).lower().endswith(k)), 1)))
         if m is not None and u is not None and unquote(u.text).lower().endswith(tuple(cam)) and m.find("audio") is not None: m.remove(m.find("audio"))
     for g in x.findall(".//sequence/media/video/format"):
         c = ET.SubElement(g, "samplecharacteristics"); r = ET.SubElement(c, "rate")
         for e, k, v in ((r, "timebase", round(fps)), (r, "ntsc", str(fps.denominator == 1001).upper()), (c, "width", khung[0]), (c, "height", khung[1]),
                         (c, "pixelaspectratio", "square"), (c, "fielddominance", "none")): ET.SubElement(e, k).text = str(v)
-    ghi_am(x, tr, fps); ET.indent(x, "    "); x.write(out, encoding="UTF-8", xml_declaration=True)
+    ghi_am(x, tr, fps); hai_kenh(x); ET.indent(x, "    "); x.write(out, encoding="UTF-8", xml_declaration=True)
 
 def build(o):
     import opentimelineio as otio
@@ -335,12 +412,13 @@ def build(o):
         if home not in p.parents: sys.exit(f"LOI: {p} nam ngoai {home}, khong doi sang --root duoc")
         return (PureWindowsPath if re.match(r"[A-Za-z]:", o.root) else Path)(o.root) / p.relative_to(home).as_posix()
     tr_all = levels(load(o.plan, fps), fps); tieng_san([c for n, L in tr_all.items() if n[0] == "A" for c in L], fps, o.tieng)
+    so_tc = lambda c: round(ot.from_timecode(c["d"]["tc"], R).value) if c["d"]["tc"] else 0
     for name, L in tr_all.items():
         tr = S.Track(name=name, kind=S.TrackKind.Video if name[0] == "V" else S.TrackKind.Audio); cur = 0
         for c in L:
             if c["at"] > cur: tr.append(S.Gap(source_range=ot.TimeRange(T(0), T(c["at"] - cur))))
             if c["fade"] and name[0] == "V": tr.append(S.Transition(name="Cross Dissolve", transition_type="SMPTE_Dissolve", in_offset=T(c["fade"] // 2), out_offset=T(c["fade"] // 2)))
-            tc = round(ot.from_timecode(c["d"]["tc"], R).value) if c["d"]["tc"] else 0
+            tc = so_tc(c)
             clip = S.Clip(name=c["p"].name, source_range=ot.TimeRange(T(tc + c["a"]), T(c["n"])),
                           media_reference=S.ExternalReference(str(where(c["p"])), ot.TimeRange(T(tc), T(c["end"]))))
             if c["note"] and name[0] == "V":
@@ -352,7 +430,9 @@ def build(o):
         u = c.media_reference.target_url; c.media_reference.target_url = (PureWindowsPath if re.match(r"[A-Za-z]:", u) else Path)(u).as_uri()
         for m in c.markers: m.marked_range = ot.TimeRange(m.marked_range.start_time - c.media_reference.available_range.start_time, T(1))
     otio.adapters.write_to_file(tl, str(out.with_suffix(".xml")), adapter_name="fcp_xml")
-    dau = next((c["d"] for n, L in tr_all.items() if n[0] == "V" for c in L), dict(w=1920, h=1080)); sua_xml(out.with_suffix(".xml"), o.size.split("x") if o.size else (dau["w"], dau["h"]), fps, {"/" + "/".join(where(c["p"]).parts[1:]).lower() for L in tr_all.values() for c in L if not c["d"]["a"]}, tr_all)
+    dau = next((c["d"] for n, L in tr_all.items() if n[0] == "V" for c in L), dict(w=1920, h=1080)); khung = o.size.split("x") if o.size else (dau["w"], dau["h"])
+    if o.cho == "davinci": ghi_fcpxml(out.with_suffix(".fcpxml"), o.name, tr_all, fps, khung, where, so_tc)
+    sua_xml(out.with_suffix(".xml"), khung, fps, {"/" + "/".join(where(c["p"]).parts[1:]).lower() for L in tr_all.values() for c in L if not c["d"]["a"]}, tr_all, {"/" + "/".join(where(c["p"]).parts[1:]).lower(): c["d"]["a"].get("channels", 1) for L in tr_all.values() for c in L if c["d"]["a"]})
     with open(out.with_suffix(".bang.csv"), "w", newline="", encoding="utf-8-sig") as f:  # nhung thu timeline khong mang theo
         w = csv.writer(f); w.writerow("moc_giay track clip gain_dB fade_frame lut ghi_chu muc".split())
         for name, L in tr_all.items():
@@ -562,7 +642,7 @@ cmd(prep, ("plan", {}), ("outdir", {}), ("newplan", {}), FPS, ("--fill", {}))
 cmd(beat, ("file", {}))
 cmd(card, ("text", {}), ("out", {}), FPS, SIZE, ("--font", r), num("--sec", 3), num("--x", .5), num("--y", .5), ("--sub", {}), ("--font2", {}), ("--px", dict(type=int)), num("--fade", .4), ("--alpha", dict(action="store_true")))
 cmd(lut, ("out", {}), *[num("--" + n, 0) for n in "exposure temp tint contrast sat black high".split()], num("--pivot", .5))
-cmd(build, ("plan", {}), ("out", {}), FPS, ("--name", r), ("--root", {}), ("--home", {}), ("--size", {}), ("--tieng", {}))
+cmd(build, ("plan", {}), ("out", {}), FPS, ("--name", r), ("--root", {}), ("--home", {}), ("--cho", dict(default="premiere", choices=["premiere", "davinci"])), ("--size", {}), ("--tieng", {}))
 cmd(layers, ("plan", {}), ("outdir", {}), FPS, SIZE)
 cmd(preview, ("plan", {}), ("out", {}), FPS, ("--size", dict(default="960x540")), ("--crf", dict(default=20)))
 cmd(match, ("plan", {}), ("out", {}), FPS, ("--raw", dict(action="store_true")), ("--hero", dict(type=int)), ("--shots", {}))
