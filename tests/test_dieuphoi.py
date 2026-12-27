@@ -132,20 +132,23 @@ class Vong(unittest.TestCase):
         for x in ("a", "b"):
             subprocess.run(["ffmpeg", "-v", "error", "-f", "lavfi", "-i", "testsrc=s=160x90:r=30:d=1", str(src / f"{x}.mp4")], check=True)
         self.dp.quet_san(self.da, [str(src), str(self.src)])
-        self.dp._quet[0].wait(60)
+        self.dp._quet[self.da][0].wait(60)
         with open(self.da / "Project/Docs/scan/inventory.csv", encoding="utf-8-sig") as f:
             self.assertEqual(len(list(csv.DictReader(f))), 3)
-        self.dp._thoi_quet()
-        self.assertIsNone(self.dp._quet)
+        self.dp._thoi_quet(self.da)
+        self.assertEqual(self.dp._quet, {})
 
     def test_dung_quet_truoc_khi_di_chuyen(self):
         import subprocess
         from mebo import nhom
         self.den_g1()
-        p = subprocess.Popen([sys.executable, "-c", "import time; time.sleep(60)"])
-        self.dp._quet = (p, nhom.ganh(p))
+        p, khac = [subprocess.Popen([sys.executable, "-c", "import time; time.sleep(60)"]) for _ in range(2)]
+        self.dp._quet = {self.da: (p, nhom.ganh(p)), self.da.with_name("002_khac"): (khac, nhom.ganh(khac))}
         self.dp.duyet_source(self.da)
         self.assertIsNotNone(p.wait(5))
+        self.assertIsNone(khac.poll())  # dự án khác vẫn quét tiếp
+        self.dp._thoi_quet(self.da.with_name("002_khac"))
+        self.assertIsNotNone(khac.wait(5))
 
     def test_chot_phim_thi_xoa_doan_tam(self):
         kho = self.da / "Project/Docs/app/doan"

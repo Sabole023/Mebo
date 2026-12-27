@@ -351,8 +351,8 @@ function veGiua() {
   const mau = tt === "dang_chay" && D.giai_doan === "G4" && D.video.length > 0;
   if (mau) video = cacBan("G4")[0]; // ghi chú màu trong lúc chạy gắn vào bản mới nhất
   thay($("#chinh"), h("div", { class: "giua" + (mau ? " chay-mau" : "") }, h("div", { class: "chay" }, tt === "dang_chay" ? [
-    khoiTienDo(),
-    h("h1", {}, { goi_y: "Đang tìm nhạc", nghe: "Đang ghép nhạc để nghe thử" }[D.nhac.buoc] || DANG[D.giai_doan]), h("p", { id: "viec-nay", class: "mo" }), h("p", { id: "dong-ho", class: "mo so" }),
+    h("h1", {}, { goi_y: "Đang tìm nhạc", nghe: "Đang ghép nhạc để nghe thử" }[D.nhac.buoc] || DANG[D.giai_doan]), khoiTienDo(),
+    h("p", { class: "mo dang-lam" }, h("span", { id: "viec-nay" }), h("span", { id: "dong-ho", class: "so" })),
     h("div", { class: "hang" }, nut("Tạm dừng", () => goi("tam_dung", { ten }))), nk] : [
     h("h1", {}, tt === "moi" ? "Sẵn sàng" : TT[tt]), D.thong_bao && h("p", { class: tt === "loi" ? "loi" : "mo" }, D.thong_bao),
     tt === "loi" && nhan,

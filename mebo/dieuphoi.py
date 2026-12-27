@@ -45,7 +45,7 @@ class DieuPhoi:
         self._khoa = threading.Lock()
         self._luot = self._luong = self.dang_chay = None
         self.nhat_ky, self.han_muc = {}, {}
-        self._td, self._ls, self._quet = None, tiendo.LichSu(lich_su), None
+        self._td, self._ls, self._quet = None, tiendo.LichSu(lich_su), {}
 
     # --- Tạo ---
     def tao(self, b: dict) -> Path:
@@ -73,19 +73,18 @@ class DieuPhoi:
         try:
             p = subprocess.Popen([self.cd["python"], "-X", "utf8", str(docs / "vedit.py"), "scan", *src, str(docs / "scan"), "--fps", "30"], cwd=du_an,
                                  stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, creationflags=claude_code._AN)
-            self._quet = (p, nhom.ganh(p))
+            self._quet[Path(du_an)] = (p, nhom.ganh(p))
         except OSError:
-            self._quet = None
+            pass
 
-    def _thoi_quet(self) -> None:
+    def _thoi_quet(self, du_an: Path) -> None:
         """Dừng lần quét của app trước khi di chuyển source, để không còn ai đang mở file."""
-        if self._quet:
-            p, h = self._quet
+        if q := self._quet.pop(Path(du_an), None):
+            p, h = q
             if p.poll() is None:
                 nhom.tat(h)
                 p.wait(10)
             nhom.dong(h)
-            self._quet = None
 
     def _chep_cong_cu(self, du_an: Path) -> None:
         for f in CONG_CU:
@@ -280,7 +279,7 @@ class DieuPhoi:
         if not b.get("da_sao_luu") and not xac_nhan_chua_sao_luu:
             raise LoiDieuPhoi("Source chưa có bản sao lưu. Cần xác nhận thêm trước khi di chuyển")
         with self._mot_minh():
-            self._thoi_quet()
+            self._thoi_quet(du_an)
             return source.di_chuyen(du_an, self.cd["skill"], b["source"])
 
     def dua_ve(self, du_an: Path) -> int:

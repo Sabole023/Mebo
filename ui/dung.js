@@ -29,7 +29,7 @@ function veCongCu(g) {
   thay($("#cong-cu"),
     !phim && g === "G1" && co.map(([k, chu]) => h("button", { type: "button", class: "cc", "aria-pressed": String(k === nhomNay()), onclick: () => { xem.nhom = k; veDuAn(); } }, h("span", {}, chu), h("b", { class: "so" }, String(D.canh.filter(c => c.nhom === k).length)))),
     g === "G4" && phim && nutLon(mau ? VE.phat : HINH.G4, mau ? "Xem phim" : "Xem màu", () => { xem.phim = mau; veDuAn(); }),
-    phim && Object.assign(nutLon(VE.ghi, "Ghi chú", () => mau ? ghiMau() : $("#giua-man video")?.ghi(), "M"), { id: "cc-ghi" }),
+    phim && !mau && Object.assign(nutLon(VE.ghi, "Ghi chú", () => $("#giua-man video")?.ghi(), "M"), { id: "cc-ghi" }),
     phim && daiNay() && Object.assign(nutLon(VE.lop, "Xem layer", moLayer, "V"), { id: "cc-lop" }),
     phim && daiNay() && Object.assign(nutLon(VE.xuat, "Xuất project", moXuat), { id: "cc-xuat", disabled: D.trang_thai === "dang_chay" || D.dang_hoi || !!dangChep }),
     g === "G3" && nutLamLai(), cl,

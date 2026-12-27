@@ -44,6 +44,6 @@ function veMauLon() {
     const o = h("input", { type: "text", "aria-label": "Nội dung ghi chú", placeholder: `Cảnh ${c.so} cần sửa gì? Ví dụ: da hơi xanh`, oninput: () => (MAU.ghi = o.value) }), bo = () => { MAU.ghi = null; veMauLon(); }; o.value = MAU.ghi;
     thay(ten, h("form", { class: "ghi", onsubmit: async e => { e.preventDefault(); if (await goi("them_ghi_chu", { ten: D.ten, video, giay: c.giua, loi: `Màu cảnh ${c.so}: ${o.value.trim()}` }) !== undefined) { bao("Đã lưu ghi chú"); bo(); } } }, o, h("button", { class: "chinh" }, "Lưu"), h("button", { type: "button", onclick: bo }, "Bỏ")));
     o.onkeydown = e => { if (e.key === "Escape") { e.stopPropagation(); bo(); } }; o.focus();
-  } else thay(ten, h("b", {}, `Cảnh ${c.so}`), h("span", {}, c.ten), ghiChu.length > 0 && h("small", { class: "mo", title: ghiChu.map(g => g.loi).join("\n") }, `${ghiChu.length} ghi chú`), h("button", { type: "button", onclick: ghiMau }, "Ghi chú cảnh này"));
+  } else thay(ten, h("b", {}, `Cảnh ${c.so}`), h("span", {}, c.ten), ghiChu.length > 0 && h("small", { class: "mo", title: ghiChu.map(g => g.loi).join("\n") }, `${ghiChu.length} ghi chú`), h("button", { type: "button", onclick: ghiMau, title: "Phím M" }, "Ghi chú cảnh này"));
 }
 function ghiMau() { if (MAU.canh[MAU.so]) { MAU.ghi ??= ""; veMauLon(); } }

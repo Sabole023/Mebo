@@ -20,7 +20,7 @@ function dongViec(viec) {
   const nhom = [...new Set(viec.map(v => v.buoc))]; if (nhom.length < 2) return viec;
   const mo = (viec.find(v => v.tt === "dang") || viec.at(-1)).buoc;
   return nhom.flatMap(b => { const ds = viec.filter(v => v.buoc === b); if (b === mo) return ds;
-    const x = ds.every(v => v.tt === "xong"); return [{ ma: b, ten: b, tt: x ? "xong" : "sap", phan: x ? 1 : 0, gon: true }]; });
+    const x = ds.every(v => v.tt === "xong"); return [{ ma: b, ten: BUOC[b] || b, tt: x ? "xong" : "sap", phan: x ? 1 : 0, gon: true }]; });
 }
 function veTienDo() {
   const e = $("#tien-do"), t = tienDo, n = $("#phan-buoc"); if (n) n.textContent = t ? Math.floor(t.phan * 100) + "%" : "";

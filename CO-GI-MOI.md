@@ -1,5 +1,13 @@
 # Có gì mới
 
+## 0.8.0
+- Lúc AI làm việc, bạn thấy phần trăm của cả phim, việc nào xong, đang làm, sắp làm, và còn khoảng bao lâu
+- Tab Chỉnh màu có hình: kéo để so trước và sau từng cảnh, cập nhật ngay trong lúc AI đang chỉnh, ghi chú được cho từng cảnh
+- Xuất bản cuối nhanh hơn nhờ card NVIDIA; máy không có card vẫn xuất như cũ. Muốn nén kỹ nhất thì chọn trong Cài đặt
+- Sửa một cảnh thì chỉ dựng lại cảnh đó, không làm lại cả phim
+- Xuất sang DaVinci mang theo luôn màu từng cảnh, có bảng ghi số Saturation cần gõ thêm
+- Source được quét ngay khi tạo dự án, source chưa đổi thì không quét lại
+
 ## 0.7.0
 - Giao diện mới "Rạp phim": phim nằm giữa, mọi thứ khác gọn lại. Thích kiểu cũ thì vào Cài đặt, chọn Bàn dựng
 - Câu hỏi ngắn hơn, có hình, bấm chọn như chơi game; câu hỏi cũ vẫn mở lại được
