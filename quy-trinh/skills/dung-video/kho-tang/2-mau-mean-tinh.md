@@ -1,6 +1,6 @@
 # Mean Tính: chỉnh màu từng bước
 
-> Phần 2/7 của kho tàng editor. **Bắt buộc làm theo**, không phải tài liệu tham khảo. Khi hai chỗ nói khác nhau, xem mục "Khi các nguồn khác nhau" trong SKILL.md. "Mình" là Claude đã xem và ghi lại các video này.
+> Phần 2/8 của kho tàng editor. **Bắt buộc làm theo**, không phải tài liệu tham khảo. Khi hai chỗ nói khác nhau, xem mục "Khi các nguồn khác nhau" trong SKILL.md. "Mình" là Claude đã xem và ghi lại các video này.
 
 Tám bài màu của Mean Tính, viết lại thành quy trình làm theo được. Các con số được đọc trên màn hình trong video, chỉ đúng với cảnh của anh ấy: dùng làm điểm bắt đầu rồi nhìn scope mà chỉnh.
 

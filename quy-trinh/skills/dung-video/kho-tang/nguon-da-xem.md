@@ -73,3 +73,14 @@ Ba video thêm ở lượt sau, xem bằng khung hình cách đều và phụ đ
 - **Vlog, kỷ yếu, học tập:** [minhue.03](https://www.tiktok.com/@minhue.03/video/7598517381593451796), [yeu.oi.yeu](https://www.tiktok.com/@yeu.oi.yeu/video/7648892474664013076), [mgchamhocdi](https://www.tiktok.com/@mgchamhocdi/video/7441943344483208466)
 - **Recap và xu hướng 2026:** [cind.erxlla](https://www.tiktok.com/@cind.erxlla/video/7632709997633424647), [lermer1210](https://www.tiktok.com/@lermer1210/video/7723237617692593409), [tho.lamm49](https://www.tiktok.com/@tho.lamm49/video/7722717754712755457), [dzit_hi](https://www.tiktok.com/@dzit_hi/video/7723075721261894918), [justcreate_1](https://www.tiktok.com/@justcreate_1/video/7605995905761873168)
 - **Hướng dẫn:** [xuanquyen2k](https://www.tiktok.com/@xuanquyen2k/video/7670159981466897672)
+
+## Skill mã nguồn mở, đọc tài liệu ngày 27/12/2026
+
+Chỉ đọc chữ, không xem video và không chạy mã. Nội dung viết lại bằng tiếng Việt trong file 8.
+
+| Nguồn | Học nhất ở |
+| --- | --- |
+| [family-travel-editor](https://github.com/denyakortunov/family-travel-editor), Denis Kortunov, giấy phép MIT | Mối nối, nối tiếng, bỏ đoạn máy tìm khung, nối chương |
+| [viral-video-edit-skills](https://github.com/BusyBee3333/viral-video-edit-skills), BusyBee3333, giấy phép MIT | Chọn đoạn nhạc, độ dài shot theo sức nhạc, câu mở đầu |
+
+Tìm thấy hai nguồn này qua danh bạ [GPT-code-video-skills](https://github.com/zhenbai123/GPT-code-video-skills).

@@ -47,7 +47,7 @@ Script chỉ kiểm việc ghi chép. Ghi một phương pháp mà không làm t
 | 0. Chuẩn bị, brief | `quy-trinh/0-chuan-bi-va-brief.md`, `ho-so-nguoi-dung.md` | 1, 5 | G0 |
 | 1. Nhập, phân loại | `quy-trinh/1-nhap-va-phan-loai.md` | 3, 4 | G1 |
 | 2. Kiểm đủ source | `quy-trinh/2-kiem-du-source.md` | 1, 4 | G2 |
-| 3. Dựng | `quy-trinh/3-dung.md` | 1, 3, 4, 5, 6 | G3 |
+| 3. Dựng | `quy-trinh/3-dung.md` | 1, 3, 4, 5, 6, 8 | G3 |
 | 4. Bàn giao Resolve | `quy-trinh/4-ban-giao-resolve.md` | | |
 | 5. Màu | `quy-trinh/5-mau.md` | 2, 4, 7 | G4 |
 | 6. Xuất, QC | `quy-trinh/6-xuat-va-qc.md` | 3, 4 | G5 |
@@ -61,6 +61,7 @@ Script chỉ kiểm việc ghi chép. Ghi một phương pháp mà không làm t
 | 5 | `5-mau-dung-mv-rice.md` | 12 mẫu dựng làm lại được, bảng chọn mẫu |
 | 6 | `6-so-do-nhip-va-the-loai.md` | Số đo nhịp, chữ, khoảng lặng theo thể loại |
 | 7 | `7-so-lieu-mau-va-tieng.md` | Thông số màu và tiếng, chỗ nào cần bản Studio |
+| 8 | `8-moi-noi-va-chon-nhac.md` | Mối nối, nối tiếng, cảnh lặp, chọn đoạn nhạc, câu mở đầu |
 
 `kho-tang/nguon-da-xem.md` là danh sách video gốc và mức đã xem; mở khi cần dẫn nguồn. Việc nhỏ lẻ (chỉ xuất lại, chỉ sửa một lỗi) thì đọc file của đúng giai đoạn đó.
 

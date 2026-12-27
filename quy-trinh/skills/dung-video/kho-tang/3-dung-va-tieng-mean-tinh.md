@@ -1,6 +1,6 @@
 # Mean Tính: dựng, nhạc, tiếng, chữ
 
-> Phần 3/7 của kho tàng editor. **Bắt buộc làm theo**, không phải tài liệu tham khảo. Khi hai chỗ nói khác nhau, xem mục "Khi các nguồn khác nhau" trong SKILL.md. "Mình" là Claude đã xem và ghi lại các video này.
+> Phần 3/8 của kho tàng editor. **Bắt buộc làm theo**, không phải tài liệu tham khảo. Khi hai chỗ nói khác nhau, xem mục "Khi các nguồn khác nhau" trong SKILL.md. "Mình" là Claude đã xem và ghi lại các video này.
 
 Mười một bài về cách dựng của Mean Tính. Mình không nghe được nhạc, nên các bước về nhạc dựa trên lời anh ấy giải thích và hình sóng âm trên màn hình.
 

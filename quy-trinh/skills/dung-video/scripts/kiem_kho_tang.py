@@ -4,7 +4,7 @@ Script chi kiem duoc viec ghi chep: du file, muc co that, co noi ap dung. Khong 
 import re, sys, unicodedata
 from pathlib import Path
 
-CAN = {"G0": (1, 5), "G1": (3, 4), "G2": (1, 4), "G3": (1, 3, 4, 5, 6), "G4": (2, 4, 7), "G5": (3, 4)}
+CAN = {"G0": (1, 5), "G1": (3, 4), "G2": (1, 4), "G3": (1, 3, 4, 5, 6, 8), "G4": (2, 4, 7), "G5": (3, 4)}
 
 def chuan(s):
     s = unicodedata.normalize("NFC", s).lower()

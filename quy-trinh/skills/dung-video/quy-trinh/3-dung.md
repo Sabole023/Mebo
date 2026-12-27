@@ -1,4 +1,4 @@
-> **Trước khi làm:** đọc trọn `kho-tang/1-tong-quan.md`, `kho-tang/3-dung-va-tieng-mean-tinh.md`, `kho-tang/4-cac-thay-khac.md`, `kho-tang/5-mau-dung-mv-rice.md`, `kho-tang/6-so-do-nhip-va-the-loai.md`. Trước cổng G3: ghi `kho-tang-ap-dung.md` và chạy `kiem_kho_tang.py G3` (cách làm ở SKILL.md).
+> **Trước khi làm:** đọc trọn `kho-tang/1-tong-quan.md`, `kho-tang/3-dung-va-tieng-mean-tinh.md`, `kho-tang/4-cac-thay-khac.md`, `kho-tang/5-mau-dung-mv-rice.md`, `kho-tang/6-so-do-nhip-va-the-loai.md`, `kho-tang/8-moi-noi-va-chon-nhac.md`. Trước cổng G3: ghi `kho-tang-ap-dung.md` và chạy `kiem_kho_tang.py G3` (cách làm ở SKILL.md).
 
 # Giai đoạn 3: Dựng (cổng G3)
 

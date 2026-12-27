@@ -1,6 +1,6 @@
 # Các thầy khác: cảm xúc, nhịp, âm thanh, da
 
-> Phần 4/7 của kho tàng editor. **Bắt buộc làm theo**, không phải tài liệu tham khảo. Khi hai chỗ nói khác nhau, xem mục "Khi các nguồn khác nhau" trong SKILL.md. "Mình" là Claude đã xem và ghi lại các video này.
+> Phần 4/8 của kho tàng editor. **Bắt buộc làm theo**, không phải tài liệu tham khảo. Khi hai chỗ nói khác nhau, xem mục "Khi các nguồn khác nhau" trong SKILL.md. "Mình" là Claude đã xem và ghi lại các video này.
 
 Mười nguồn mới và bốn video người dùng đã gửi (hai của Tim Runia, một của linh truong, một của Andrew). Mỗi mục là một phương pháp dùng được ngay.
 
