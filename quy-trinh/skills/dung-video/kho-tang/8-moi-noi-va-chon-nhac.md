@@ -65,7 +65,7 @@ Video 15 đến 30 giây sống nhờ chọn đúng đoạn của bài. Đưa ng
 4. **Câu hát rõ nghĩa** vào trong khoảng 3 giây đầu.
 5. **Cuối đoạn nối êm về đầu đoạn**, khi video cần xem lặp.
 
-Bắt đầu ở phách 1 của ô nhịp, đừng bắt đầu giữa câu. Bạn không nghe được nhạc: `vedit.py beat` và sóng âm chỉ gợi ý, người dùng nghe rồi chốt. Nhạc vẫn phải rõ bản quyền.
+Bắt đầu ở phách 1 của ô nhịp, đừng bắt đầu giữa câu. Bạn không nghe được nhạc: `nhac.py do` chỉ đo số, người dùng nghe rồi chốt. Dự án có thu tiền thì nhạc phải rõ bản quyền.
 
 ## 6. Độ dài shot theo sức nhạc
 

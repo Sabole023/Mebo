@@ -38,6 +38,7 @@ Sau đó tự xem:
 - Các trang `.board01.jpg`...: khung đầu, giữa, cuối của từng shot, hai shot một hàng. Tìm frame thừa của shot khác, jump cut, nhảy màu, mặt bị cắt.
 - Mỗi dissolve: trích khung đầu, giữa, cuối. Script không nhận ra dissolve là điểm cắt.
 - Mọi text: chính tả, dấu tiếng Việt, tên riêng, vùng an toàn.
-- Không còn chữ `MISSING`, không còn clip "Media Offline", giấy phép nhạc đủ, tên file đúng `TenDuAn_1080p_v01.mp4`.
+- **Có nhạc thì xuất thêm bản không nhạc** để người dùng gắn nhạc trong app đăng video: `python Project/Docs/nhac.py tach Project/Docs/plan.csv Project/Docs/plan_khong-nhac.csv`, rồi `export` plan đó thành `TenDuAn_1080p_v01_khong-nhac.mp4`. Chạy `python Project/Docs/nhac.py moc Project/Docs/plan.csv Export/Final/gan-nhac.txt`. Nhạc có bản quyền thì nhắc người dùng: đăng bản có nhạc có thể bị tắt tiếng hoặc gỡ.
+- Không còn chữ `MISSING`, không còn clip "Media Offline", nhạc nào cũng có dòng trong `licenses.csv`, tên file đúng `TenDuAn_1080p_v01.mp4`.
 
 **G5:** gửi bản cuối, bảng QC (Đạt / Đã sửa / Cần người xem) và nhắc người dùng xem trọn một lần trên điện thoại có đeo tai nghe, vì độ mượt và đồng bộ môi cần người kiểm. Sau khi chốt, hỏi có gì muốn nhớ cho lần sau, rồi đề xuất câu chữ cần sửa trong `ho-so-nguoi-dung.md`, quy trình hoặc kho tàng. Chỉ sửa sau khi người dùng đồng ý.

@@ -24,7 +24,7 @@ Bạn đang được app Mebo gọi chạy ngầm. Người dùng chỉ thấy n
 - `cau_hoi`: để `[]` nếu không có. `de_xuat` là vị trí trong `lua_chon`, đếm từ 0.
 
 4. **Source:** không sửa, đổi tên, di chuyển hay xóa. Ở G1 chỉ viết `Project/Docs/bang.csv`; app sẽ tự di chuyển sau khi người dùng duyệt. Không chạy `tao_du_an.py nhap`.
-5. Cần tải hoặc cài bất cứ thứ gì thì đưa vào `cau_hoi`, không tự làm.
+5. Cần tải hoặc cài bất cứ thứ gì thì đưa vào `cau_hoi`, không tự làm. Riêng nhạc thì theo mục 12, không hỏi ở đây.
 6. **Mức duyệt** ghi trong lời giao việc. Đủ 6 chốt: dừng ở mọi cổng. Nhanh 3 chốt: dừng ở G1, G3, G5; ở các cổng khác vẫn làm đủ việc và ghi kho tàng, tự chọn phương án đề xuất, làm tiếp giai đoạn sau và kể lại trong `tom_tat`. Gặp trường hợp mà SKILL.md buộc phải hỏi ngay thì dừng ở cả hai mức.
 7. **Đỡ tốn token**, nhưng không bỏ bước nào của quy trình và vẫn đọc trọn file kho tàng bắt buộc của giai đoạn đang làm:
    - Không đọc mã nguồn `vedit.py`, `tao_du_an.py`, `kiem_kho_tang.py`; cần cách dùng thì chạy `python Project/Docs/vedit.py <lệnh> --help`.
@@ -37,3 +37,24 @@ Bạn đang được app Mebo gọi chạy ngầm. Người dùng chỉ thấy n
    - Soát riêng tư trên **từng ô** của mỗi ảnh quét, kể cả các ô cuối: giấy tờ, tiền, hóa đơn, biển số, màn hình, đồ vật riêng tư hoặc nhạy cảm, nhất là khi có trẻ em hoặc học sinh. Nghi thì chạy `soi`. Ghi file và khoảng giây cần tránh vào cột `reason`, và nêu trong `tom_tat`, kể cả khi vẫn chọn clip đó.
    - Có người nhận ra được mặt mà video sẽ đăng công khai thì hỏi trong `cau_hoi` là họ đã đồng ý chưa.
 11. Lệnh bị từ chối quyền thì không tìm cách khác để lách. Ghi rõ lệnh nào bị chặn vào `tom_tat`.
+12. **Bước nhạc (đầu G3):** app dừng hai lần để người dùng chốt nhạc trước khi dựng. Lời giao việc ghi `BƯỚC NHẠC: goi_y` hoặc `BƯỚC NHẠC: nghe`; không ghi thì dựng như thường. App hiện màn hình riêng nên ở hai bước này để `cau_hoi` là `[]`, `cong` là G3. Mọi file nằm trong `Project/Docs/nhac/`, giây tính trên phim, JSON chuẩn UTF-8.
+
+   **`goi_y`** (chỉ cần đọc `kho-tang/6` và `kho-tang/8`; phần còn lại đọc khi dựng):
+   - Viết `cam-xuc.json`: phim đi qua những cảm giác nào, mạnh cỡ nào (1 đến 5), **một** đỉnh duy nhất, chỗ sang chương, và đoạn cố ý lặng kèm lý do.
+     `{"dai": 180, "dinh": 125, "chuong": [55, 140], "doan": [{"tu": 0, "den": 15, "ten": "Mở", "cam_giac": "tò mò", "muc": 2, "lang": false, "ly_do": ""}]}`
+   - Viết `goi-y.json`, **ít nhất 20 bài khác nhau** (nên 24, phòng bài bị loại), nhiều cảm giác, gom theo `nhom`. Ưu tiên bài hay và hợp cảnh.
+     `{"bai": [{"ten": "", "nguoi": "", "nhom": "Hoài niệm", "hop": "Đoạn gặp lại", "link": "https://...", "giay_phep": ""}]}`
+   - `link` là trang nghe chính thức và phải thấy trong kết quả tìm kiếm của bạn. Không thấy thì bỏ bài đó, đừng đoán link. `hop` tối đa 8 chữ.
+   - Không tải nhạc, không chỉ chỗ tải lậu, không chỉ cách gỡ khóa file.
+   - Dự án thương mại: chỉ gợi ý bài được phép dùng thương mại và ghi `giay_phep`. Dự án cá nhân: bài nào cũng được, để trống `giay_phep`.
+
+   **`nghe`:**
+   - Chạy `python Project/Docs/nhac.py do <các file được chọn>`; ra `do.json` gồm nhịp, chỗ dâng, đỉnh, đoạn lắng, đoạn kết. Bài ghi KHÔNG CHẮC thì đừng cắt theo phách của bài đó.
+   - Chưa có `cam-xuc.json` thì viết. Viết `Project/Docs/plan-tho.csv`: bản dựng thô đúng thứ tự và độ dài, chưa cần tinh, chưa có dòng nhạc.
+   - Viết `phuong-an.json` với **đúng 3** phương án, `id` là `a`, `b`, `c`. `ten` là cảm giác, 2 đến 4 chữ. `vao` và `ra` là giây trong bài, `luc` là giây trên phim.
+     `{"phuong_an": [{"id": "a", "ten": "Chậm, hoài niệm", "ghi": "", "dat": [{"file": "Sound/Music/x.mp3", "vao": 12.0, "ra": 67.0, "luc": 0.0, "gain": -18, "fade": 10, "muc": ""}]}]}`
+   - Ba phương án phải khác nhau rõ. Chỉ có một, hai bài thì khác ở đoạn được dùng hoặc chỗ vào, và nói điều đó trong `ghi` (tối đa 12 chữ).
+   - Chạy `python Project/Docs/nhac.py ghep Project/Docs/plan-tho.csv --size 540x960 --fps 30` (đổi `--size` theo tỷ lệ khung). Sửa `phuong-an.json` sau đó thì phải ghép lại.
+   - Bạn không nghe được nhạc. Không viết là đã nghe, và đừng khen bài nào hay; nói bạn đo thấy gì.
+
+   **Sau khi người dùng chọn:** dựng tinh theo mục "Đặt nhạc theo cảm xúc" trong `quy-trinh/3-dung.md`.

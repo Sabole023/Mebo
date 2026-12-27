@@ -9,7 +9,7 @@ Mebo chép file này thành `ho-so-nguoi-dung.md` khi mở lần đầu. Sửa b
 | Gu màu | Tự nhiên, da đúng màu |
 | Font | Chưa ghi. Dùng font có đủ dấu tiếng Việt, ví dụ Be Vietnam Pro, Roboto; hỏi trước khi tải |
 | SFX dùng chung | Folder `Soundfx` trong thư viện, nếu có. Giấy phép ghi trong `licenses.csv` |
-| Nhạc | Người dùng đưa file, hoặc gửi 3 đến 5 bài miễn phí kèm link và tình trạng giấy phép |
+| Nhạc | Người dùng đưa file. Chưa có thì gợi ý ít nhất 20 bài kèm link nghe, người dùng tự lấy file rồi nghe thử 3 phương án |
 | Phụ đề | Hỏi theo từng dự án |
 | Xuất | H.264. H.265 khi cần chất lượng cao hơn |
 | Source | Di chuyển vào dự án, giữ tên file máy quay |

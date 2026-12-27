@@ -78,7 +78,7 @@ Thứ tự: lời người dùng trong dự án này, rồi Nguyên tắc bên d
 
 ### Gặp các trường hợp này thì hỏi ngay, đừng tự quyết
 
-Thiếu cảnh quan trọng của kịch bản; hai take đều tốt nhưng khác cảm xúc; bỏ một cảnh có trong kịch bản; source HDR/log mà không rõ máy quay; nhạc không rõ bản quyền; có người lạ, trẻ em, giấy tờ tùy thân, tiền mặt, biển số, màn hình rạp phim hoặc thông tin riêng tư trong khung hình; ổ đĩa không đủ chỗ; cần cài phần mềm hoặc mua gì đó.
+Thiếu cảnh quan trọng của kịch bản; hai take đều tốt nhưng khác cảm xúc; bỏ một cảnh có trong kịch bản; source HDR/log mà không rõ máy quay; nhạc không rõ bản quyền trong dự án có thu tiền hoặc quảng cáo; có người lạ, trẻ em, giấy tờ tùy thân, tiền mặt, biển số, màn hình rạp phim hoặc thông tin riêng tư trong khung hình; ổ đĩa không đủ chỗ; cần cài phần mềm hoặc mua gì đó.
 
 ### Chưa kiểm chứng, luôn nói với người dùng
 

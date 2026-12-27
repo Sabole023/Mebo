@@ -4,6 +4,8 @@
 
 Một bản dựng sạch lỗi, đúng thứ tự thời gian, shot nào cũng 2 giây và nhạc chạy suốt chỉ ở mức "đạt". Phần này là thứ đưa nó lên cao hơn. Các mốc thời gian dẫn bên dưới đo từ video thật, để bạn hiểu ý hoặc mở cho người dùng xem.
 
+**Thứ tự:** chuyện, đường cảm xúc, chốt nhạc, rồi mới dựng tinh. Hình cắt theo bài đã chốt. Dựng xong mới lắp nhạc thì nhạc bị băm nhỏ cho vừa hình, và cảm xúc rơi ở mỗi chỗ nối.
+
 ## Bước 1: Tìm chuyện, trước khi chọn clip
 
 Viết `cau-chuyen.md` trả lời bốn câu, rồi xin duyệt cùng dàn ý:
@@ -92,7 +94,7 @@ Chia video thành các đoạn và ghi độ dài shot dự kiến cho từng đ
 
 - **Các mức lọc này mới chỉ được đo, chưa ai nghe xác nhận.** Lọc mạnh có thể làm giọng méo hoặc như dưới nước. Bắt đầu bằng `nhe`, không dùng `san` hay `xa` cho lời thoại, và nhờ người dùng nghe bản có lọc cạnh bản gốc.
 - **Mở đầu lặng**: gần như im, một tiếng thật hiện dần, tắt khoảng 1 giây trước khi nhạc vào.
-- **Nhạc nhường chỗ**: hạ khoảng 7 dB ở đoạn giữ mặt hoặc câu nói, trở lại trong 1,5 giây. Khi nhạc có nhiều chỗ nối và lên xuống, trộn sẵn thành một file wav (đỉnh dưới 0 dB) để plan chỉ còn một dòng nhạc; vẫn gửi kèm bài gốc để người dùng trộn lại được.
+- **Nhạc nhường chỗ**: hạ khoảng 7 dB ở đoạn giữ mặt hoặc câu nói, trở lại trong 1,5 giây, bằng cột `muc` của dòng nhạc. Đừng cắt bài ra để hạ, và đừng trộn sẵn thành file mới: dòng nhạc luôn trỏ vào bài gốc trong `Sound/Music`.
 - **Cắt thoại** thì chừa hơi thở giữa hai câu, cắt ngay trước chữ. Chỗ nhảy hình thì phóng to clip ở giữa hoặc chèn B-roll. Trong Resolve, đặt hiệu ứng thoại ở cấp track để clip thêm sau cũng ăn; thoại ở track mono, nhạc stereo.
 - **Chỉ nhấn nặng ở đỉnh.** Hit và bass dành cho một, hai chỗ lớn nhất; chỗ nhỏ một lớp nhẹ là đủ, không nhấn mọi điểm cắt. Không lặp y nguyên một hiệu ứng. Ngoài khoảng lặng có chủ ý, luôn có chút tiếng nền.
 - SFX đúng hành động trên hình, mỗi lớp một track. Dựng theo thứ tự: nhạc, tiếng nền và tiếng của vật, rồi tiếng sáng tạo. Biển tên, bản đồ, bàn tay có thể làm dấu chương thay cho chữ.
@@ -110,15 +112,30 @@ Chia video thành các đoạn và ghi độ dài shot dự kiến cho từng đ
 - **Xếp track**: V1 là mạch chính, V2 trở lên cho cảnh chồng và title. A1 tiếng gốc, A2 đến A8 lời và SFX, nhạc ở track dưới cùng. Khi đổi bài, để hai bài gối nhau trên hai track rồi fade chéo trong Resolve.
 - **Shot dự phòng**: đặt sau điểm kết của video, cách một khoảng trống, chỉ trong timeline gửi cho người dùng. Preview và bản xuất dùng plan không có phần này.
 
-**Bản quyền nhạc:** chữ "free music" trên YouTube không phải bằng chứng. Mở trang giấy phép ở nguồn gốc (YouTube Audio Library, Pixabay, trang của tác giả), rồi ghi `licenses.csv`: file, tác giả, link, loại giấy phép, có cần ghi nguồn không, được dùng thương mại không, ngày tải. Không xác minh được thì không dùng. Không tải nhạc từ video YouTube.
+**Bản quyền nhạc.** Dự án cá nhân: dùng nhạc người dùng đưa, kể cả nhạc có bản quyền, không dừng lại hỏi giấy phép; ghi `licenses.csv` là "người dùng cung cấp". Dự án có thu tiền hoặc quảng cáo thì theo luật sau: chữ "free music" trên YouTube không phải bằng chứng. Mở trang giấy phép ở nguồn gốc (YouTube Audio Library, Pixabay, trang của tác giả), rồi ghi `licenses.csv`: file, tác giả, link, loại giấy phép, có cần ghi nguồn không, được dùng thương mại không, ngày tải. Không xác minh được thì không dùng. Ở cả hai loại dự án: không tải nhạc từ YouTube hay Spotify, không gỡ khóa file.
+
+## Đặt nhạc theo cảm xúc
+
+Nhạc đi từ nhỏ, dâng dần, tới đỉnh, rồi xuống êm. Người xem không được thấy nhạc bị thay hay bị tắt khi cảm xúc đang lên.
+
+- **Một bài chủ đạo.** Số bài tối đa: phim dưới 90 giây 1 bài, tới 2:30 là 2, tới 4:00 là 3, mỗi 90 giây thêm được 1 bài.
+- **Chỉ đổi bài khi sang chương**, không đổi khi nhạc đang dâng, không đổi trong 8 giây quanh đỉnh. Bài mới vào ở phách 1, bài cũ xuống hoặc ngân ra bên dưới.
+- **Đỉnh của bài trùng đỉnh câu chuyện**, lệch không quá 2 giây. Tính từ `do.json`: `start` của bài = giây đỉnh trên phim trừ (đỉnh trong bài trừ `in`).
+- **Không kéo từng đoạn về cùng một độ to.** Mỗi bài một `gain` duy nhất; lên xuống là của bài nhạc. Chỉ hạ thêm bằng `muc` khi có lời. Có lời thì tránh đoạn có người hát.
+- **Đi xuống bằng đoạn lắng thật của bài**, kết bằng đoạn kết thật. Bài phải dừng giữa chừng thì đặt đuôi ngân sau chỗ dừng: `python Project/Docs/nhac.py duoi Sound/Music/x.mp3 --tai 58.2 --dai 2 --ra Sound/Music/Duoi/x.wav`.
+- **Lặng có chủ ý** được, tốt nhất ngay trước đỉnh, nhưng phải ghi trong `cam-xuc.json` với `"lang": true` và lý do.
+
+Hình đi theo nhạc: đoạn dâng shot ngắn dần, đỉnh giữ shot dài, đoạn lắng thưa cắt. Dựng xong chạy:
+
+```
+python Project/Docs/nhac.py soi Project/Docs/plan.csv --fps 30
+```
+
+Sửa mọi dòng `LOI`, tối đa 2 lần. Vẫn còn thì cứ gửi, ghi rõ mốc giây và lý do còn sai trong tóm tắt. `DAT` chỉ là đúng số đo, chưa phải là hay.
 
 ## Nhịp nhạc
 
-```
-python Project/Docs/vedit.py beat Sound/Music/theme.wav
-```
-
-Lệnh in BPM ước lượng, phách đầu và mốc mỗi 4 phách. Đặt điểm cắt quan trọng trùng mốc (cộng `start` và trừ `in` của bài nhạc), không cần mọi cắt đều trúng. Nếu báo `YEU`, hoặc BPM có thể bị gấp đôi hay một nửa, thì nhờ người dùng nghe. Nhạc dài hơn video: cắt bỏ một đoạn có độ dài là bội số của 4 phách rồi nối hai phần, và để bài kết thúc tự nhiên.
+`nhac.py do` cho BPM và phách đầu. Muốn có sẵn mốc mỗi 4 phách thì chạy `python Project/Docs/vedit.py beat Sound/Music/theme.wav`. Đặt điểm cắt quan trọng trùng mốc (cộng `start` và trừ `in` của bài nhạc), không cần mọi cắt đều trúng. Nếu báo `YEU`, hoặc BPM có thể bị gấp đôi hay một nửa, thì nhờ người dùng nghe. Nhạc dài hơn video: cắt bỏ một đoạn có độ dài là bội số của 4 phách rồi nối hai phần, và để bài kết thúc tự nhiên.
 
 ## plan.csv
 
@@ -135,6 +152,7 @@ A2,../../Sound/Music/theme.wav,0,9,0,,,-18,
 
 - `in`, `out`, `start` tính bằng giây. `start` trống nghĩa là nối ngay sau clip trước trên track đó. Đường dẫn tính từ folder chứa plan.
 - `V1+A1` lấy cả hình lẫn tiếng. `fade` là số frame dissolve từ clip trước sang, cần dư nửa số đó ở hai clip. `gain` tính bằng dB. `note` thành marker. Ở dòng nhạc riêng (`A2`...), `fade` là số frame fade vào và ra trong bản preview.
+- `muc` (cột tùy chọn, cho dòng tiếng): âm lượng lên xuống trong một clip, dạng `giây:dB giây:dB`, giây tính từ đầu clip, cộng thêm vào `gain`. `12:0 12.5:-7 18:-7 19.5:0` là hạ 7 dB từ giây 12,5 tới 18 rồi trở lại trong 1,5 giây.
 - `gain` là số dB cộng thêm, hoặc `=-27` để tự đo đoạn đó và đưa về mức -27 dB trung bình.
 - Cột tùy chọn cho `prep`, bỏ hẳn cũng được: `rotate`; `cx`, `cy` từ 0 đến 1 để chọn phần giữ lại khi cắt khung (0 là trái/trên, 0.5 là giữa); `zoom` (1.3 là phóng 130%, quá 1.5 sẽ mềm hình); `slow` (2 là chậm gấp đôi, shot dài ra gấp đôi và mất tiếng). `push` là zoom chậm (0.05 đẩy vào, -0.05 lùi ra). `slow` chỉ mượt tới mức fps source chia fps timeline (60 fps trên timeline 30 là 2); chậm hơn là giật. Với clip time-lapse, `slow` 4 đến 6 hòa các khung nhảy vào nhau, nhưng cú nhảy có sẵn trong source thì vẫn còn: chọn đoạn khác.
 - `clean` (cột tùy chọn cho `prep`): `nhe`, `san`, `xa`, hoặc một chuỗi bộ lọc FFmpeg đặt trong ngoặc kép. Nên đặt ở dòng tiếng riêng (`A1`, `A2`...) để chỉ tạo file wav; đặt ở dòng `V1+A1` sẽ phải chuyển đổi cả hình. Tiếng đã lọc nằm trong file mới nên đi theo timeline sang Resolve, còn file gốc giữ nguyên.
@@ -168,5 +186,6 @@ Xem lại storyboard và kết quả `pace` như một người xem khó tính, 
 5. Bỏ thử từng shot: shot nào mất đi mà chuyện vẫn nguyên thì cắt.
 6. Có khoảng lặng và ít nhất một chỗ tiếng thật được nghe rõ không?
 7. Hình nặng nhất có được giữ lâu nhất và nằm đúng chỗ không?
+8. `nhac.py soi` còn dòng `LOI` nào không?
 
 **G3:** gửi preview, bảng cảnh theo mốc thời gian, placeholder còn lại và 1 đến 3 câu hỏi về nhịp hoặc lựa chọn. Góp ý có mốc thời gian (từ chat hoặc Frame.io) thì chuyển thành bảng: Mốc | Yêu cầu | Cách sửa | Xong chưa, sửa hết rồi gửi bản Edit số tiếp theo kèm bảng đó. Góp ý mâu thuẫn hoặc cần footage không có thì hỏi lại. Lặp đến khi chốt hình rồi mới làm màu kỹ, vì đổi cắt sau khi grade sẽ tốn công gấp đôi.
