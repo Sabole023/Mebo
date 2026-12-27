@@ -1,5 +1,12 @@
 # Có gì mới
 
+## 0.6.0
+- Chọn nhạc trước khi dựng: Mebo vẽ đường cảm xúc của phim và gợi ý ít nhất 20 bài kèm link nghe
+- Thả file nhạc của bạn vào, nghe thử 3 phương án trên chính bản dựng nháp rồi chọn bản đúng cảm xúc
+- Nhạc lên xuống theo từng đoạn phim, không tắt ngang giữa chừng
+- Nút Làm lại nhạc cho phim đã dựng, bản cũ vẫn giữ nguyên
+- Mebo không tải nhạc thay bạn
+
 ## 0.5.0
 - Dựng phim luôn mở bản dựng, Xuất file luôn mở bản cuối có nhạc, và tự chuyển sang bản mới nhất
 - Trình phát mới: phát, tua, âm lượng, ghi chú và toàn màn hình nằm ngay trong video
