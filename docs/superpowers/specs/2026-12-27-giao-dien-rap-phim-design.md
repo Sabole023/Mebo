@@ -20,7 +20,7 @@ Soi các màn hiện tại thấy bốn nguyên nhân:
 | Hướng | Được | Mất |
 |---|---|---|
 | **A. Rạp phim (đã chọn)** | Phim lớn nhất, nút lớn hai bên, màn hình thoáng | Xem layer phải bấm một nút |
-| B. Bàn dựng | Layer luôn hiện | Phim nhỏ, nhiều thứ cùng lúc, vỡ ở cửa sổ nhỏ |
+| **B. Bàn dựng (tùy chọn trong Cài đặt)** | Layer luôn hiện | Phim nhỏ hơn, nhiều thứ cùng lúc |
 | C. Từng màn | Rất ít lựa chọn mỗi lúc | Phim nhỏ nhất, nút phụ chìm |
 
 ## Luật chung cho mọi màn
@@ -54,6 +54,17 @@ Phim ở giữa, to hết mức chỗ trống cho phép. Dải cảnh chạy su�
 
 Có nhiều bản dựng thì một nút nhỏ phía trên phim ghi "Bản 2, mới nhất" để đổi bản.
 
+## Chọn bố cục trong Cài đặt
+
+Người dùng yêu cầu thêm: Cài đặt có mục **Bố cục** với hai thẻ có hình, chọn một trong hai.
+
+- **Rạp phim** (mặc định): như phần trên.
+- **Bàn dựng:** phim bên trái, các nút việc và hai nút quyết định bên phải, mọi layer luôn hiện ở nửa dưới. Vẫn có nút Xem layer để phóng layer ra trọn cửa sổ.
+- Áp dụng cho Dựng phim, Chỉnh màu và Xuất file. Các màn khác giống nhau ở cả hai bố cục.
+- Bấm thẻ là lưu ngay, đổi được cả khi AI đang chạy, vì chỉ đổi cách hiển thị. Lưu theo máy, dùng cho mọi dự án.
+- Cùng nút, cùng tên, cùng phím tắt ở cả hai bố cục.
+- Cửa sổ quá thấp cho Bàn dựng: các nút việc thu về chỉ còn hình (rê chuột thấy tên), khu layer cuộn dọc; phim không thấp hơn 160px và không nút nào chồng nhau.
+
 ## Chỉ xem layer
 
 - Các layer chiếm trọn cửa sổ, kể cả thanh trên và năm mục. Nút đỏ **Quay lại phim** ở góc trái; phím Esc cũng quay lại. Phim về đúng giây, đúng trạng thái đang chạy hay dừng.
@@ -71,7 +82,7 @@ Có nhiều bản dựng thì một nút nhỏ phía trên phim ghi "Bản 2, m�
 - **Để Claude chọn hết:** dùng mọi đề xuất. Câu nào Claude không có đề xuất thì vẫn hiện ra để hỏi.
 - Câu không có lựa chọn thì là một ô gõ lớn, có nút **Bỏ qua**.
 - Chọn thẻ **chưa gửi gì cho AI**. Chỉ khi bấm Duyệt hoặc gửi yêu cầu sửa thì câu trả lời mới đi. Trước đó mở lại để đổi được.
-- Duyệt chỉ mở khi đã xem hết câu hỏi. Hiện nay đề xuất được tự chọn sẵn nên có thể duyệt mà chưa đọc câu nào. **[đề xuất]**
+- Duyệt chỉ mở khi đã xem hết câu hỏi (người dùng đã đồng ý). Trước đây đề xuất được tự chọn sẵn nên có thể duyệt mà chưa đọc câu nào.
 
 **AI phải viết ngắn hơn.** Quy ước cho AI thêm:
 
@@ -112,7 +123,7 @@ Các trường mới không bắt buộc. Câu hỏi cũ hoặc AI viết dài t
 
 ## Cách kiểm
 
-- Dự án giả cho mọi màn và trạng thái, ở 2000x1050, 1240x780 và 820x560, phim dọc và ngang: không tràn, không chồng, không lỗi.
+- Dự án giả cho mọi màn và trạng thái, ở 2000x1050, 1240x780 và 820x560, phim dọc và ngang, cả hai bố cục: không tràn, không chồng, không lỗi.
 - Câu hỏi: có hình, không hình, rất dài, không lựa chọn, không đề xuất, ảnh hỏng, dữ liệu kiểu cũ.
 - Layer: plan có 3 và 20 track, thiếu file, có và không có `muc`; vào ra giữ đúng giây.
 - Chạy AI thật một lượt để xem câu hỏi có ngắn đúng giới hạn không.
