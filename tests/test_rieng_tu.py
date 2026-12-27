@@ -1,4 +1,4 @@
-"""Dữ liệu của mỗi máy ở yên trên máy đó: Mebo chỉ ra mạng để hỏi và tải bản mới."""
+"""Dữ liệu của mỗi máy ở yên trên máy đó: Mebo chỉ ra mạng để hỏi và tải bản mới, và thử link nghe nhạc."""
 import re
 import unittest
 from pathlib import Path
@@ -10,10 +10,10 @@ GOC = Path(__file__).parent.parent
 
 
 class RiengTu(unittest.TestCase):
-    def test_chi_mot_module_ra_mang(self):
+    def test_chi_hai_module_ra_mang(self):
         mang = r"^\s*(?:import|from)\s+(?:urllib\.request|http\.client|socket|ssl|ftplib|smtplib|requests|httpx|aiohttp|websocket)"
         co = {p.name for p in [*(GOC / "mebo").glob("*.py"), GOC / "mebo.pyw"] if re.search(mang, p.read_text(encoding="utf-8"), re.M)}
-        self.assertEqual(co, {"capnhat.py"})
+        self.assertEqual(co, {"capnhat.py", "nhac.py"})  # nhac.py chỉ thử link nghe nhạc, xem tests/test_nhac.py
 
     def test_trang_khong_goi_ra_ngoai(self):
         for f in ("app.js", "index.html", "app.css"):

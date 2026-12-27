@@ -1,6 +1,6 @@
 """Cập nhật Mebo từ bản đã phát hành trên GitHub. Không cần cài Git.
 
-Đây là chỗ duy nhất trong Mebo ra mạng: chỉ hỏi số phiên bản và tải mã của app, không gửi gì về máy hay dự án."""
+Chỉ hỏi số phiên bản và tải mã của app, không gửi gì về máy hay dự án. Ngoài đây, chỉ nhac.py ra mạng, để thử link nghe nhạc."""
 import io
 import re
 import urllib.request
