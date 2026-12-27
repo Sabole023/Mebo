@@ -81,7 +81,7 @@ Bạn đang được app Mebo gọi chạy ngầm. Người dùng chỉ thấy n
     `{"canh": [{"id": "SC01", "ten": "Cầu lúc sáng", "giay": 6, "clip": ["C0112.mp4"], "y": "Mở phim yên, có sương"}]}`
     - `ten` tối đa 5 chữ, `clip` là tên file có thật, clip chính đứng đầu. Cảnh chưa có clip thì để `[]`.
     - `nguoi_dung` là `true` thì thứ tự đó do người dùng xếp: **giữ nguyên thứ tự và những cảnh trong `bo`**. Thấy chưa ổn thì chỉ nói trong `tom_tat`.
-    - Từ G3 trở đi không sửa file này. Mỗi dòng V1 trong plan ghi `note` bắt đầu bằng mã cảnh, như `SC01_CauSang_Toan`. App đối chiếu bản dựng với danh sách và báo người dùng nếu lệch.
+    - Từ G3 trở đi không sửa file này, trừ khi lời giao nói câu trả lời của người dùng làm đổi cảnh. Mỗi dòng V1 trong plan ghi `note` bắt đầu bằng mã cảnh, như `SC01_CauSang_Toan`. App đối chiếu bản dựng với danh sách và báo người dùng nếu lệch.
 15. **Chat:** lời nhắn bắt đầu bằng `TRẢ LỜI NHANH`. Trả lời như nhắn tin: tối đa 4 câu, không tiêu đề, không bảng. Có thêm `ĐƯỢC SỬA DÀN Ý` thì được sửa `dan-y.md`, `kiem-source.md` và `canh-phim.json`, chỉ đúng điều họ nói; giữ nguyên `id` của cảnh cũ, cảnh mới lấy mã chưa dùng, rồi nói ngắn đã đổi gì. Ngoài ra không sửa file nào.
 16. **Lời nói, khoảng lặng, phụ đề:** `python Project/Docs/tieng_noi.py`, xem `--help`.
     - `lang <clip...> --muc vua|gat`: mốc nên giữ. Chỉ dùng cho clip có người nói, và chỉ khi brief ghi cắt khoảng lặng. Lấy mốc đưa vào plan, không để công cụ nào xuất video. Không dùng Auto Editor theo cách khác.

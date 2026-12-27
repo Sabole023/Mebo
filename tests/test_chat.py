@@ -167,11 +167,19 @@ class Chat(unittest.TestCase):
         self.dp.xep_canh(self.da, ["SC03", "SC01"])
         trangthai.ghi(self.da, {**trangthai.doc(self.da), "nhac": "da_chon"})
         self.gia("doi_canh")
-        self.dp.tra_loi(self.da, {"q1": "A"})
+        self.dp.tra_loi(self.da, {})
         self.dp.cho()
         self.assertEqual(trangthai.doc(self.da)["giai_doan"], "G3")
         self.assertIn("SC03 Bà cười, SC01 Cầu. Người dùng bỏ, không dựng: SC02", self.nhan()[-1]["nhan"])
         self.assertEqual(ids(self.phim()), ["SC03", "SC01"])
+
+    def test_cau_tra_loi_doi_canh_thi_ai_duoc_sua(self):
+        trangthai.ghi(self.da, {**self.t, "nhac": "da_chon", "ket_qua": {**self.t["ket_qua"], "cau_hoi": [{"id": "q1", "hoi": "Thiếu cảnh?", "lua_chon": ["Bỏ"], "de_xuat": 0}]}})
+        self.gia("doi_canh")
+        self.dp.tra_loi(self.da, {"q1": "Bỏ"})
+        self.dp.cho()
+        self.assertIn("câu trả lời thắng", self.nhan()[-1]["nhan"])
+        self.assertEqual(ids(self.phim()), ["SC03", "SC02", "SC01"])
 
     def test_phu_de_phai_soat(self):
         trangthai.ghi(self.da, {**self.t, "giai_doan": "G3", "nhac": "da_chon"})

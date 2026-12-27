@@ -134,7 +134,7 @@ class Api:
         return {**{k: t[k] for k in ("giai_doan", "trang_thai", "thong_bao", "ket_qua", "muc_duyet", "luot_bat_dau")},
                 "dang_hoi": dang_hoi, "canh": phanloai.kho(da), "doi_kho": doi_kho, "bo_ma_dung": phanloai.dung_nham(da, plan) if plan else [], "dai": dai, "nhac": {"buoc": t["nhac"], **nhac.doc(da)},
                 "ho_so": {**self.dn.trang_thai(da), "cu": self.dn.trang_thai(da)["dau"] not in ("", kichban.dau(b)), "thieu": brief.thieu_ho_so(b) if t["trang_thai"] == "nhap" else [], "sua_duoc": self.dp.sua_duoc(da, t)},
-                "phim": canhphim.doc(da, phanloai.kho(da)), "lech_canh": canhphim.lech(da, plan) if plan else [], "tin_cho": self.dp.tin_cho(da), "phu_de": phude.doc(da),
+                "phim": canhphim.doc(da, phanloai.kho(da)), "lech_canh": canhphim.lech(da, plan) if plan else [], "tin_cho": self.dp.tin_cho(da), "kq_ma": dieuphoi.ma_kq(t), "dang_nhan": self.dp._dang_nhan if self.dp.dang_chay == da else None, "phu_de": phude.doc(da),
                 "ten": ten, "brief": b, "bang": bang, "token": token_dem.bang(da), "da_di_chuyen": bool(source._nhat_ky(da)),
                 "di_chuyen_du": source.da_di_chuyen(da) if (da / "Project/Docs/bang.csv").exists() else False,
                 "video": video,
@@ -182,7 +182,7 @@ class Api:
         caidat.ghi(self._f, self.cd)
 
     def kiem_brief(self, b: dict) -> list[str]:
-        return brief.thieu(b)
+        return brief.thieu_ho_so(b)
 
     def dem_source(self, duong_dan: list[str]) -> dict:
         return source.dem(duong_dan, Path(self.cd["goc"]))

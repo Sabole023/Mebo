@@ -99,6 +99,22 @@ da = dung("Lễ hội áo dài", "G5", "xong", {}, "ngang.mp4")
 dung("Chuyến đi Huế mùa thu", "G1", "cho_duyet", {"tom_tat": "Đã xem 30 file. Ba file mờ đã loại."})
 dung("Đám cưới Minh Anh", "G2", "cho_duyet", {"tom_tat": "Đủ cảnh cho bản 30 giây.\n\nCòn thiếu một cảnh toàn để kết.", "xem": [S + "C01.jpg", S + "C02.jpg", "Project/Docs/brief.md"], "cau_hoi": MOI[2:]})
 dung("Quán cà phê nhỏ", "G2", "loi", thong_bao="Claude dừng mà chưa gửi kết quả. Bấm Chạy tiếp để thử lại.")
+da = dung("Về thăm bà", "G2", "cho_duyet", {"tom_tat": "Mình xem xong 30 clip và kịch bản. Phim 52 giây, đi từ yên tĩnh tới ấm áp rồi lắng lại. Còn 3 chỗ cần bạn chọn.", "cau_hoi": [
+    {"id": "q1", "hoi": "Mở phim bằng gì?", "lua_chon": ["Cây cầu", "Chợ sáng", "Con tàu"], "phu": ["Yên, gợi nhớ", "Vào chuyện nhanh", "Kể ngược lại"], "hinh": [S + "C01.jpg", S + "C04.jpg", S + "C08.jpg"], "de_xuat": 0, "them": "Cây cầu gợi nhớ ngay giây đầu."}, *MOI[1:]]})
+(da / "Project/Docs/app/canh-phim.json").write_text(json.dumps({"canh": [{"id": f"SC{i:02d}", "ten": t, "giay": g, "clip": [f"C{i * 2:02d}.MP4"], "y": "Cảnh thử"} for i, (t, g) in enumerate(
+    [("Cầu lúc sáng sớm", 7), ("Bà đi chợ", 12), ("Đạp xe qua phố cũ của ngày xưa", 9.5), ("Bữa cơm gia đình", 14), ("Bà vẫy tay", 4), ("Tàu rời ga", 10)], 1)]}, ensure_ascii=False), encoding="utf-8")
+(da / "Project/Docs/app/hoi-dap.json").write_text(json.dumps([{"ai": "ban", "chu": "Phim có buồn quá không?", "g": "G2"}, {"ai": "claude", "chu": "Hơi trầm ở cuối. Mình có thể kết bằng cảnh cơm cho ấm hơn.", "g": "G2"}], ensure_ascii=False), encoding="utf-8")
+da = dung("Có phụ đề chờ soát", "G3", "cho_duyet", {})
+b = json.loads((da / "Project/Docs/app/brief.json").read_text(encoding="utf-8"))
+(da / "Project/Docs/app/brief.json").write_text(json.dumps({**b, "phu_de": "nghe"}), encoding="utf-8")
+(da / "Project/Docs/phu-de.srt").write_text("\n".join(f"{i}\n00:00:{i * 2:02d},000 --> 00:00:{i * 2 + 1:02d},500\nCâu nói thứ {i} trong phim\n" for i in range(1, 13)), encoding="utf-8")
+da = dung("Kịch bản đang soạn", "G0", "nhap")
+kb = {"kieu": "co", "chu": "Cảnh 1. Sáng sớm, cầu Trường Tiền còn sương.\n\nCảnh 2. Bà đi chợ, chọn cá. \"Cá này tươi, mua về kho.\"\n\nCảnh 3. Bà đứng ở cổng vẫy tay."}
+api.dp._ghi_ho_so(da, {"ten": "Kịch bản đang soạn", "source": [str(N / "src/a.mp4")], "da_sao_luu": False, "phan_mem": "DaVinci Resolve", "muc_duyet": 6, "kb": kb, "the_loai": "Vlog", "cam_xuc": "Hoài niệm", "noi_dang": "TikTok", "thoi_luong": "1 phút", "ty_le": "9:16", "ai_the": ["the_loai", "cam_xuc", "noi_dang", "thoi_luong", "ty_le"]})
+from mebo import kichban, phanloai  # noqa: E402
+ma = [c["id"] for c in phanloai.kho(da)]
+(da / kichban.LUU).write_text(json.dumps({"tt": "xong", "buoc": "", "loi": "", "dau": kichban.dau(api.dp.brief(da)), "kq": {"the": {}, "nhom": [], "font": [], "canh": [
+    {"ten": "Cầu lúc sáng sớm", "can": "du", "clip": ma[:3], "ly_do": "Thấy rõ cầu và sương"}, {"ten": "Bà đi chợ", "can": "nghi", "clip": ma[3:4], "ly_do": "Hơi tối, có thể dùng được"}, {"ten": "Bà vẫy tay ở cổng", "can": "thieu", "clip": [], "ly_do": "Không thấy clip nào"}]}}, ensure_ascii=False), encoding="utf-8")
 url, _ = mayphat.mo(api, APP / "ui")
 (N / "url.txt").write_text(url)
 print(url, flush=True)

@@ -17,8 +17,8 @@ function veMan(g) {
     else { neuDoi("giua", ["video", video, D.video, daiNay()], veVideo); neuDoi("moc", [D.ghi_chu, video], veMoc); }
   } else if (g === "G1" && D.canh.length) neuDoi("giua", ["kho", D.ten], () => thay($("#giua-man"), khungKho()));
   else neuDoi("giua", ["doc", g, D.giai_doan, D.ket_qua], veDoc);
-  neuDoi("cong-cu", [mau, D.trang_thai, D.dang_hoi, g, D.timeline, D.canh.map(c => c.chon), KHO.tab, KHO.loc, D.da_di_chuyen, D.nhac.buoc, !!daiNay(), !!dangChep, D.video.length, chuaDoc()], () => veCongCu(g));
-  neuDoi("quyet", [g === "G1" && [tomKho(), loiDoi()], D.bo_ma_dung, D.trang_thai, D.dang_hoi, g, D.ket_qua, D.ghi_chu, D.di_chuyen_du, D.bang, D.thong_bao, go.chon], () => veQuyet(g));
+  neuDoi("cong-cu", [mau, D.trang_thai, D.dang_hoi, g, D.timeline, D.canh.map(c => c.chon), KHO.tab, KHO.loc, D.da_di_chuyen, D.nhac.buoc, !!daiNay(), !!dangChep, D.video.length, chuaDoc(), D.phu_de], () => veCongCu(g));
+  neuDoi("quyet", [g === "G1" && [tomKho(), loiDoi()], D.bo_ma_dung, D.trang_thai, D.dang_hoi, g, D.ket_qua, D.ghi_chu, D.di_chuyen_du, D.bang, D.thong_bao, go.chon, canSoat(), D.lech_canh], () => veQuyet(g));
 }
 
 // ---------- Trái: công cụ ----------
@@ -32,6 +32,7 @@ function veCongCu(g) {
     phim && !mau && Object.assign(nutLon(VE.ghi, "Ghi chú", () => $("#giua-man video")?.ghi(), "M"), { id: "cc-ghi" }),
     phim && daiNay() && Object.assign(nutLon(VE.lop, "Xem layer", moLayer, "V"), { id: "cc-lop" }),
     phim && daiNay() && Object.assign(nutLon(VE.xuat, "Xuất project", moXuat), { id: "cc-xuat", disabled: D.trang_thai === "dang_chay" || D.dang_hoi || !!dangChep }),
+    "G3G4".includes(g) && D.phu_de && D.trang_thai === "cho_duyet" && !xem.buoc && nutLon(O_CB.phude[1], "Phụ đề", moPhuDe),
     g === "G3" && nutLamLai(), cl,
     phim && !daiNay() && D.timeline.length > 0 && nutLon(VE.mo, TEN_PM() ? `Mở trong ${TEN_PM()}` : "Mở timeline", () => D.timeline.length === 1 ? goi("hien_file", { ten, duong_dan: D.timeline[0] }) : hop("Timeline", cacFile(D.timeline), ["Đóng", null])),
     g === "G1" && D.da_di_chuyen && D.trang_thai !== "dang_chay" && nutLon(VE.ve, "Đưa source về chỗ cũ", duaVe));
@@ -63,13 +64,16 @@ function veQuyet(g) {
   if (xem.buoc && !(xong && g === "G5") && !(D.trang_thai === "cho_duyet" && phimCa))
     return thay(e, h("div", { class: "tin-q" }, tinKho(g), h("p", { class: "mo" }, g === "G1" && D.doi_kho && D.canh.length ? "Thay đổi được gửi cho AI ở lần duyệt tới." : "Bạn đang xem lại bước đã xong.")), h("div", { class: "nut" }, h("button", { type: "button", class: "chinh lon", onclick: () => { xem.buoc = null; khoa = {}; veDuAn(); } }, "Về việc hiện tại")));
   const cau = xong ? [] : k.cau_hoi, con = conHoi(cau, go.chon), q = nutChinh({ trang_thai: D.trang_thai, soHoi: con.length, soGhi: ds.length });
+  if (canSoat()) { if (q.do === "duyet") q.do = "soat"; else if (q.xam === "duyet_khong_sua") q.xam = "soat"; }
   const LAM = {
+    soat: ["Soát phụ đề", moPhuDe],
     hoi: ["Trả lời câu hỏi", moCauHoi], duyet: [DUYET[D.giai_doan], duyet], duyet_khong_sua: ["Duyệt, không sửa", duyet], gui_ghi: [`Sửa theo ${ds.length} ghi chú`, guiGhiChu],
     can_sua: ["Cần sửa", moSua], mo_ban_cuoi: ["Mở bản cuối", () => goi("hien_file", { ten: D.ten, duong_dan: "Export/Final" })] };
   const lam = (viec, lop) => { const [chu, f] = LAM[viec], khoa_ = (chan && !["hoi", "mo_ban_cuoi"].includes(viec)) || (viec.startsWith("duyet") && bangHong());
     return Object.assign(nut([h("span", {}, chu), viec === "hoi" && h("b", { class: "dem" }, String(con.length))], f, lop + " lon"), { disabled: khoa_ }); };
   thay(e, h("div", { class: "tin-q" }, xong && h("h1", {}, "Đã xong"), tinKho(g) || (!laPhim(g) && !xong && h("h1", {}, XEM[D.giai_doan])),
       phimCa && D.bo_ma_dung.length > 0 && h("p", { class: "loi" }, `Bản này còn ${D.bo_ma_dung.length} clip bạn đã bỏ`, hoi(D.bo_ma_dung.join(", ") + ". Bấm Cần sửa để AI thay clip khác.", "Clip nào")),
+      phimCa && D.lech_canh.length > 0 && h("p", { class: "loi" }, "Bản này lệch danh sách cảnh", hoi(D.lech_canh.join(". ") + ". Bấm Cần sửa nếu bạn muốn AI dựng lại cho đúng.", "Lệch chỗ nào")),
       D.thong_bao && h("p", { class: "loi" }, D.thong_bao), chan && h("p", { class: "mo" }, `${CH.ai} đang trả lời bạn...`),
       !xong && hetClip() && h("p", { class: "loi" }, "Chọn ít nhất một video để dựng"),
       canDi() && b?.loi && h("p", { class: "loi" }, b.loi),

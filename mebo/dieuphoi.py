@@ -1,5 +1,6 @@
 """Nối brief, trạng thái, source và Claude thành một vòng làm việc."""
 import hashlib
+import json
 import os
 import shutil
 import subprocess
@@ -41,6 +42,11 @@ class DangBan(LoiDieuPhoi):
 
 def _bi_chan(k) -> str:
     return "; ".join(dict.fromkeys(str(next(iter((x.get("tool_input") or {}).values()), "") or x.get("tool_name"))[:200] for x in k.bi_tu_choi[-3:]))
+
+
+def ma_kq(t: dict) -> str:
+    """Tin nhắn thuộc về báo cáo nào của AI, để màn chat xếp đúng trước sau."""
+    return hashlib.md5(json.dumps(t["ket_qua"], sort_keys=True).encode()).hexdigest()[:8]
 
 
 class DieuPhoi:
@@ -296,8 +302,9 @@ class DieuPhoi:
             dong.append(f"Lời nhắn thêm: {them}")
         if duyet and g == "G1":
             dong.append("App đã di chuyển source vào Video raw; inventory.csv đã trỏ theo đường dẫn mới.")
+        doi_canh = g == "G2" and any((tra_loi or {}).values())
         if g == "G2" and (c := canhphim.loi_nhan(du_an)):
-            dong.append(c)
+            dong.append(c + (" Câu trả lời ở trên làm thêm, bớt hay đổi chỗ cảnh thì câu trả lời thắng: sửa canh-phim.json và dan-y.md theo đó trước, rồi mới làm tiếp." if doi_canh else ""))
         if duyet and pd:
             dong.append("Người dùng đã soát phụ đề ở Project/Docs/phu-de.srt: dùng đúng chữ đó, gắn bằng tieng_noi.py gan, không chép lời lại.")
         if duyet and g != "G5":
@@ -305,7 +312,7 @@ class DieuPhoi:
             if t["nhac"] is None and self._dich(t["giai_doan"], t["muc_duyet"]) == "G3":
                 self._vao_buoc_nhac(du_an, t)
         dong.append(self._giao(t))
-        self._giao_moi(du_an, t, "\n".join(dong), duyet_cuoi=duyet and g == "G5", sua=not duyet)
+        self._giao_moi(du_an, t, "\n".join(dong), duyet_cuoi=duyet and g == "G5", sua=not duyet, doi_canh=doi_canh)
 
     # --- Nhạc: hai lần dừng nằm trong G3 ---
     def _vao_buoc_nhac(self, du_an: Path, t: dict) -> None:
@@ -523,8 +530,8 @@ class DieuPhoi:
                 dp._khoa.release()
         return K()
 
-    def _giao_moi(self, du_an, t, nhan, ghi_chu_ids=(), duyet_cuoi=False, sua=False):
-        self._mo(du_an, {**t, "viec": {"nhan": nhan, "ghi_chu": list(ghi_chu_ids), "duyet_cuoi": duyet_cuoi, "sua": sua}}, nhan)
+    def _giao_moi(self, du_an, t, nhan, ghi_chu_ids=(), duyet_cuoi=False, sua=False, doi_canh=False):
+        self._mo(du_an, {**t, "viec": {"nhan": nhan, "ghi_chu": list(ghi_chu_ids), "duyet_cuoi": duyet_cuoi, "sua": sua, **({"doi_canh": True} if doi_canh else {})}}, nhan)
 
     def tien_do(self, du_an: Path) -> dict | None:
         td = self._td
@@ -646,7 +653,7 @@ class DieuPhoi:
                     self._chep_dan_y(du_an / CHAT, du_an)
                     phim_loi = ""
                 else:
-                    phim_loi = canhphim.sau_luot(du_an, phim, sua or cau_hoi is None and t["giai_doan"] <= "G2")
+                    phim_loi = canhphim.sau_luot(du_an, phim, sua or cau_hoi is None and (t["giai_doan"] <= "G2" or bool(t["viec"].get("doi_canh"))))
                 t = self._ket_thuc(du_an, t, truoc, cau_hoi, k, sua)
                 if phim_loi and not t["thong_bao"]:
                     t["thong_bao"] = phim_loi
@@ -677,12 +684,13 @@ class DieuPhoi:
                     "DỪNG: file source bị thay đổi trong lúc chạy: " + ", ".join(Path(f).name for f in doi[:5])}
         loi = LOI.get(k.loi) or (f"Claude Code báo lỗi: {k.van_ban[:500]}" if k.loi else "")
         if cau_hoi is not None:
-            tin = {"ai": "ban", "chu": cau_hoi, "g": t["giai_doan"], "sua": sua}
+            ma = {"g": t["giai_doan"], "kq": ma_kq(t)}
+            tin = {"ai": "ban", "chu": cau_hoi, "sua": sua, **ma}
             if sua and not k.loi:
                 ghi_json(du_an / CHAT / "sau.json", self._dau_dan_y(du_an))
             if k.loi:
                 tin["hong"] = self.loi_ai(k)
-            ghi_json(du_an / APP / "hoi-dap.json", [*self.hoi_dap(du_an), tin, *([] if k.loi else [{"ai": "claude", "chu": k.van_ban, "g": t["giai_doan"]}])])
+            ghi_json(du_an / APP / "hoi-dap.json", [*self.hoi_dap(du_an), tin, *([] if k.loi else [{"ai": "claude", "chu": k.van_ban, **ma}])])
             return {**t, "trang_thai": t["truoc"], "thong_bao": "" if k.loi == "bi_dung" else loi}
         if k.loi:
             return {**t, "trang_thai": "tam_dung", "thong_bao": loi}
