@@ -44,7 +44,8 @@ def main(ra: Path) -> None:
     lay_python(ra / "python")
     py = str(ra / "python/python.exe")
     subprocess.run([py, "-m", "ensurepip"], check=True)
-    subprocess.run([py, "-m", "pip", "install", "--no-warn-script-location", "--only-binary", ":all:", "-r", str(GOC / "requirements.txt"),
+    subprocess.run([py, "-m", "pip", "install", "--no-warn-script-location", "--only-binary", ":all:", "--no-binary", "proxy_tools",  # gói này chỉ có mã nguồn
+                    "-r", str(GOC / "requirements.txt"),
                     "-r", str(GOC / "bo_cai/thu-vien.txt")], check=True)
 
 
