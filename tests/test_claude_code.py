@@ -14,13 +14,13 @@ GIA = [sys.executable, "-X", "utf8", str(Path(__file__).with_name("claude_gia.py
 CD = {"claude": "C:/x/claude.exe", "skill": "C:/s/dung-video", "thu_vien": "F:/_ThuVien"}
 
 
-def con_song(pid):
+def con_song(pid, cho_ms=0):
     k = ctypes.windll.kernel32
     k.OpenProcess.restype = ctypes.c_void_p
     h = k.OpenProcess(0x00100000, False, pid)
     if not h:
         return False
-    song = k.WaitForSingleObject(ctypes.c_void_p(h), 0) == 258
+    song = k.WaitForSingleObject(ctypes.c_void_p(h), cho_ms) == 258
     k.CloseHandle(ctypes.c_void_p(h))
     return song
 
@@ -131,14 +131,14 @@ class ChayLuot(unittest.TestCase):
         l.dung()
         self.assertEqual(l.cho().loi, "bi_dung")
         self.assertLess(time.time() - t, 5)
-        self.assertFalse(con_song(pid))
+        self.assertFalse(con_song(pid, 2000))  # Windows tắt tiến trình không tức thì
 
     def test_khong_de_lai_tien_trinh_mo_coi(self):
         t = time.time()
         k = self.chay("mo_coi").cho()
         self.assertIsNone(k.loi)
         self.assertLess(time.time() - t, 8)
-        self.assertFalse(con_song(int((self.da / "pid_con.txt").read_text())))
+        self.assertFalse(con_song(int((self.da / "pid_con.txt").read_text()), 2000))
 
     def test_mo_ta_su_kien(self):
         self.chay("ok").cho()
