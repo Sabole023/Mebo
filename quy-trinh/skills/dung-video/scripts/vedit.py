@@ -302,13 +302,19 @@ def build(o):
 def preview(o, final=None):  # final: tham so hinh cua export, tieng giu nguyen dai dong
     fps = rate(o.fps); tr = levels(load(o.plan, fps), fps); w, h = map(int, o.size.split("x")); sec = lambda n: f"{float(n / fps):.6f}"
     enc = ["-c:v", "libx264", "-crf", o.crf, "-preset", "veryfast" if int(o.crf) > 18 else "medium", "-pix_fmt", "yuv420p", "-video_track_timescale", 90000]
-    tmp = ["-c:v", "libx264", "-crf", 12, "-preset", "ultrafast", *enc[6:]]
-    fit = f"scale={w}:{h}:force_original_aspect_ratio=decrease,pad={w}:{h}:(ow-iw)/2:(oh-ih)/2,setsar=1,fps={fps},settb=AVTB"
+    # moi manh cung mot nhan mau: nhan doi giua chung thi FFmpeg khoi dong lai bo ghep, chu tre dan va tieng lech
+    nhan = ["-color_range", "tv", "-color_primaries", "bt709", "-color_trc", "bt709", "-colorspace", "bt709",
+            "-bsf:v", "h264_metadata=colour_primaries=1:transfer_characteristics=1:matrix_coefficients=1:video_full_range_flag=0:chroma_sample_loc_type=0"]
+    r709 = "setparams=colorspace=bt709:color_primaries=bt709:color_trc=bt709"
+    tmp = ["-c:v", "libx264", "-crf", 12, "-preset", "ultrafast", *enc[6:], *nhan]
+    fit = f"scale={w}:{h}:force_original_aspect_ratio=decrease:out_color_matrix=bt709:out_range=tv,pad={w}:{h}:(ow-iw)/2:(oh-ih)/2,setsar=1,fps={fps},settb=AVTB,setparams=range=tv:colorspace=bt709:color_primaries=bt709:color_trc=bt709"
     with tempfile.TemporaryDirectory() as t:
         t = Path(t); parts, jobs = [], []
         def look(c, k):
-            if not c["lut"]: return fit
-            shutil.copy(c["lut"], t / f"{k}.cube"); return f"lut3d={k}.cube,{fit}"
+            v = c["d"]["v"]  # khong ghi nhan mau (hoac chi vo file co ghi): coi la bt709, neu khong FFmpeg doan la 601 va doi mau
+            g = r709 + "," if v.get("pix_fmt", "").startswith("yuv") and v.get("color_space", "unknown") in ("unknown", "bt709") else ""
+            if not c["lut"]: return g + fit
+            shutil.copy(c["lut"], t / f"{k}.cube"); return (g and g + "scale=in_color_matrix=bt709,format=gbrp10le,") + f"lut3d={k}.cube,{fit}"
         def piece(args): parts.append(f"{len(parts):05d}.mp4"); jobs.append([*args, "-an", *tmp, parts[-1]])
         seg = lambda c, off, n: ["-ss", sec(c["a"] + off), "-t", sec(n), "-i", c["p"].resolve()]
         cur, V = 0, tr["V1"]
