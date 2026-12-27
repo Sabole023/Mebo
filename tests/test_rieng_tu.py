@@ -16,7 +16,7 @@ class RiengTu(unittest.TestCase):
         self.assertEqual(co, {"capnhat.py", "nhac.py"})  # nhac.py chỉ thử link nghe nhạc, xem tests/test_nhac.py
 
     def test_trang_khong_goi_ra_ngoai(self):
-        for f in ("app.js", "index.html", "app.css"):
+        for f in ("app.js", "nhac.js", "index.html", "app.css"):
             self.assertNotRegex((GOC / "ui" / f).read_text(encoding="utf-8").replace("http://www.w3.org/2000/svg", ""), r"https?://\w")
         self.assertIn("connect-src 'self'", (GOC / "mebo/mayphat.py").read_text(encoding="utf-8"))
 

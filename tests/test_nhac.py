@@ -127,7 +127,7 @@ class Kiem(Nen):
 class Doc(Nen):
     def test_rong_va_hong(self):
         self.assertEqual(nhac.doc(self.da), {"cam_xuc": None, "goi_y": [], "file": [], "phuong_an": []})
-        for x in ("cam-xuc.json", "goi-y.json", "phuong-an.json", "link-hong.json", "duong.json"):
+        for x in ("cam-xuc.json", "goi-y.json", "phuong-an.json", "link-hong.json", "duong.json", "do.json"):
             for rac in ("{", "[]", '{"bai": 3, "phuong_an": {"a": 1}, "doan": [1], "dai": "x"}', "null"):
                 (self.d / x).write_text(rac, encoding="utf-8")
                 nhac.doc(self.da)
@@ -138,12 +138,13 @@ class Doc(Nen):
         self.ghi("link-hong.json", ["https://vi-du.example/2"])
         self.ghi("phuong-an.json", {"phuong_an": [{"id": "a", "ten": "Êm", "ghi": "g", "dat": [{"file": "Sound/Music/x y.mp3", "vao": 0, "ra": 5, "luc": 0}]}]})
         self.ghi("duong.json", {"a": [-30, -20.5]})
+        self.ghi("do.json", {"Sound/Music/x y.mp3": {"phang": True}})
         (self.da / nhac.NGHE).mkdir(parents=True)
         (self.da / nhac.NGHE / "a.mp4").write_bytes(b"x")
         d = nhac.doc(self.da)
         self.assertEqual(d["cam_xuc"]["doan"][0]["muc"], 5)
         self.assertEqual([x["link"] for x in d["goi_y"]], ["https://vi-du.example/1", "", ""])
-        self.assertEqual(d["phuong_an"], [{"id": "a", "ten": "Êm", "ghi": "g", "bai": ["x y"], "video": "Export/Preview/nhac/a.mp4", "duong": [-30.0, -20.5]}])
+        self.assertEqual(d["phuong_an"], [{"id": "a", "ten": "Êm", "ghi": "g", "bai": ["x y"], "deu": ["x y"], "video": "Export/Preview/nhac/a.mp4", "duong": [-30.0, -20.5]}])
 
 
 class Link(unittest.TestCase):

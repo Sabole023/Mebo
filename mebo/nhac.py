@@ -151,7 +151,8 @@ def _bai(d) -> list[dict]:
     return list(ra.values())
 
 
-def _phuong_an(du_an: Path, d, duong) -> list[dict]:
+def _phuong_an(du_an: Path, d, duong, do=None) -> list[dict]:
+    do = do if isinstance(do, dict) else {}
     duong, ra = duong if isinstance(duong, dict) else {}, []
     for x in d["phuong_an"]:
         i = str(x["id"])
@@ -159,6 +160,7 @@ def _phuong_an(du_an: Path, d, duong) -> list[dict]:
             raise ValueError
         v = f"{NGHE}/{i}.mp4"
         ra.append({"id": i, "ten": str(x.get("ten") or i), "ghi": str(x.get("ghi") or ""), "bai": list(dict.fromkeys(Path(str(y["file"])).stem for y in x["dat"])),
+                   "deu": list(dict.fromkeys(Path(str(y["file"])).stem for y in x["dat"] if isinstance(do.get(str(y["file"])), dict) and do[str(y["file"])].get("phang"))),
                    "video": v if (Path(du_an) / v).is_file() else None, "duong": _thu(lambda: [_so(z) for z in duong.get(i) or []], [])})
     return ra
 
@@ -169,7 +171,7 @@ def doc(du_an: Path) -> dict:
     return {"cam_xuc": _thu(lambda: _cam_xuc(_json(du_an, "cam-xuc.json")), None),
             "goi_y": [{**b, "link": "" if b["link"] in hong else b["link"]} for b in _thu(lambda: _bai(_json(du_an, "goi-y.json")), [])],
             "file": cac_file(du_an),
-            "phuong_an": _thu(lambda: _phuong_an(du_an, _json(du_an, "phuong-an.json"), _json(du_an, "duong.json")), [])}
+            "phuong_an": _thu(lambda: _phuong_an(du_an, _json(du_an, "phuong-an.json"), _json(du_an, "duong.json"), _json(du_an, "do.json")), [])}
 
 
 def kiem(du_an: Path, buoc: str, thuong_mai: bool) -> None:
