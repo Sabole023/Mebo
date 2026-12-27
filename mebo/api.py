@@ -95,7 +95,10 @@ class Api:
             raise LoiApi(f"Không thấy ổ gốc dự án {goc}. Kiểm tra trong Cài đặt")
         def anh(p):
             return next((f.relative_to(p).as_posix() for f in sorted((p / "Project/Docs/scan/sheets").glob("*.jpg"))), None)
-        return [{**d, "ten_goi": self.dp.brief(p).get("ten") or d["ten"], "anh": anh(p), "noi": None if p.parent == goc else str(p.parent)}
+        def luc(p):  # lần cuối dự án có thay đổi, để xếp cái vừa làm lên đầu
+            f = p / trangthai.APP / "trang-thai.json"
+            return (f if f.exists() else p).stat().st_mtime
+        return [{**d, "luc": luc(p), "ten_goi": self.dp.brief(p).get("ten") or d["ten"], "anh": anh(p), "noi": None if p.parent == goc else str(p.parent)}
                 for d in trangthai.danh_sach(goc, self.cd["ngoai"]) for p in [Path(d["duong"])]]
 
     def du_an(self, ten: str) -> dict:

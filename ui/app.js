@@ -116,7 +116,7 @@ function veTren() {
   const da = xem.trang === "du_an" && D;
   $("#ten").textContent = da ? D.brief.ten || D.ten : ""; $("#ten").title = da ? D.ten : "";
   const i = da ? +D.giai_doan[1] : -1, xong = da && D.trang_thai === "xong";
-  $("#buoc").hidden = !da;
+  $("#buoc").hidden = !da; $("#nut-du-an").hidden = xem.trang === "dau";
   neuDoi("tren", [da && [i, xong, buocXem(), D.trang_thai === "dang_chay"]], () => { // chỉ vẽ lại khi đổi mục, để ô sáng trượt được
     const o = $("#buoc .o-sang") || h("i", { class: "o-sang" });
     thay($("#buoc"), da ? [o, Object.entries(BUOC).map(([g, chu], n) => {
@@ -201,7 +201,7 @@ async function veDanhSach(moi = false) {
   let ds, loi;
   try { ds = await goiThang("danh_sach"); } catch (e) { loi = e.message; ds = []; }
   if (xem.trang !== "dau") return;
-  const k = JSON.stringify([ds, loi]);
+  const k = JSON.stringify([ds.map(({ luc, ...d }) => d), loi]);
   if (!moi && xem.khoa === k) return;
   xem.khoa = k;
   const cho = d => ["cho_duyet", "loi", "tam_dung"].includes(d.trang_thai);
@@ -212,6 +212,29 @@ async function veDanhSach(moi = false) {
     h("div", { class: "bia-luoi" }, [...ds].sort((a, b) => (b.trong_app && cho(b)) - (a.trong_app && cho(a))).map(d => h("button", { type: "button", class: "bia", title: d.duong, onclick: () => moDuAn(d.ten) }, nen(h("div", { class: "anh" }, !d.anh && hinh(HINH.G3)), d.ten, d.anh),
       h("span", { class: "nhan-tt" + (d.trong_app && cho(d) ? " cho" : "") }, d.trong_app ? TT[d.trang_thai] : "Tạo ngoài app"), h("b", {}, d.ten_goi), d.noi && h("small", {}, d.noi)))))));
 }
+
+// Nút Dự án trên thanh đầu: sang dự án khác mà không phải về danh sách
+function dongChuyen(veNut = false) {
+  $("#chuyen").hidden = true; $("#nut-du-an").ariaExpanded = "false"; if (veNut) $("#nut-du-an").focus();
+}
+async function moChuyen() {
+  const e = $("#chuyen"), n = $("#nut-du-an"); if (!e.hidden) return dongChuyen();
+  const ds = await goi("danh_sach"); if (n.hidden) return;
+  const di = f => () => { dongChuyen(); f(); }, nay = xem.trang === "du_an" ? xem.ten : null;
+  const gan = (ds || []).filter(d => d.trong_app && d.ten !== nay).sort((a, b) => b.luc - a.luc).slice(0, 5);
+  thay(e, gan.length > 0 && h("small", { class: "mo" }, "Gần đây"),
+    gan.map(d => h("button", { type: "button", class: "cd-da", title: d.duong, onclick: di(() => moDuAn(d.ten)) }, nen(h("i", { class: "anh" }, !d.anh && hinh(HINH.G3)), d.ten, d.anh), h("span", {}, h("b", {}, d.ten_goi), h("small", { class: ["cho_duyet", "loi"].includes(d.trang_thai) ? "loi" : "mo" }, TT[d.trang_thai])))),
+    h("div", { class: "cd-duoi" }, h("button", { type: "button", class: "chinh", onclick: di(trangMoi) }, "Dự án mới"), h("button", { type: "button", onclick: di(trangDau) }, "Tất cả dự án")));
+  e.style.left = n.getBoundingClientRect().left + "px"; e.hidden = false; n.ariaExpanded = "true"; $("button", e).focus();
+}
+document.addEventListener("pointerdown", e => { if (!$("#chuyen").hidden && !e.target.closest("#chuyen, #nut-du-an")) dongChuyen(); });
+document.addEventListener("focusin", e => { if (!$("#chuyen").hidden && !e.target.closest("#chuyen, #nut-du-an")) dongChuyen(); });
+document.addEventListener("keydown", e => {
+  if ($("#chuyen").hidden) return;
+  if (e.key === "Escape") { e.preventDefault(); e.stopImmediatePropagation(); return dongChuyen(true); }
+  const b = [...document.querySelectorAll("#chuyen button")], i = b.indexOf(document.activeElement), d = { ArrowDown: 1, ArrowUp: -1 }[e.key];
+  if (d) { e.preventDefault(); b[(i + d + b.length) % b.length].focus(); }
+}, true);
 
 // ---------- Dự án mới ----------
 const KHAC = Symbol("khác"), AI = "de_xuat";
@@ -487,7 +510,7 @@ async function nghe() {
 (async () => {
   CH = await goi("cau_hinh");
   if (!CH) return;
-  $("#hieu").onclick = trangDau; $("#nut-cai-dat").onclick = trangCaiDat;
+  $("#hieu").onclick = trangDau; $("#nut-du-an").onclick = moChuyen; $("#nut-cai-dat").onclick = trangCaiDat;
   await trangDau(); nghe();
   const t = await goiThang("tin_ban").catch(() => null);
   if (t) {

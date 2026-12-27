@@ -1,5 +1,8 @@
 # Có gì mới
 
+## 0.9.1
+- Nút Dự án cạnh logo: chuyển sang dự án gần đây, tạo dự án mới hoặc về danh sách ngay khi đang làm
+
 ## 0.9.0
 - Tab Phân loại mới: sắp theo tên, ngày quay, độ dài hoặc nhóm AI xếp; xem kiểu danh sách, lưới nhỏ, ảnh vừa, ảnh lớn
 - Bấm để chọn hay bỏ clip, giữ Shift để chọn cả dãy, lọc ra clip đã chọn và không chọn. AI phải theo lựa chọn của bạn, và không file nào bị xóa

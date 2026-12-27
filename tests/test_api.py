@@ -176,6 +176,12 @@ class TestApi(Nen):
         for ten in ("../x", "", ".", "001_KhongCo_271226"):
             self.assertFalse(self.api.goi("du_an", {"ten": ten})["ok"])
 
+    def test_danh_sach_biet_du_an_nao_vua_lam(self):
+        import os
+        f = self.goc / self.tao() / trangthai.APP / "trang-thai.json"
+        os.utime(f, (1000, 1000))
+        self.assertEqual(self.api.goi("danh_sach", {})["du_lieu"][0]["luc"], 1000)
+
     def test_du_an_vua_tao(self):
         d = self.api.goi("du_an", {"ten": self.tao()})["du_lieu"]
         self.assertEqual((d["trang_thai"], d["giai_doan"], d["video"], d["brief"]["ten"]), ("moi", "G0", [], "Huế"))
