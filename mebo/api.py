@@ -2,16 +2,17 @@
 import subprocess
 import sys
 import threading
+import time
 import traceback
 import webbrowser
 from pathlib import Path
 from urllib.parse import urlsplit
 
-from . import bo_may, brief, caidat, canh, capnhat, dieuphoi, ghichu, source, token_dem, trangthai
+from . import bo_may, brief, caidat, canh, capnhat, dieuphoi, ghichu, luu, source, token_dem, trangthai
 
 HAM = {"cau_hinh", "danh_sach", "du_an", "kiem_brief", "dem_source", "tao", "chay", "tam_dung", "tra_loi", "hoi",
        "duyet_source", "dua_ve", "them_ghi_chu", "xoa_ghi_chu", "gui_ghi_chu", "doc_chu", "hien_file",
-       "chon_file", "chon_folder", "kiem_tra_may", "ban_moi", "cap_nhat", "tin_ban", "da_xem_ban", "mo_lai", "mo_link", "luu_cai_dat", "cho_doi", "dong_app"}
+       "chon_file", "chon_folder", "kiem_tra_may", "ban_moi", "cap_nhat", "tin_ban", "da_xem_ban", "mo_lai", "mo_link", "luu", "cac_moc", "ve_moc", "do_chep", "chep", "huy_chep", "luu_cai_dat", "cho_doi", "toan_man_hinh", "dong_app"}
 GOC = Path(__file__).resolve().parent.parent
 CHU = (".md", ".csv", ".txt")
 
@@ -28,10 +29,11 @@ class Api:
         self.cd = caidat.doc(self._f)
         caidat.tao_ho_so(self.cd["skill"])
         self.dp = dieuphoi.DieuPhoi(self.cd, self._doi, tao_lenh)
-        self.cua_so, self.dang_thoat = None, False  # mebo.pyw gắn cửa sổ vào
+        self._huy, self.dang_chep = threading.Event(), None
+        self.cua_so, self.dang_thoat, self._to = None, False, False  # mebo.pyw gắn cửa sổ vào
         self._v, self._tin, self._cho = 0, [], threading.Condition()
         if Path(self.cd["goc"]).is_dir():
-            trangthai.khoi_phuc(self.cd["goc"])
+            trangthai.khoi_phuc(self.cd["goc"], self.cd["ngoai"])
 
     # --- Cổng gọi ---
     def goi(self, ham: str, ts: dict) -> dict:
@@ -39,7 +41,7 @@ class Api:
             return {"ok": False, "loi": "Lệnh không hợp lệ"}
         try:
             return {"ok": True, "du_lieu": getattr(self, ham)(**ts)}
-        except (dieuphoi.LoiDieuPhoi, source.LoiSource, LoiApi) as e:
+        except (dieuphoi.LoiDieuPhoi, source.LoiSource, luu.LoiLuu, LoiApi) as e:
             return {"ok": False, "loi": str(e)}
         except Exception as e:
             traceback.print_exc()
@@ -62,12 +64,12 @@ class Api:
             self._cho.wait_for(lambda: self._v != v, timeout=0 if v < 0 else 25)
             dang = self.dp.dang_chay
             return {"v": self._v, "tin": [t for t in self._tin if v >= 0 and t["v"] > v],
-                    "dang_chay": dang.name if dang else None, "han_muc": self.dp.han_muc}
+                    "dang_chay": dang.name if dang else None, "chep": self.dang_chep, "han_muc": self.dp.han_muc}
 
     # --- Dự án ---
     def folder(self, ten: str) -> Path | None:
         goc = Path(self.cd["goc"])
-        return next((goc / d["ten"] for d in trangthai.danh_sach(goc) if d["ten"] == ten), None) if goc.is_dir() else None
+        return next((Path(d["duong"]) for d in trangthai.danh_sach(goc, self.cd["ngoai"]) if d["ten"] == ten), None) if goc.is_dir() else None
 
     def _du_an(self, ten: str) -> Path:
         if not (p := self.folder(ten)):
@@ -90,7 +92,8 @@ class Api:
             raise LoiApi(f"Không thấy ổ gốc dự án {goc}. Kiểm tra trong Cài đặt")
         def anh(p):
             return next((f.relative_to(p).as_posix() for f in sorted((p / "Project/Docs/scan/sheets").glob("*.jpg"))), None)
-        return [{**d, "ten_goi": self.dp.brief(goc / d["ten"]).get("ten") or d["ten"], "anh": anh(goc / d["ten"])} for d in trangthai.danh_sach(goc)]
+        return [{**d, "ten_goi": self.dp.brief(p).get("ten") or d["ten"], "anh": anh(p), "noi": None if p.parent == goc else str(p.parent)}
+                for d in trangthai.danh_sach(goc, self.cd["ngoai"]) for p in [Path(d["duong"])]]
 
     def du_an(self, ten: str) -> dict:
         da, b = self._du_an(ten), None
@@ -147,6 +150,50 @@ class Api:
         n = self.dp.dua_ve(self._du_an(ten))
         self._doi()
         return n
+
+    # --- Lưu ---
+    def luu(self, ten: str, ghi: str = "") -> str:
+        with self.dp._mot_minh():
+            return luu.luu(self._du_an(ten), ghi)
+
+    def cac_moc(self, ten: str) -> list[dict]:
+        return luu.cac_moc(self._du_an(ten))
+
+    def ve_moc(self, ten: str, id: str):
+        with self.dp._mot_minh():
+            luu.ve_moc(self._du_an(ten), id)
+        self._doi()
+
+    def do_chep(self, ten: str, dich: str | None = None) -> dict:
+        da, dich = self._du_an(ten), Path(dich or self.cd["goc"])
+        if not dich.is_dir():
+            raise LoiApi(f"Không thấy folder {dich}")
+        return luu.do(da, dich, self.dp.brief(da).get("source") or [])
+
+    def _bao_chep(self, phan: float) -> None:
+        if phan - self.dang_chep["phan"] >= .01:
+            self.dang_chep = {**self.dang_chep, "phan": round(phan, 3)}
+            self._doi()
+
+    def chep(self, ten: str, dich: str | None = None) -> str:
+        """Không có nơi đến: bản copy nằm cạnh các dự án khác. Có nơi đến: lưu dự án vào đó."""
+        da, goc = self._du_an(ten), Path(self.cd["goc"])
+        with self.dp._mot_minh():
+            self._huy.clear()
+            self.dang_chep = {"ten": ten, "phan": 0}
+            self._doi()
+            try:
+                moi = luu.chep(da, Path(dich or goc), trangthai.so_tiep(goc, self.cd["ngoai"]), "" if dich else " (bản copy)", lambda x: self._bao_chep(x), self._huy.is_set)
+                if moi.parent != goc.resolve():
+                    self.cd["ngoai"] = [*self.cd["ngoai"], str(moi)]
+                    caidat.ghi(self._f, self.cd)
+            finally:
+                self.dang_chep = None
+        self._doi()
+        return moi.name
+
+    def huy_chep(self):
+        self._huy.set()
 
     # --- Ghi chú ---
     def them_ghi_chu(self, ten: str, video: str, giay: float, loi: str) -> dict:
@@ -209,8 +256,8 @@ class Api:
         self._da_xem.write_text(self.phien, encoding="utf-8")
 
     def mo_lai(self):
-        if self.dp.dang_chay:
-            raise LoiApi("Chờ AI làm xong rồi hãy mở lại")
+        if self.dp.dang_chay or self.dang_chep:
+            raise LoiApi("Chờ AI làm xong hoặc chép xong rồi hãy mở lại")
         if self.cua_so:
             subprocess.Popen([sys.executable, str(GOC / "mebo.pyw"), "--mo-lai"], cwd=GOC)
             self.dong_app("thoat")
@@ -223,9 +270,9 @@ class Api:
         webbrowser.open(url)
 
     def luu_cai_dat(self, cd: dict):
-        if self.dp.dang_chay:
+        if self.dp.dang_chay or self.dang_chep:
             raise LoiApi("Chờ Claude làm xong hoặc tạm dừng rồi mới đổi cài đặt")
-        moi = {**self.cd, **{k: str(v).strip() for k, v in cd.items() if k in caidat.MAC_DINH}}
+        moi = {**self.cd, **{k: str(v).strip() for k, v in cd.items() if k in caidat.MAC_DINH and k != "ngoai"}}
         if moi["bo_may"] not in bo_may.BO_MAY:
             raise LoiApi("AI này chưa được hỗ trợ")
         if moi["che_do"] not in ("tiet_kiem", "chat_luong"):
@@ -238,6 +285,12 @@ class Api:
         self.dp = dieuphoi.DieuPhoi(moi, self._doi, self._tao_lenh)
         self._doi()
 
+    def toan_man_hinh(self, bat: bool):
+        """Trang chỉ phủ được trong cửa sổ, nên cửa sổ phải tự phóng ra cả màn hình."""
+        if self.cua_so and bool(bat) != self._to:
+            self._to = bool(bat)
+            self.cua_so.toggle_fullscreen()
+
     def dong_app(self, kieu: str):
         if not self.cua_so:
             return
@@ -245,6 +298,11 @@ class Api:
             self.cua_so.minimize()
         elif kieu == "thoat":
             self.dang_thoat = True
+            self._huy.set()
+            for _ in range(100):  # chờ dọn bản chép dở rồi mới đóng
+                if not self.dang_chep:
+                    break
+                time.sleep(.1)
             if self.dp.dang_chay:
                 self.dp.tam_dung(self.dp.dang_chay)
                 self.dp.cho()

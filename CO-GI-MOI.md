@@ -1,5 +1,13 @@
 # Có gì mới
 
+## 0.5.0
+- Dựng phim luôn mở bản dựng, Xuất file luôn mở bản cuối có nhạc, và tự chuyển sang bản mới nhất
+- Trình phát mới: phát, tua, âm lượng, ghi chú và toàn màn hình nằm ngay trong video
+- Video dọc có danh sách cảnh và ghi chú bên cạnh, bấm vào để tua tới
+- Lưu một mốc để quay lại, Lưu vào nơi bạn chọn, và Lưu bản copy
+- Sửa lỗi chữ hiện trễ và tiếng lệch khi source đến từ nhiều máy quay
+- Cài đặt có nút quay lại và nút kiểm tra bản mới
+
 ## 0.4.0
 - Màn hình duyệt thoáng hơn: video vừa mắt, cột bên phải rộng hơn, chữ không còn bị cắt
 - Phân loại, Phân tích, Dựng phim, Chỉnh màu, Xuất file luôn nằm ở đáy để chuyển qua lại

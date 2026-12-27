@@ -53,7 +53,7 @@ class DieuPhoi:
         if not d["so_file"]:
             raise LoiDieuPhoi("Source chưa có file nào")
         T, goc = source.nap(self.cd["skill"]), Path(self.cd["goc"])
-        du_an = T.tao_cay(goc, T.ten_du_an(T.so_tiep(goc), b["ten"], b.get("to_chuc") or None, date.today()))
+        du_an = T.tao_cay(goc, T.ten_du_an(trangthai.so_tiep(goc, self.cd.get("ngoai", ())), b["ten"], b.get("to_chuc") or None, date.today()))
         docs = du_an / "Project/Docs"
         for f in ("vedit.py", "kiem_kho_tang.py"):
             shutil.copy2(Path(self.cd["skill"]) / "scripts" / f, docs / f)
@@ -197,7 +197,7 @@ class DieuPhoi:
         class K:
             def __enter__(self):
                 if not dp._khoa.acquire(blocking=False):
-                    raise DangBan(f"Đang làm việc với {dp.dang_chay.name if dp.dang_chay else 'source'}. Chờ xong hoặc tạm dừng trước")
+                    raise DangBan(f"Đang làm việc với {dp.dang_chay.name if dp.dang_chay else 'file của dự án'}. Chờ xong hoặc tạm dừng trước")
 
             def __exit__(self, *a):
                 dp._khoa.release()

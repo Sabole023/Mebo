@@ -60,20 +60,25 @@ def doc_cho_duyet(du_an: Path, tu_luc: float) -> dict:
     return {**d, "tom_tat": str(d.get("tom_tat") or ""), "cau_hoi": hoi, "xem": xem, "thieu_file": thieu}
 
 
-def _cac_du_an(goc: Path) -> list[Path]:
-    return sorted((p for p in Path(goc).iterdir() if re.match(r"\d{3,}_.*_\d{6}$", p.name) and p.is_dir()),
-                  key=lambda p: p.name, reverse=True)
+def _cac_du_an(goc: Path, ngoai=()) -> list[Path]:
+    """Dự án trong folder gốc, và những dự án người dùng đã lưu ra nơi khác."""
+    ds = {p.name: p for p in [*map(Path, ngoai), *Path(goc).iterdir()] if re.match(r"\d{3,}_.*_\d{6}$", p.name) and p.is_dir()}
+    return sorted(ds.values(), key=lambda p: p.name, reverse=True)
 
 
-def danh_sach(goc: Path) -> list[dict]:
-    return [{"ten": p.name, "trong_app": (p / APP / "trang-thai.json").exists(),
+def so_tiep(goc: Path, ngoai=()) -> int:
+    return max((int(p.name.split("_")[0]) for p in _cac_du_an(goc, ngoai)), default=0) + 1
+
+
+def danh_sach(goc: Path, ngoai=()) -> list[dict]:
+    return [{"ten": p.name, "duong": str(p), "trong_app": (p / APP / "trang-thai.json").exists(),
              **{k: d[k] for k in ("giai_doan", "trang_thai", "thong_bao")}}
-            for p in _cac_du_an(goc) for d in [doc(p)]]
+            for p in _cac_du_an(goc, ngoai) for d in [doc(p)]]
 
 
-def khoi_phuc(goc: Path) -> None:
+def khoi_phuc(goc: Path, ngoai=()) -> None:
     """Sau khi app bị tắt đột ngột: không dự án nào còn đang chạy thật."""
-    for p in _cac_du_an(goc):
+    for p in _cac_du_an(goc, ngoai):
         if (p / APP / "trang-thai.json").exists() and (d := doc(p))["trang_thai"] == "dang_chay":
             ghi(p, {**d, "trang_thai": d["truoc"] or "tam_dung", "truoc": None,
                     "thong_bao": "App đã tắt khi đang chạy. Bấm Chạy tiếp để làm nốt."})

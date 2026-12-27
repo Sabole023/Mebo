@@ -58,6 +58,7 @@ MAC_DINH = {
     "agy_nhe": "",
     "agy_nang": "",
     "che_do": "tiet_kiem",  # hoặc chat_luong
+    "ngoai": [],  # dự án người dùng lưu ra ngoài folder gốc
 }
 
 
@@ -71,6 +72,7 @@ def doc(path: Path) -> dict:
         os.replace(path, path.with_name(path.name + ".hong"))
         d = {}
     d = {**MAC_DINH, **{k: v for k, v in d.items() if k in MAC_DINH}}
+    d["ngoai"] = [str(x) for x in d["ngoai"]] if isinstance(d["ngoai"], list) else []
     if not d["goc"] or not d["thu_vien"]:
         d = {**d, **{k: v for k, v in mac_dinh().items() if not d[k]}}
     return d

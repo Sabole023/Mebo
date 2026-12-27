@@ -72,6 +72,15 @@ class TestPhienBan(Nen):
         mo.assert_called_once_with("https://mixkit.co/a?b=1")
 
 
+class TestCuaSo(Nen):
+    def test_toan_man_hinh_theo_video(self):
+        self.assertTrue(self.api.goi("toan_man_hinh", {"bat": True})["ok"])  # chưa có cửa sổ thì bỏ qua
+        self.api.cua_so = w = mock.Mock()
+        for bat, lan in ((True, 1), (True, 1), (False, 2), (False, 2)):  # gọi lặp không được làm đảo ngược
+            self.api.goi("toan_man_hinh", {"bat": bat})
+            self.assertEqual(w.toggle_fullscreen.call_count, lan)
+
+
 class TestApi(Nen):
     def test_loi_la_cau_tieng_viet(self):
         r = self.api.goi("tao", {"b": {}})
