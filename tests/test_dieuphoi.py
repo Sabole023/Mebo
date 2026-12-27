@@ -410,6 +410,17 @@ class Nhac(Vong):
         with self.assertRaises(LoiDieuPhoi):
             self.dp.lam_lai_nhac(self.da)
 
+    def test_du_an_cu_dang_dung_duoc_cap_nhat_cong_cu(self):
+        """Dự án của bản trước đang ở G3 thì vedit.py cũ sẽ lặng lẽ bỏ qua cột muc."""
+        self.dat(giai_doan="G3", trang_thai="loi")
+        d = self.da / "Project/Docs"
+        (d / "vedit.py").write_text("cu", encoding="utf-8")
+        (d / "nhac.py").unlink()
+        self.lam("chay")
+        self.assertIsNone(trangthai.doc(self.da)["nhac"])
+        for f in ("vedit.py", "nhac.py"):
+            self.assertEqual((d / f).read_bytes(), (Path(self.dp.cd["skill"]) / "scripts" / f).read_bytes())
+
     def test_ghi_chu_cho_chon_nhac_xong(self):
         self.tu_dau(6)
         ghichu.them(self.da, "Export/Preview/a.mp4", 1, "x")

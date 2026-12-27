@@ -162,8 +162,6 @@ class DieuPhoi:
         if not b.get("thuong_mai") and (ds := nhac.trong_brief(b.get("nhac"))):
             nhac.them(du_an, ds)
         t["nhac"] = "nghe" if nhac.cac_file(du_an) else "goi_y"
-        if not (Path(du_an) / "Project/Docs/nhac.py").exists():  # dự án tạo từ bản trước
-            self._chep_cong_cu(du_an)
 
     def _o_buoc_nhac(self, du_an: Path, *buoc: str) -> dict:
         t = trangthai.doc(du_an)
@@ -291,6 +289,8 @@ class DieuPhoi:
             self.dang_chay = du_an
             truoc = source.dau_van_tay(source.cua_du_an(du_an, self.brief(du_an).get("source") or []))
             if cau_hoi is None:
+                if not (du_an / "Project/Docs/nhac.py").exists():  # dự án tạo từ bản trước
+                    self._chep_cong_cu(du_an)
                 f = du_an / APP / "cho-duyet.json"
                 if f.exists():
                     os.replace(f, f.with_name(f"cho-duyet.{datetime.now():%Y%m%d-%H%M%S-%f}.json"))
