@@ -36,6 +36,16 @@ def lenh(cd: dict, phien: str | None, quy_uoc: Path, model: str | None = None) -
     return l + (["--model", model] if model else []) + (["--conversation", phien] if phien else [])
 
 
+def model_nhe(cd: dict) -> str | None:
+    return cd.get("agy_nhe") or None
+
+
+def lenh_nhe(cd: dict) -> list[str]:
+    """plan: chỉ đọc, không ghi file."""
+    m = model_nhe(cd)
+    return [duong(cd) or "agy", "--mode", "plan", "--input-format", "stream-json", "--output-format", "stream-json"] + (["--model", m] if m else [])
+
+
 def vao(nhan: str) -> bytes:
     return (json.dumps({"event": "user", "message": {"content": nhan}}, ensure_ascii=False) + "\n").encode("utf-8")
 

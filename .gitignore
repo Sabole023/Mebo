@@ -1,10 +1,12 @@
 thu-vien/
+/bo-sung/
 __pycache__/
 .venv/
 *.bak*
 *.tam
 *.hong
 caidat.json
+nhap.json
 ban-da-xem.txt
 thoi-gian.json
 NHAT-KY.md

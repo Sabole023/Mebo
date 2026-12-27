@@ -10,15 +10,26 @@ TRUONG = [
                ("cam_xuc", "Cảm xúc cần đọng lại", False, True), ("video_mau", "Video mẫu", False, True)]),
     ("Đầu ra", [("noi_dang", "Nơi đăng", True, True), ("ty_le", "Tỷ lệ khung", True, True),
                 ("thoi_luong", "Thời lượng", True, True), ("han", "Hạn", False, False)]),
-    ("Source", [("source", "Source", True, False), ("may_quay", "Máy quay và profile màu", False, True),
+    ("Source", [("source", "Source", True, False), ("may_quay", "Màu máy quay", False, True), ("lut", "LUT của người dùng", False, False),
                 ("da_sao_luu", "Source đã có bản sao lưu", True, False), ("kich_ban", "Kịch bản", False, True),
                 ("voice", "Voice", False, True), ("nhac", "Nhạc", False, True), ("logo", "Logo", False, False)]),
     ("Yêu cầu", [("bat_buoc_co", "Người hoặc cảnh bắt buộc có", False, False),
                  ("khong_duoc_co", "Người hoặc cảnh không được xuất hiện", False, False),
-                 ("chu", "Chữ trên hình", False, True), ("phu_de", "Phụ đề", False, True),
+                 ("chu", "Chữ trên hình", False, True), ("font", "Font chữ", False, True), ("phu_de", "Phụ đề", False, True), ("file_phu_de", "File phụ đề", False, False),
+                 ("khoang_lang", "Khoảng lặng trong lời nói", False, False),
                  ("ngon_ngu", "Ngôn ngữ", False, True), ("thuong_mai", "Mục đích sử dụng", True, False),
                  ("ghi_chu", "Ghi chú", False, False)]),
 ]
+
+
+# Lựa chọn bấm ở tab Kịch bản, viết thành lời cho AI
+NGHIA = {
+    "phu_de": {"nghe": "Nghe và chép lời bằng tieng_noi.py", "kich_ban": "Lấy lời từ kịch bản, khớp với tiếng trong phim", "file": "Dùng file .srt của người dùng", "khong": "Không làm phụ đề"},
+    "khoang_lang": {"khong": "Không cắt", "vua": "Cắt vừa, giữ hơi thở", "gat": "Cắt gắt, sát lời"},
+    "nhac": {"khong": "Không dùng nhạc"},
+    "may_quay": {"thuong": "Màu thường (Rec.709)", "slog3": "S-Log3", "vlog": "V-Log", "clog3": "C-Log3", "lut": "Dùng LUT của người dùng", "khong_ro": "Không rõ, tự xem trên hình"},
+}
+CHUAN_BI = ("font", "may_quay", "phu_de", "khoang_lang", "nhac")  # tab Kịch bản hỏi thêm, dự án cũ không có
 
 
 def _co_chu(x: str) -> bool:
@@ -39,7 +50,34 @@ def thieu(b: dict) -> list[str]:
             if bat_buoc and (_trong(k, b.get(k)) or (b.get(k) == DE_XUAT and not de_xuat))]
 
 
+def thieu_ho_so(b: dict) -> list[str]:
+    """Còn gì phải chọn trước khi xác nhận ở tab Kịch bản."""
+    kb, ra = b.get("kb") or {}, thieu(b)
+    if kb.get("kieu") not in ("co", "khong") or (kb["kieu"] == "co" and not str(kb.get("chu") or "").strip()):
+        ra.append("kb")
+    ra += [k for k in CHUAN_BI if _trong(k, b.get(k))]
+    if b.get("may_quay") == "lut" and _trong("lut", b.get("lut")):
+        ra.append("lut")
+    if b.get("phu_de") == "file" and _trong("file_phu_de", b.get("file_phu_de")):
+        ra.append("file_phu_de")
+    return ra
+
+
+def khac(cu: dict, moi: dict) -> list[str]:
+    """Những dòng đã đổi giữa hai lần gửi cho AI."""
+    ra = []
+    for _, ds in TRUONG:
+        for k, nhan, _, _ in ds:
+            if cu.get(k) != moi.get(k) and not (_trong(k, cu.get(k)) and _trong(k, moi.get(k))):
+                ra.append(f"- {nhan}: " + ("bỏ trống" if _trong(k, moi.get(k)) else _gia_tri(k, moi[k])))
+    if (cu.get("kb") or {}) != (moi.get("kb") or {}):
+        ra.append("- Kịch bản: đã sửa, đọc lại Project/Docs/kich-ban.txt" if (moi.get("kb") or {}).get("kieu") == "co" else "- Kịch bản: không dùng nữa, dựng theo source")
+    return ra
+
+
 def _gia_tri(k, v) -> str:
+    if isinstance(v, str) and v in NGHIA.get(k, {}):
+        return NGHIA[k][v]
     if k == "thuong_mai":
         return ("Có thu tiền hoặc quảng cáo: không dùng tài sản _ChiCaNhan" if v
                 else "Chỉ dùng cá nhân: được dùng tài sản _ChiCaNhan")

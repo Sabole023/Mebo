@@ -51,12 +51,29 @@ if gia == "mo_coi":  # thoát mà bỏ lại tiến trình con còn giữ đư�
     Path("pid_con.txt").write_text(str(con.pid))
     ket()
     os._exit(0)
+if gia == "ngu_ngan":
+    time.sleep(1)
 if gia == "sua_source":
     Path(os.environ["GIA_SOURCE"]).write_bytes(b"bi sua")
 ra(type="rate_limit_event", rate_limit_info={"status": "allowed", "unifiedWindows": {"five_hour": {"utilization": 0.41, "resetsAt": 1798351200}}})
 DUNG = {"input_tokens": 2, "cache_creation_input_tokens": 100, "cache_read_input_tokens": 50, "output_tokens": 7}
 for _ in range(2):  # một tin nhiều khối thì Claude Code gửi nhiều sự kiện cùng id
     ra(type="assistant", message={"id": "m1", "usage": DUNG, "content": [{"type": "tool_use", "name": "Read", "input": {"file_path": "C:/a/brief.md"}}]})
+cp = Path("Project/Docs/app/canh-phim.json")
+if gia == "doi_canh" and cp.exists():
+    d = json.loads(cp.read_text("utf-8"))
+    cp.write_text(json.dumps({"canh": d["canh"][::-1]}), encoding="utf-8")
+if gia == "hong_canh":
+    cp.write_text("{hong", encoding="utf-8")
+if "cổng G2" in nhan and not cp.exists():
+    cp.parent.mkdir(parents=True, exist_ok=True)
+    cp.write_text(json.dumps({"canh": [{"id": "SC01", "ten": "Cầu", "giay": 5, "clip": ["Cảnh 1.mp4"]}, {"id": "SC02", "ten": "Chợ", "giay": 4}, {"id": "SC03", "ten": "Bà cười", "giay": 3}]}), encoding="utf-8")
+if nhan.startswith("ĐỌC NHANH"):
+    ket(usage=DUNG, total_cost_usd=0.01, result="Mình không chắc" if gia == "nhanh_sai" else json.dumps({
+        "the_loai": "Vlog", "cam_xuc": "Hoài niệm", "noi_dang": "TikTok", "thoi_luong": "1 phút", "font": [],
+        "canh": [{"ten": "Cầu", "can": "du", "clip": [1], "ly_do": "rõ"}, {"ten": "Chợ", "can": "thieu", "clip": [], "ly_do": "không có"}],
+        "nhom": [{"ten": "Phố", "clip": [1]}]}, ensure_ascii=False))
+    sys.exit(0)
 if gia not in ("khong_ket_qua",) and "TRẢ LỜI NHANH" not in nhan:
     cong = re.findall(r"cổng (G\d)", nhan)[-1]
     Path("Project/Docs/app").mkdir(parents=True, exist_ok=True)

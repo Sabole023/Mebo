@@ -46,6 +46,32 @@ class TestCaiDat(Nen):
         self.assertTrue("Antigravity CLI" in ten and "Quyền chạy lệnh của Antigravity" in ten and "Claude Code" not in ten)
 
 
+class TestKichBan(Nen):
+    def test_tu_nhap_toi_du_an(self):
+        goi = lambda ham, **k: self.api.goi(ham, k)
+        self.assertEqual(goi("nhap")["du_lieu"], {"phan_mem": "DaVinci Resolve", "muc_duyet": 6})
+        goi("luu_nhap", b={"ten": "Đang viết"})
+        self.assertEqual(goi("nhap")["du_lieu"], {"ten": "Đang viết"})
+        self.assertIn("thiếu", goi("tao_nhap", b={"ten": "A"})["loi"])
+        ten = goi("tao_nhap", b={"ten": "Huế", "source": [str(self.src)], "phan_mem": "Premiere", "muc_duyet": 3})["du_lieu"]
+        self.assertEqual(goi("nhap")["du_lieu"], {"phan_mem": "Premiere", "muc_duyet": 3})
+        d = goi("du_an", ten=ten)["du_lieu"]
+        self.assertEqual((d["trang_thai"], d["ho_so"]["tt"], d["ho_so"]["sua_duoc"], d["phim"], d["muc_duyet"]), ("nhap", "chua", True, None, 3))
+        self.assertIn("thuong_mai", d["ho_so"]["thieu"])
+        con = goi("sua_ho_so", ten=ten, doi={**self.b, "kb": {"kieu": "khong"}, "font": "Arial", "may_quay": "khong_ro", "phu_de": "khong", "khoang_lang": "vua", "nhac": "de_xuat"})
+        self.assertEqual(con["du_lieu"], [])
+        self.assertTrue(goi("xac_nhan", ten=ten)["ok"])
+        self.api.dp.cho()
+        self.assertEqual(goi("du_an", ten=ten)["du_lieu"]["giai_doan"], "G1")
+        self.assertIn("đã xác nhận", goi("doc_nhanh", ten=ten)["loi"])
+
+    def test_font_chi_dua_file_da_liet_ke(self):
+        f = self.api.goi("cac_font", {})["du_lieu"][0]
+        self.assertNotIn("tep", f)
+        self.assertTrue(self.api.tep_font(f["ma"]).is_file())
+        self.assertIsNone(self.api.tep_font("caidat.json"))
+
+
 class TestKho(Nen):
     def test_nho_cach_xem(self):
         k = {"v": {"xep": "giay", "nguoc": True, "xem": "lon"}, "a": {"xep": "kieu", "nguoc": False, "xem": "ds"}}

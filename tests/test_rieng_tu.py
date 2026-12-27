@@ -1,4 +1,4 @@
-"""Dữ liệu của mỗi máy ở yên trên máy đó: Mebo chỉ ra mạng để hỏi và tải bản mới, và thử link nghe nhạc."""
+"""Dữ liệu của mỗi máy ở yên trên máy đó: Mebo chỉ ra mạng để hỏi và tải bản mới, tải phần bổ sung người dùng bấm, và thử link nghe nhạc."""
 import re
 import unittest
 from pathlib import Path
@@ -10,10 +10,10 @@ GOC = Path(__file__).parent.parent
 
 
 class RiengTu(unittest.TestCase):
-    def test_chi_hai_module_ra_mang(self):
+    def test_chi_ba_module_ra_mang(self):
         mang = r"^\s*(?:import|from)\s+(?:urllib\.request|http\.client|socket|ssl|ftplib|smtplib|requests|httpx|aiohttp|websocket)"
         co = {p.name for p in [*(GOC / "mebo").glob("*.py"), GOC / "mebo.pyw"] if re.search(mang, p.read_text(encoding="utf-8"), re.M)}
-        self.assertEqual(co, {"capnhat.py", "nhac.py"})  # nhac.py chỉ thử link nghe nhạc, xem tests/test_nhac.py
+        self.assertEqual(co, {"bo_sung.py", "capnhat.py", "nhac.py"})  # bo_sung.py chỉ tải khi bấm, xem tests/test_bo_sung.py; nhac.py chỉ thử link nghe nhạc, xem tests/test_nhac.py
 
     def test_trang_khong_goi_ra_ngoai(self):
         for f in ("app.js", "nhac.js", "index.html", "app.css"):
@@ -29,7 +29,7 @@ class RiengTu(unittest.TestCase):
         self.assertEqual(set(mo.call_args.kwargs), {"timeout"})
 
     def test_cap_nhat_khong_dung_toi_file_rieng(self):
-        self.assertLessEqual({"caidat.json", "ban-da-xem.txt", "thoi-gian.json", "ho-so-nguoi-dung.md", "NHAT-KY.md"}, capnhat.RIENG)
+        self.assertLessEqual({"caidat.json", "nhap.json", "ban-da-xem.txt", "thoi-gian.json", "ho-so-nguoi-dung.md", "NHAT-KY.md"}, capnhat.RIENG)
 
 
 if __name__ == "__main__":

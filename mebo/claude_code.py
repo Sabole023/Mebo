@@ -78,6 +78,18 @@ def lenh(cd: dict, session_id: str | None, quy_uoc: Path, model: str | None = No
     return l + (["--model", model] if model else []) + (["--resume", session_id] if session_id else [])
 
 
+def model_nhe(cd: dict) -> str:
+    return "haiku"
+
+
+def lenh_nhe(cd: dict) -> list[str]:
+    """Bước đọc nhanh: chỉ được đọc trong folder dự án, không có công cụ ghi file hay chạy lệnh."""
+    l = [duong_claude(cd) or "claude", "-p", "--output-format", "stream-json", "--verbose", "--permission-mode", "dontAsk", "--strict-mcp-config",
+         "--tools", "Read", "--allowedTools", "Read(./**)", "--system-prompt", "Bạn giúp chuẩn bị dựng video. Chỉ đọc những file được chỉ ra, rồi trả lời đúng mẫu được yêu cầu.",
+         "--model", model_nhe(cd)]
+    return l if _co_luat_rieng() else l + ["--setting-sources", "project"]
+
+
 def vao(nhan: str) -> bytes:
     return nhan.encode("utf-8")
 

@@ -83,6 +83,7 @@ UninstalledMost=Đã gỡ %1. Cài đặt và hồ sơ của bạn vẫn còn tr
 [Tasks]
 Name: bieutuong; Description: "Tạo biểu tượng trên màn hình"
 Name: ffmpeg; Description: "Tải và cài FFmpeg từ gyan.dev bằng winget (khoảng 110 MB, giấy phép GPL)"; Check: ThieuFFmpeg
+Name: autoeditor; Description: "Tải Auto Editor từ GitHub để tìm khoảng lặng (44 MB, miễn phí)"
 
 [Files]
 Source: "{#Nguon}\*"; DestDir: "{app}"; Flags: recursesubdirs ignoreversion
@@ -93,6 +94,7 @@ Name: "{autodesktop}\Mebo"; Filename: "{app}\python\pythonw.exe"; Parameters: ""
 
 [Run]
 Filename: "{cmd}"; Parameters: "/c winget install --id Gyan.FFmpeg.Essentials --exact --source winget --accept-source-agreements --accept-package-agreements --disable-interactivity"; StatusMsg: "Đang tải FFmpeg, có thể mất vài phút..."; Flags: runhidden; Tasks: ffmpeg
+Filename: "{app}\python\python.exe"; Parameters: "-X utf8 -m mebo.bo_sung auto_editor"; WorkingDir: "{app}"; StatusMsg: "Đang tải Auto Editor..."; Flags: runhidden; Tasks: autoeditor
 Filename: "{app}\python\pythonw.exe"; Parameters: """{app}\mebo.pyw"""; WorkingDir: "{app}"; Description: "Mở Mebo"; Flags: postinstall nowait skipifsilent
 
 [UninstallDelete]
@@ -100,6 +102,7 @@ Filename: "{app}\python\pythonw.exe"; Parameters: """{app}\mebo.pyw"""; WorkingD
 Type: filesandordirs; Name: "{app}\python"
 Type: filesandordirs; Name: "{app}\mebo"
 Type: filesandordirs; Name: "{app}\ui"
+Type: filesandordirs; Name: "{app}\bo-sung"
 
 [Code]
 function ThieuFFmpeg: Boolean;
