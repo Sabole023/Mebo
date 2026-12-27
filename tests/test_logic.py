@@ -1,0 +1,45 @@
+import json
+import shutil
+import subprocess
+import unittest
+from pathlib import Path
+
+F = Path(__file__).parent.parent / "ui/logic.js"
+
+
+@unittest.skipUnless(shutil.which("node"), "không có node")
+class Logic(unittest.TestCase):
+    def js(self, ham, *ts):
+        ma = f"process.stdout.write(JSON.stringify(require({json.dumps(str(F))}).{ham}(...{json.dumps(ts)})))"
+        r = subprocess.run(["node", "-e", ma], capture_output=True, text=True, encoding="utf-8")
+        self.assertEqual(r.returncode, 0, r.stderr[:600])
+        return json.loads(r.stdout)
+
+    HOI = [{"id": "a", "lua_chon": ["1", "2"], "de_xuat": 1}, {"id": "b", "lua_chon": ["1"], "de_xuat": None}, {"id": "c", "lua_chon": [], "de_xuat": None}]
+
+    def test_con_cau_nao_chua_tra_loi(self):
+        self.assertEqual(self.js("conHoi", self.HOI, {}), ["a", "b", "c"])
+        self.assertEqual(self.js("conHoi", self.HOI, {"a": "2", "b": "  "}), ["b", "c"])
+        self.assertEqual(self.js("conHoi", self.HOI, {"a": "2", "b": "1", "c": None}), [])  # null là người dùng bấm bỏ qua
+
+    def test_de_ai_chon_het(self):
+        ra = self.js("chonHet", self.HOI, {})
+        self.assertEqual((ra, self.js("conHoi", self.HOI, ra)), ({"a": "2"}, ["b", "c"]))
+        self.assertEqual(self.js("chonHet", self.HOI, {"a": "1"}), {"a": "1"})
+
+    def test_nut_chinh(self):
+        for ts, do, xam in (({"soHoi": 2, "soGhi": 3}, "hoi", "can_sua"), ({}, "duyet", "can_sua"), ({"soGhi": 2}, "gui_ghi", "duyet_khong_sua"),
+                            ({"trang_thai": "xong"}, "mo_ban_cuoi", "can_sua"), ({"trang_thai": "xong", "soGhi": 1}, "gui_ghi", "mo_ban_cuoi")):
+            self.assertEqual(self.js("nutChinh", {"trang_thai": "cho_duyet", "soHoi": 0, "soGhi": 0, **ts}), {"do": do, "xam": xam}, ts)
+
+    def test_ten_track(self):
+        c = lambda dai, file="x.mov": {"dai": dai, "file": file}
+        ten = lambda lop: {x["ma"]: x["ten"] for x in self.js("tenTrack", lop)}
+        self.assertEqual(ten({"V1": [c(5)], "V2": [c(1, "T01_a.mov")], "V3": [c(1), c(1, "T02.mov")], "A1": [c(60)], "A2": [c(30)], "A3": [c(1), c(2)]}),
+                         {"V3": "Hình chồng", "V2": "Chữ", "V1": "Hình", "A1": "Tiếng thật", "A2": "Nhạc", "A3": "Hiệu ứng"})
+        self.assertEqual(ten({"V1": [c(5)], "A1": [c(5)]}), {"V1": "Hình", "A1": "Tiếng thật"})
+        self.assertEqual([x["ma"] for x in self.js("tenTrack", {"V1": [c(5)], "V10": [c(1)], "V2": [c(1)], "A2": [c(9)], "A1": [c(5)]})], ["V10", "V2", "V1", "A1", "A2"])
+
+
+if __name__ == "__main__":
+    unittest.main()

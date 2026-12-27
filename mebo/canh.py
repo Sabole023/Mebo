@@ -1,5 +1,6 @@
 """Cảnh và dải dựng để giao diện vẽ hình. Chỉ đọc file AI đã viết; thiếu hay hỏng thì trả rỗng."""
 import csv
+import math
 import re
 import unicodedata
 from pathlib import Path, PureWindowsPath
@@ -17,7 +18,7 @@ def _doc(f: Path) -> list[dict]:
 
 def _so(x, mac_dinh=0.0) -> float:
     try:
-        return float(x)
+        return v if math.isfinite(v := float(x)) else mac_dinh
     except (TypeError, ValueError):
         return mac_dinh
 
@@ -46,9 +47,18 @@ def kho(du_an: Path) -> list[dict]:
     return ra
 
 
-def dai(du_an: Path) -> dict | None:
-    """Các lớp của plan.csv theo giây, tính chỗ đặt như vedit.py build."""
-    lop, anh = {}, {PureWindowsPath(c["file"]).stem.lower(): c["anh"] for c in kho(du_an) if c["anh"]}
+def _muc(chu: str) -> list[list[float]]:
+    """Cột muc "2:0 2.5:-12" thành [[giây từ đầu đoạn, dB]]; viết sai thì bỏ."""
+    try:
+        ds = [[float(x) for x in m.split(":")] for m in chu.split()]
+    except ValueError:
+        return []
+    return ds if all(len(m) == 2 and all(map(math.isfinite, m)) for m in ds) else []
+
+
+def lop(du_an: Path) -> dict:
+    """Các lớp của plan.csv theo giây, tính chỗ đặt như vedit.py build. `tep` là đường dẫn AI viết, chỉ dùng trong máy."""
+    ra, anh = {}, {PureWindowsPath(c["file"]).stem.lower(): c["anh"] for c in kho(du_an) if c["anh"]}
     for d in _doc(Path(du_an) / DOCS / "plan.csv"):
         a, b = _so(d.get("in") or 0, -1), _so(d.get("out"), -1)
         if a < 0 or b <= a or not d.get("track") or not d.get("file"):
@@ -59,10 +69,17 @@ def dai(du_an: Path) -> dict | None:
         for t in d["track"].upper().split("+"):
             if not re.fullmatch(r"[VA]\d+", t):
                 continue
-            truoc = lop.setdefault(t, [])
+            truoc = ra.setdefault(t, [])
             if dau is None:
                 dau = _so(d["start"], 0) if d.get("start") else truoc[-1]["dau"] + truoc[-1]["dai"] if truoc else 0
-            truoc.append({"dau": round(dau, 3), "dai": round(b - a, 3), "ten": _ten(d.get("note") or "") or _ten(ten) or ten, "anh": hinh if t[0] == "V" else None})
-    if not lop.get("V1"):
+            truoc.append({"dau": round(dau, 3), "dai": round(b - a, 3), "ten": _ten(d.get("note") or "") or _ten(ten) or ten, "anh": hinh if t[0] == "V" else None,
+                          "file": PureWindowsPath(d["file"]).name, "vao": round(a, 3), "gain": _so(d.get("gain")), "muc": _muc(d.get("muc") or ""), "tep": d["file"]})
+    return ra
+
+
+def dai(du_an: Path) -> dict | None:
+    """Các lớp để giao diện vẽ, không kèm đường dẫn trên máy."""
+    lop_ = {t: [{k: v for k, v in c.items() if k != "tep"} for c in ds] for t, ds in lop(du_an).items()}
+    if not lop_.get("V1"):
         return None
-    return {"dai": round(max(c["dau"] + c["dai"] for c in lop["V1"]), 3), "lop": dict(sorted(lop.items(), key=lambda x: (x[0][0] != "V", int(x[0][1:]))))}
+    return {"dai": round(max(c["dau"] + c["dai"] for c in lop_["V1"]), 3), "lop": dict(sorted(lop_.items(), key=lambda x: (x[0][0] != "V", int(x[0][1:]))))}

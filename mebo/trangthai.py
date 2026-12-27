@@ -1,7 +1,9 @@
 """Trạng thái từng dự án và kết quả Claude gửi về."""
 import json
+import math
 import re
 from pathlib import Path
+from urllib.parse import urlsplit
 
 from .tep import doc_json, ghi_json
 
@@ -31,6 +33,36 @@ def ban_cuoi(du_an: Path) -> list[Path]:
                   if p.suffix.lower() in (".mp4", ".mov") and p.stat().st_size)
 
 
+def _the(du_an: Path, h: dict) -> dict:
+    """Phần để vẽ thẻ chọn: mỗi lựa chọn một dòng phụ, một hình, một link. Thiếu hay sai thì để trống, câu hỏi vẫn dùng được."""
+    n = len(h["lua_chon"])
+
+    def cot(khoa):
+        ds = h.get(khoa)
+        ds = ds[:n] if isinstance(ds, list) else []
+        return ds + [None] * (n - len(ds))
+
+    def hinh(x):
+        if isinstance(x, (int, float)) and not isinstance(x, bool):
+            return {"giay": x} if math.isfinite(x) and x >= 0 else None
+        if not isinstance(x, str) or not x.lower().endswith((".jpg", ".jpeg", ".png")):
+            return None
+        try:
+            p = (du_an / x).resolve()
+            return {"anh": p.relative_to(du_an).as_posix()} if p.is_relative_to(du_an) and p.is_file() else None
+        except (OSError, ValueError):
+            return None
+
+    def link(x):
+        try:
+            u = urlsplit(x) if isinstance(x, str) else None
+            return x if u and u.scheme in ("http", "https") and u.hostname else None
+        except ValueError:
+            return None
+    return {"phu": [x if isinstance(x, str) else "" for x in cot("phu")], "hinh": [hinh(x) for x in cot("hinh")],
+            "link": [link(x) for x in cot("link")], "them": str(h.get("them") or h.get("ly_do") or "")}
+
+
 def doc_cho_duyet(du_an: Path, tu_luc: float) -> dict:
     du_an = Path(du_an).resolve()
     f = du_an / APP / "cho-duyet.json"
@@ -51,6 +83,7 @@ def doc_cho_duyet(du_an: Path, tu_luc: float) -> dict:
         h["lua_chon"] = [str(x) for x in h.get("lua_chon") or []]
         i = h.get("de_xuat")
         h["de_xuat"] = i if type(i) is int and 0 <= i < len(h["lua_chon"]) else None
+        h.update(_the(du_an, h))
     if d["trang_thai"] == "xong" and not ban_cuoi(du_an):
         raise KetQuaLoi("báo xong nhưng chưa có bản cuối trong Export/Final")
     xem, thieu = [], []

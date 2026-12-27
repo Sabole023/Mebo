@@ -46,6 +46,7 @@ def tao_ho_so(skill: Path) -> None:
         shutil.copyfile(mau, f)
 
 
+BO_CUC = ("rap_phim", "ban_dung")
 MAC_DINH = {
     "goc": "",
     "thu_vien": "",
@@ -58,6 +59,7 @@ MAC_DINH = {
     "agy_nhe": "",
     "agy_nang": "",
     "che_do": "tiet_kiem",  # hoặc chat_luong
+    "bo_cuc": "rap_phim",  # hoặc ban_dung: cách bày màn xem phim
     "ngoai": [],  # dự án người dùng lưu ra ngoài folder gốc
 }
 
@@ -73,6 +75,8 @@ def doc(path: Path) -> dict:
         d = {}
     d = {**MAC_DINH, **{k: v for k, v in d.items() if k in MAC_DINH}}
     d["ngoai"] = [str(x) for x in d["ngoai"]] if isinstance(d["ngoai"], list) else []
+    if d["bo_cuc"] not in BO_CUC:
+        d["bo_cuc"] = MAC_DINH["bo_cuc"]
     if not d["goc"] or not d["thu_vien"]:
         d = {**d, **{k: v for k, v in mac_dinh().items() if not d[k]}}
     return d

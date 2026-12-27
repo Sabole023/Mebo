@@ -48,6 +48,17 @@ class Canh(unittest.TestCase):
         self.assertEqual([bool(c["anh"]) for c in d["lop"]["V1"]], [True, False])  # C010 không phải C01
         self.assertEqual((d["lop"]["V2"][0]["ten"], d["lop"]["A1"][0]["dai"]), ("Tieu De", 2.5))
 
+    def test_doan_co_du_thong_tin_de_ve_layer(self):
+        d = {"track": "A2", "in": "12", "out": "20", "start": "", "note": ""}
+        self.ghi(self.da / "Project/Docs/plan.csv",
+                 {**d, "track": "V1", "file": "x/a.mov"},
+                 {**d, "file": "F:/_ThuVien/Nhạc/bài.mp3", "gain": "-18", "muc": "2:0 2.5:-12"},
+                 {**d, "file": "b.wav", "gain": "=-20", "muc": "hỏng"},
+                 {**d, "file": "c.wav", "gain": "nan", "muc": "1:2:3 nan:1"})
+        a = canh.dai(self.da)["lop"]["A2"]
+        self.assertEqual([(c["file"], c["vao"], c["gain"], c["muc"]) for c in a],
+                         [("bài.mp3", 12.0, -18.0, [[2.0, 0.0], [2.5, -12.0]]), ("b.wav", 12.0, 0.0, []), ("c.wav", 12.0, 0.0, [])])
+
     def test_khong_co_hoac_hong(self):
         self.assertIsNone(canh.dai(self.da))
         (self.da / "Project/Docs/plan.csv").write_bytes(b"\xff\xfe\x00rac")

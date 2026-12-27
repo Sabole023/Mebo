@@ -67,6 +67,29 @@ class TrangThai(unittest.TestCase):
         self.viet(cau_hoi=[{**TOT["cau_hoi"][0], "de_xuat": 7}])
         self.assertIsNone(tt.doc_cho_duyet(self.da, 0)["cau_hoi"][0]["de_xuat"])
 
+    def the(self, **k):
+        self.viet(cau_hoi=[{**TOT["cau_hoi"][0], **k}])
+        return tt.doc_cho_duyet(self.da, 0)["cau_hoi"][0]
+
+    def test_the_cau_hoi(self):
+        (self.da / "Project/Docs/a.jpg").write_bytes(b"x")
+        c = self.the(phu=["Yên"], hinh=["Project/Docs/a.jpg", 12.5], link=["https://a.vn/x", "javascript:1"], them="Dài hơn")
+        self.assertEqual((c["phu"], c["hinh"], c["link"], c["them"]),
+                         (["Yên", ""], [{"anh": "Project/Docs/a.jpg"}, {"giay": 12.5}], ["https://a.vn/x", None], "Dài hơn"))
+
+    def test_the_cau_hoi_hong(self):
+        (self.goc / "mat.jpg").write_bytes(b"x")
+        (self.da / "a.exe").write_bytes(b"x")
+        for x in ("../mat.jpg", str(self.goc / "mat.jpg"), "khong-co.jpg", "a.exe", True, -1, float("nan"), float("inf"), {}, None, "a\0.jpg"):
+            self.assertEqual(self.the(hinh=[x])["hinh"], [None, None], x)
+        c = self.the(phu="x", hinh=5, link={"a": 1})
+        self.assertEqual((c["phu"], c["hinh"], c["link"]), (["", ""], [None, None], [None, None]))
+
+    def test_cau_hoi_kieu_cu(self):
+        c = self.the()
+        self.assertEqual((c["hoi"], c["lua_chon"], c["de_xuat"], c["them"], c["phu"]), ("Chọn?", ["A", "B"], 0, "vì", ["", ""]))
+        self.assertEqual(self.the(lua_chon=[], phu=["x"])["phu"], [])
+
     def test_file_xem_khong_ton_tai(self):
         self.viet(xem=["Export/Preview/a.mp4"])
         d = tt.doc_cho_duyet(self.da, 0)

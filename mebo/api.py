@@ -8,12 +8,12 @@ import webbrowser
 from pathlib import Path
 from urllib.parse import urlsplit
 
-from . import bo_may, brief, caidat, canh, capnhat, dieuphoi, ghichu, luu, nhac, source, token_dem, trangthai
+from . import bo_may, brief, caidat, canh, capnhat, dieuphoi, ghichu, luu, nhac, song, source, token_dem, trangthai
 
 HAM = {"cau_hinh", "danh_sach", "du_an", "kiem_brief", "dem_source", "tao", "chay", "tam_dung", "tra_loi", "hoi",
        "them_nhac", "dung_nhac", "goi_y_lai", "chua_hop", "chon_phuong_an", "khong_nhac", "lam_lai_nhac",
        "duyet_source", "dua_ve", "them_ghi_chu", "xoa_ghi_chu", "gui_ghi_chu", "doc_chu", "hien_file",
-       "chon_file", "chon_folder", "kiem_tra_may", "ban_moi", "cap_nhat", "tin_ban", "da_xem_ban", "mo_lai", "mo_link", "luu", "cac_moc", "ve_moc", "do_chep", "chep", "huy_chep", "luu_cai_dat", "cho_doi", "toan_man_hinh", "dong_app"}
+       "chon_file", "chon_folder", "kiem_tra_may", "ban_moi", "cap_nhat", "tin_ban", "da_xem_ban", "mo_lai", "mo_link", "luu", "cac_moc", "ve_moc", "do_chep", "chep", "huy_chep", "luu_cai_dat", "dat_bo_cuc", "song", "cho_doi", "toan_man_hinh", "dong_app"}
 GOC = Path(__file__).resolve().parent.parent
 CHU = (".md", ".csv", ".txt")
 
@@ -120,6 +120,9 @@ class Api:
                 "timeline": liet(["Project/PR/*", "Project/DR/*"], (".xml", ".otio", ".prproj")),
                 "ghi_chu": ghichu.tat_ca(da), "hoi_dap": self.dp.hoi_dap(da),
                 "nhat_ky": list(self.dp.nhat_ky.get(ten, []))}
+
+    def song(self, ten: str) -> dict:
+        return song.doc(self._du_an(ten), Path(self.cd["thu_vien"]))
 
     def kiem_brief(self, b: dict) -> list[str]:
         return brief.thieu(b)
@@ -297,10 +300,17 @@ class Api:
             raise LoiApi("Link này không mở được")
         webbrowser.open(url)
 
+    def dat_bo_cuc(self, v: str):
+        """Chỉ đổi cách bày màn hình, nên đổi được cả khi AI đang chạy."""
+        if v not in caidat.BO_CUC:
+            raise LoiApi("Bố cục không hợp lệ")
+        self.cd["bo_cuc"] = v
+        caidat.ghi(self._f, self.cd)
+
     def luu_cai_dat(self, cd: dict):
         if self.dp.dang_chay or self.dang_chep:
             raise LoiApi("Chờ Claude làm xong hoặc tạm dừng rồi mới đổi cài đặt")
-        moi = {**self.cd, **{k: str(v).strip() for k, v in cd.items() if k in caidat.MAC_DINH and k != "ngoai"}}
+        moi = {**self.cd, **{k: str(v).strip() for k, v in cd.items() if k in caidat.MAC_DINH and k not in ("ngoai", "bo_cuc")}}
         if moi["bo_may"] not in bo_may.BO_MAY:
             raise LoiApi("AI này chưa được hỗ trợ")
         if moi["che_do"] not in ("tiet_kiem", "chat_luong"):

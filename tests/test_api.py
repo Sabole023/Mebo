@@ -46,6 +46,27 @@ class TestCaiDat(Nen):
         self.assertTrue("Antigravity CLI" in ten and "Quyền chạy lệnh của Antigravity" in ten and "Claude Code" not in ten)
 
 
+class TestBoCuc(Nen):
+    def test_doi_ngay_ca_khi_dang_chay(self):
+        self.assertEqual(self.api.goi("cau_hinh", {})["du_lieu"]["cd"]["bo_cuc"], "rap_phim")
+        goc = self.api.cd["goc"]
+        with self.api.dp._mot_minh():
+            self.assertTrue(self.api.goi("dat_bo_cuc", {"v": "ban_dung"})["ok"])
+        self.assertFalse(self.api.goi("dat_bo_cuc", {"v": "la"})["ok"])
+        d = json.loads((self.t / "caidat.json").read_text(encoding="utf-8"))
+        self.assertEqual((d["bo_cuc"], d["goc"]), ("ban_dung", goc))
+        self.assertEqual(self.api.dp.cd["bo_cuc"], "ban_dung")
+
+    def test_luu_cai_dat_giu_bo_cuc(self):
+        self.api.goi("dat_bo_cuc", {"v": "ban_dung"})
+        cd = {"skill": str(GOC_APP / "quy-trinh/skills/dung-video"), "thu_vien": str(self.t)}
+        self.assertTrue(self.api.goi("luu_cai_dat", {"cd": cd})["ok"])
+        self.assertEqual(self.api.cd["bo_cuc"], "ban_dung")
+
+    def test_song_goi_duoc(self):
+        self.assertEqual(self.api.goi("song", {"ten": self.tao()}), {"ok": True, "du_lieu": {}})
+
+
 class TestPhienBan(Nen):
     def test_bao_ban_moi_mot_lan_va_ghi_o_may_nay(self):
         (self.t / "ban-da-xem.txt").write_text("0.0.1", encoding="utf-8")

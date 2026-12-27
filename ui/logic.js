@@ -1,0 +1,22 @@
+"use strict";
+// Quy tắc thuần, không đụng tới trang, nên kiểm được bằng node (tests/test_logic.py).
+
+// Câu chưa trả lời. Giá trị null nghĩa là người dùng đã bấm Bỏ qua.
+function conHoi(cauHoi, chon) { return cauHoi.filter(c => chon[c.id] !== null && !String(chon[c.id] ?? "").trim()).map(c => c.id); }
+function chonHet(cauHoi, chon) {
+  const thieu = new Set(conHoi(cauHoi, chon));
+  return { ...chon, ...Object.fromEntries(cauHoi.filter(c => thieu.has(c.id) && c.de_xuat !== null).map(c => [c.id, c.lua_chon[c.de_xuat]])) };
+}
+// Mỗi màn đúng một nút đỏ, là việc cần làm tiếp theo.
+function nutChinh({ trang_thai, soHoi, soGhi }) {
+  if (trang_thai === "xong") return soGhi ? { do: "gui_ghi", xam: "mo_ban_cuoi" } : { do: "mo_ban_cuoi", xam: "can_sua" };
+  if (soHoi) return { do: "hoi", xam: "can_sua" };
+  return soGhi ? { do: "gui_ghi", xam: "duyet_khong_sua" } : { do: "duyet", xam: "can_sua" };
+}
+// Hình chồng nằm trên như phần mềm dựng, rồi tới hình chính và các lớp tiếng.
+function tenTrack(lop) {
+  const so = t => +t.slice(1), V = Object.keys(lop).filter(t => t[0] === "V").sort((a, b) => so(b) - so(a)), A = Object.keys(lop).filter(t => t[0] === "A").sort((a, b) => so(a) - so(b));
+  const dai = t => Math.max(0, ...lop[t].map(c => c.dai)), nhac = A.filter(t => t !== "A1").sort((a, b) => dai(b) - dai(a))[0];
+  return [...V, ...A].map(ma => ({ ma, ten: ma === "V1" ? "Hình" : ma[0] === "V" ? (lop[ma].every(c => /^T\d+/i.test(c.file)) ? "Chữ" : "Hình chồng") : ma === "A1" ? "Tiếng thật" : ma === nhac ? "Nhạc" : "Hiệu ứng" }));
+}
+if (typeof module !== "undefined") module.exports = { conHoi, chonHet, nutChinh, tenTrack };

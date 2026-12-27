@@ -83,6 +83,12 @@ class CaiDat(unittest.TestCase):
         caidat.tao_ho_so(self.d)
         self.assertEqual(f.read_text(encoding="utf-8"), "cua toi")
 
+    def test_bo_cuc_la_thi_ve_mac_dinh(self):
+        with tempfile.TemporaryDirectory() as t:
+            f = Path(t) / "c.json"
+            f.write_text('{"goc": "a", "thu_vien": "b", "bo_cuc": "la"}', encoding="utf-8")
+            self.assertEqual(caidat.doc(f)["bo_cuc"], "rap_phim")
+
     def test_ghi_doc_lai(self):
         caidat.ghi(self.f, {"goc": "D:/Phim Huế"})
         self.assertEqual(caidat.doc(self.f)["goc"], "D:/Phim Huế")

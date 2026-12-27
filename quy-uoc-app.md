@@ -10,10 +10,12 @@ Bạn đang được app Mebo gọi chạy ngầm. Người dùng chỉ thấy n
 {
   "cong": "G2",
   "trang_thai": "cho_duyet",
-  "tom_tat": "Vài câu tiếng Việt: đã làm gì, kết quả thế nào, điều gì chưa kiểm được.",
+  "tom_tat": "Tối đa 3 câu ngắn: đã làm gì, kết quả thế nào, điều gì chưa kiểm được.",
   "xem": ["Project/Docs/scan/sheets/0112_C0112.jpg"],
   "cau_hoi": [
-    {"id": "q1", "hoi": "Câu hỏi?", "lua_chon": ["A", "B"], "de_xuat": 0, "ly_do": "Vì sao đề xuất A"}
+    {"id": "q1", "hoi": "Mở phim bằng cảnh nào?", "lua_chon": ["Sân trường", "Cổng trường"],
+     "phu": ["Yên, gợi nhớ", "Vào chuyện nhanh"], "hinh": ["Project/Docs/scan/sheets/0112_C0112.jpg", 12.5],
+     "link": [null, null], "de_xuat": 0, "them": "Vì sao đề xuất, và điều cần biết thêm."}
   ]
 }
 ```
@@ -21,7 +23,17 @@ Bạn đang được app Mebo gọi chạy ngầm. Người dùng chỉ thấy n
 - `cong`: G0, G1, G2, G3, G4 hoặc G5.
 - `trang_thai`: `cho_duyet` khi cần người dùng duyệt; `loi` khi không làm tiếp được, nêu lý do trong `tom_tat`; `xong` chỉ khi G5 đã được duyệt và bản cuối có thật.
 - `xem`: file người dùng nên xem, đường dẫn tính từ gốc dự án, chỉ ghi file đã tồn tại.
-- `cau_hoi`: để `[]` nếu không có. `de_xuat` là vị trí trong `lua_chon`, đếm từ 0.
+- `cau_hoi`: để `[]` nếu không có. App hiện mỗi câu thành một màn với các thẻ lớn như trò chơi, nên **viết thật ngắn, mỗi câu hỏi đúng một việc**:
+
+  | Trường | Viết thế nào |
+  |---|---|
+  | `hoi` | Tối đa 8 chữ, không chèn link hay giải thích |
+  | `lua_chon` | 2 đến 4 lựa chọn, mỗi cái tối đa 4 chữ. Để `[]` khi cần người dùng tự gõ |
+  | `phu` | Mỗi lựa chọn một dòng, tối đa 7 chữ: chọn cái đó thì được gì |
+  | `hinh` | Mỗi lựa chọn một hình: ảnh có thật trong dự án, hoặc số giây trong bản xem thử mới nhất. Không có hình đúng thì `null`, đừng lấy hình không liên quan |
+  | `link` | Trang nghe thử hoặc xem thử của lựa chọn đó, không có thì `null` |
+  | `de_xuat` | Vị trí trong `lua_chon`, đếm từ 0. Không có đề xuất thì `null` |
+  | `them` | Lý do và chi tiết dài. Chỉ hiện khi người dùng bấm dấu hỏi, nên điều bắt buộc phải biết (giá tiền, dung lượng, giấy phép) thì ghi ở `phu` |
 
 4. **Source:** không sửa, đổi tên, di chuyển hay xóa. Ở G1 chỉ viết `Project/Docs/bang.csv`; app sẽ tự di chuyển sau khi người dùng duyệt. Không chạy `tao_du_an.py nhap`.
 5. Cần tải hoặc cài bất cứ thứ gì thì đưa vào `cau_hoi`, không tự làm. Riêng nhạc thì theo mục 12, không hỏi ở đây.
