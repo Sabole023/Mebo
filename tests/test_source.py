@@ -6,7 +6,7 @@ from pathlib import Path
 
 from mebo import source as s
 
-SKILL = Path.home() / ".claude/skills/dung-video"
+SKILL = Path(__file__).resolve().parent.parent / "quy-trinh/skills/dung-video"
 
 
 class Source(unittest.TestCase):

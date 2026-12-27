@@ -26,7 +26,7 @@ class DuAn(unittest.TestCase):
     def setUp(self):
         tam = tempfile.TemporaryDirectory()
         self.addCleanup(tam.cleanup)
-        self.goc = Path(tam.name)
+        self.goc = Path(tam.name).resolve()
         self.the1, self.the2 = self.goc / "the1", self.goc / "the2"
         for the, noi_dung in ((self.the1, b"mot"), (self.the2, b"hai")):
             the.mkdir()
