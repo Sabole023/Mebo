@@ -177,18 +177,23 @@ def card(o):  # placeholder (nen dac) hoac title (--alpha)
         ff("-loop", 1, "-framerate", rate(o.fps), "-i", Path(t) / "c.png", "-t", o.sec, *vf, *c, o.out)
     print(o.out)
 
-def beat(o):  # uoc luong nhip: thay doi pho theo thoi gian, roi khop luoi deu
+def nhip(file):  # uoc luong nhip: thay doi pho theo thoi gian, roi khop luoi deu. Tra ve (BPM, giay phach dau, do ro, do dai)
     import numpy as np
-    raw = sp.run(["ffmpeg", "-v", "error", "-nostdin", "-i", o.file, "-ac", "1", "-ar", "11025", "-f", "f32le", "-"], capture_output=True).stdout
+    raw = sp.run(["ffmpeg", "-v", "error", "-nostdin", "-i", str(file), "-ac", "1", "-ar", "11025", "-f", "f32le", "-"], capture_output=True).stdout
     x = np.frombuffer(raw, np.float32); hop = 110; fr = 11025 / hop; n = (len(x) - 1024) // hop
-    if n < fr * 8: sys.exit("LOI: nhac qua ngan de tim nhip")
+    if n < fr * 8: raise ValueError("nhac qua ngan de tim nhip")
     S = np.log1p(50 * np.abs(np.fft.rfft(np.lib.stride_tricks.sliding_window_view(x, 1024)[::hop][:n] * np.hanning(1024), axis=1)))
     e = np.maximum(0, np.diff(S, axis=0)).sum(1); e = np.maximum(0, e - np.convolve(e, np.ones(int(fr)) / int(fr), "same"))
     t = np.arange(len(e)); z = lambda bpm, k: (e * np.exp(-2j * np.pi * k * t * bpm / 60 / fr)).sum()
     score = lambda bpm: (abs(z(bpm, 1)) + .5 * abs(z(bpm, 2))) * np.exp(-.5 * (np.log2(bpm / 110) / .7) ** 2)
     bpm = max(np.arange(60, 180, .1), key=score); bpm = max(np.arange(bpm - .3, bpm + .3, .01), key=score); sc = score(bpm)
     ph = (-np.angle(z(bpm, 1)) / (2 * np.pi) % 1) * fr * 60 / bpm; T = 60 / bpm; t0 = (ph + 1) / fr + 512 / 11025; t0 -= int(t0 / T) * T; dur = len(x) / 11025
-    conf = sc / (e.sum() + 1e-9)
+    return float(bpm), float(t0), float(sc / (e.sum() + 1e-9)), dur
+
+def beat(o):
+    try: bpm, t0, conf, dur = nhip(o.file)
+    except ValueError as e: sys.exit(f"LOI: {e}")
+    T = 60 / bpm
     print(f"~{bpm:.1f} BPM, phach dau {t0:.2f}s, moi phach {T:.3f}s, do ro {conf:.2f} ({'on' if conf > .25 else 'YEU: nghe va kiem tra lai'})")
     print("moc 4 phach:", " ".join(f"{t0 + k * T:.2f}" for k in range(0, int((dur - t0) / T), 4)))
 
@@ -205,7 +210,22 @@ def lut(o):  # chinh nhe trong Rec.709; exposure tinh bang stop, con lai -1..1
                 L.append(" ".join(f"{min(1, max(0, y + (c - y) * (1 + o.sat))):.6f}" for c in x))
     Path(o.out).write_text("\n".join(L) + "\n", encoding="ascii"); print(o.out)
 
-def load(plan, fps):  # plan.csv: track,file,in,out,start,fade,lut,gain,note   (giay; fade = so frame)
+def duong_muc(s):  # cot muc "2:0 2.5:-12": giay tu dau clip va dB cong them vao gain, noi thang giua cac moc
+    d = [tuple(map(float, x.split(":"))) for x in s.split()]
+    if any(len(x) != 2 for x in d) or any(b[0] <= a[0] for a, b in zip(d, d[1:])) or any(abs(v) > 99 for x in d for v in x[1:]): raise ValueError
+    return d
+
+def loc_muc(d):  # bieu thuc cho bo loc volume
+    if not d: return ""
+    x = f"{d[-1][1]}"
+    for (t0, a), (t1, b) in reversed(list(zip(d, d[1:]))): x = f"if(lt(t,{t1}),{a}+(t-{t0})*{(b - a) / (t1 - t0):.6f},{x})"
+    return f",volume=volume='pow(10,if(lt(t,{d[0][0]}),{d[0][1]},{x})/20)':eval=frame"
+
+def loc_tieng(c, fps):  # bo loc cho mot dong tieng, dat dung cho tren phim
+    d = float(c["n"] / fps); f = min(float(c["fade"] / fps) or .02, d / 2)
+    return f"aresample=48000:async=1:first_pts=0,aformat=channel_layouts=stereo,afade=d={f},afade=t=out:st={d - f:.4f}:d={f},volume={c['gain']}dB{loc_muc(c['muc'])},adelay={round(c['at'] / fps * 1000)}:all=1"
+
+def load(plan, fps):  # plan.csv: track,file,in,out,start,fade,lut,gain,note,muc   (giay; fade = so frame)
     base, cache, tracks, err = Path(plan).resolve().parent, {}, {}, []
     fr = lambda s: round(Fraction(str(s)) * fps)
     with open(plan, encoding="utf-8-sig", newline="") as f: rows = list(csv.DictReader(f))
@@ -216,12 +236,14 @@ def load(plan, fps):  # plan.csv: track,file,in,out,start,fade,lut,gain,note   (
         if p not in cache: cache[p] = probe(p)
         d = cache[p]; a, b = fr(r["in"] or 0), fr(r["out"] or d["dur"]); end = int(d["dur"] * fps + Fraction(1, 2))
         if not 0 <= a < b <= end: err.append(f"dong {i}: in/out {a}-{b} ngoai file ({end} frame)")
+        try: muc = duong_muc(r.get("muc") or "")
+        except ValueError: err.append(f"dong {i}: cot muc phai dang 'giay:dB giay:dB', giay tang dan"); muc = []
         at = None
         for t in r["track"].upper().split("+"):
             L = tracks.setdefault(t, []); prev = L[-1] if L else None; tail = prev["at"] + prev["n"] if prev else 0
             if at is None: at = fr(r["start"]) if r.get("start") else tail
             c = dict(p=p, d=d, a=a, n=b - a, at=at, fade=int(r.get("fade") or 0) if t[0] == "V" or "+" not in r["track"] else 0, end=end, row=i,
-                     lut=r.get("lut") and str((base / r["lut"]).resolve()), gain=r.get("gain") or "0", note=r.get("note", ""))
+                     lut=r.get("lut") and str((base / r["lut"]).resolve()), gain=r.get("gain") or "0", note=r.get("note", ""), muc=muc)
             if at < tail: err.append(f"dong {i}: chong len clip truoc tren {t}")
             if t == "V1" and at > tail: print(f"CANH BAO dong {i}: V1 trong {at - tail} frame")
             if t[0] == "V":
@@ -294,9 +316,9 @@ def build(o):
     otio.adapters.write_to_file(tl, str(out.with_suffix(".xml")), adapter_name="fcp_xml")
     dau = next((c["d"] for n, L in tr_all.items() if n[0] == "V" for c in L), dict(w=1920, h=1080)); sua_xml(out.with_suffix(".xml"), (dau["w"], dau["h"]), fps, {"/" + "/".join(where(c["p"]).parts[1:]).lower() for L in tr_all.values() for c in L if not c["d"]["a"]})
     with open(out.with_suffix(".bang.csv"), "w", newline="", encoding="utf-8-sig") as f:  # nhung thu timeline khong mang theo
-        w = csv.writer(f); w.writerow("moc_giay track clip gain_dB fade_frame lut ghi_chu".split())
+        w = csv.writer(f); w.writerow("moc_giay track clip gain_dB fade_frame lut ghi_chu muc".split())
         for name, L in tr_all.items():
-            for c in L: w.writerow([f"{float(c['at'] / fps):.2f}", name, c["p"].name, c["gain"] if name[0] == "A" else "", c["fade"] or "", Path(c["lut"]).name if c["lut"] else "", c["note"]])
+            for c in L: w.writerow([f"{float(c['at'] / fps):.2f}", name, c["p"].name, c["gain"] if name[0] == "A" else "", c["fade"] or "", Path(c["lut"]).name if c["lut"] else "", c["note"], " ".join(f"{t:g}:{v:g}" for t, v in c["muc"]) if name[0] == "A" else ""])
     print("OK", out.with_suffix(".otio"), "+ .xml + .bang.csv |", f"{tl.duration().value / R:.2f}s")
 
 def preview(o, final=None):  # final: tham so hinh cua export, tieng giu nguyen dai dong
@@ -338,8 +360,7 @@ def preview(o, final=None):  # final: tham so hinh cua export, tieng giu nguyen 
                     fc.append(f"[{k}:v]{look(c, f'v{k}')},format=yuva420p,setpts=PTS+{st}/TB[o{k}]".replace("pad=", "format=yuva420p,pad=").replace("(oh-ih)/2,", "(oh-ih)/2:color=black@0,", 1))
                     fc.append(f"[{last}][o{k}]overlay=eof_action=pass[x{k}]"); last = f"x{k}"
                 else:
-                    d = float(c["n"] / fps); f = min(float(c["fade"] / fps) or .02, d / 2)
-                    fc.append(f"[{k}:a]aresample=48000:async=1:first_pts=0,aformat=channel_layouts=stereo,afade=d={f},afade=t=out:st={d - f:.4f}:d={f},volume={c['gain']}dB,adelay={round(c['at'] / fps * 1000)}:all=1[a{k}]"); au.append(f"[a{k}]")
+                    fc.append(f"[{k}:a]{loc_tieng(c, fps)}[a{k}]"); au.append(f"[a{k}]")
                 k += 1
         if au: fc.append("".join(au) + f"amix={len(au)}:normalize=0{'' if final else ',alimiter=limit=0.84:level=0'},apad[a]")
         mp = ["-map", f"[{last}]" if last != "0:v" else last] + (["-map", "[a]", *(["-c:a", "pcm_f32le"] if final else ["-c:a", "aac", "-b:a", "384k"])] if au else [])
