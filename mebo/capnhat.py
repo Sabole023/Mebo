@@ -83,6 +83,8 @@ def cap_nhat(goc: Path, tai=_tai) -> str:
     phien = ds.get(goc / "PHIEN-BAN", b"").decode("utf-8", "replace").strip()
     if not _so(phien):
         raise LoiCapNhat("Gói cập nhật thiếu số phiên bản")
+    if _so(phien) < (_so((goc / "PHIEN-BAN").read_text(encoding="utf-8")) or ()):
+        raise LoiCapNhat(f"Bản {phien} cũ hơn bản đang dùng")
     can = goc / "requirements.txt"
     if can.exists() and ds.get(can, b"").split() != can.read_bytes().split():
         raise LoiCapNhat(f"Bản {phien} cần thêm thư viện mới. Tải bộ cài mới nhất trên trang GitHub của Mebo rồi cài đè lên")

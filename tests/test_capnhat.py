@@ -72,6 +72,12 @@ class CapNhat(unittest.TestCase):
         f.write_text("0.3.0", encoding="utf-8")
         self.assertIsNone(capnhat.tin_ban(self.g, f, "0.3.0"))
 
+    def test_khong_lui_ve_ban_cu(self):
+        z = goi_zip(**{"PHIEN-BAN": "0.0.9", "mebo__a.py": "moi"})
+        with self.assertRaises(capnhat.LoiCapNhat):
+            capnhat.cap_nhat(self.g, self.tai("0.0.9", z))
+        self.assertEqual((self.g / "mebo/a.py").read_text(encoding="utf-8"), "cu")
+
     def test_ban_dang_phat_trien(self):
         (self.g / ".git").mkdir()
         self.assertIsNone(capnhat.ban_moi(self.g, self.tai("9.0.0")))
