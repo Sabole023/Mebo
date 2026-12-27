@@ -2,6 +2,7 @@
 import ctypes
 import sys
 import threading
+import time
 from pathlib import Path
 
 GOC = Path(__file__).resolve().parent
@@ -10,8 +11,16 @@ sys.path[:0] = [str(GOC), str(GOC / "thu-vien")]
 
 def main() -> None:
     k = ctypes.WinDLL("kernel32", use_last_error=True)
-    khoa = k.CreateMutexW(None, False, "BanDung-mot-cua-so")  # giữ tới khi app tắt
-    if ctypes.get_last_error() == 183:
+    k.CreateMutexW.restype, k.CloseHandle.argtypes = ctypes.c_void_p, [ctypes.c_void_p]
+    cho = 40 if "--mo-lai" in sys.argv else 0  # vừa cập nhật xong: chờ cửa sổ cũ đóng hẳn
+    while True:
+        khoa = k.CreateMutexW(None, False, "BanDung-mot-cua-so")  # giữ tới khi app tắt
+        if not (trung := ctypes.get_last_error() == 183) or not cho:
+            break
+        k.CloseHandle(khoa)
+        cho -= 1
+        time.sleep(.5)
+    if trung:
         ctypes.windll.user32.MessageBoxW(None, "Mebo đang mở rồi.", "Mebo", 0x40)
         return
 

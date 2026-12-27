@@ -5,6 +5,10 @@ __pycache__/
 *.tam
 *.hong
 caidat.json
+ban-da-xem.txt
 NHAT-KY.md
 ho-so-nguoi-dung.md
 .env
+# do bộ cài tạo ra khi cài vào chính folder này
+/python/
+/unins*

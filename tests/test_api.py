@@ -46,6 +46,32 @@ class TestCaiDat(Nen):
         self.assertTrue("Antigravity CLI" in ten and "Quyền chạy lệnh của Antigravity" in ten and "Claude Code" not in ten)
 
 
+class TestPhienBan(Nen):
+    def test_bao_ban_moi_mot_lan_va_ghi_o_may_nay(self):
+        (self.t / "ban-da-xem.txt").write_text("0.0.1", encoding="utf-8")
+        t = self.api.goi("tin_ban", {})["du_lieu"]
+        self.assertEqual((t["phien"], t["tu"]), ((GOC_APP / "PHIEN-BAN").read_text(encoding="utf-8").strip(), "0.0.1"))
+        self.assertTrue(self.api.goi("da_xem_ban", {})["ok"])
+        self.assertEqual((self.t / "ban-da-xem.txt").read_text(encoding="utf-8"), t["phien"])
+        self.assertIsNone(self.api.goi("tin_ban", {})["du_lieu"])
+
+    def test_ban_nao_cung_ghi_co_gi_moi(self):
+        self.assertIn(f"\n## {self.api.phien}\n- ", (GOC_APP / "CO-GI-MOI.md").read_text(encoding="utf-8"))
+
+    def test_dang_ban_thi_khong_cap_nhat(self):
+        with self.api.dp._mot_minh(), mock.patch("mebo.capnhat.cap_nhat") as c:
+            self.assertFalse(self.api.goi("cap_nhat", {})["ok"])
+        c.assert_not_called()
+
+    def test_chi_mo_link_web(self):
+        with mock.patch("webbrowser.open") as mo:
+            for x in ("file:///C:/a.exe", "javascript:1", "https://", "https://a" + "@b.vn", "C:\\a.exe", "https://a.vn/ b"):
+                self.assertFalse(self.api.goi("mo_link", {"url": x})["ok"], x)
+            mo.assert_not_called()
+            self.assertTrue(self.api.goi("mo_link", {"url": "https://mixkit.co/a?b=1"})["ok"])
+        mo.assert_called_once_with("https://mixkit.co/a?b=1")
+
+
 class TestApi(Nen):
     def test_loi_la_cau_tieng_viet(self):
         r = self.api.goi("tao", {"b": {}})

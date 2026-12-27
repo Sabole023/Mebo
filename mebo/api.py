@@ -1,14 +1,17 @@
 """Các hàm giao diện được phép gọi. Mọi hàm trả {"ok", "du_lieu" | "loi"}."""
 import subprocess
+import sys
 import threading
 import traceback
+import webbrowser
 from pathlib import Path
+from urllib.parse import urlsplit
 
 from . import bo_may, brief, caidat, canh, capnhat, dieuphoi, ghichu, source, token_dem, trangthai
 
 HAM = {"cau_hinh", "danh_sach", "du_an", "kiem_brief", "dem_source", "tao", "chay", "tam_dung", "tra_loi", "hoi",
        "duyet_source", "dua_ve", "them_ghi_chu", "xoa_ghi_chu", "gui_ghi_chu", "doc_chu", "hien_file",
-       "chon_file", "chon_folder", "kiem_tra_may", "ban_moi", "cap_nhat", "luu_cai_dat", "cho_doi", "dong_app"}
+       "chon_file", "chon_folder", "kiem_tra_may", "ban_moi", "cap_nhat", "tin_ban", "da_xem_ban", "mo_lai", "mo_link", "luu_cai_dat", "cho_doi", "dong_app"}
 GOC = Path(__file__).resolve().parent.parent
 CHU = (".md", ".csv", ".txt")
 
@@ -20,6 +23,8 @@ class LoiApi(Exception):
 class Api:
     def __init__(self, f_cai_dat: Path, tao_lenh=None):
         self._f, self._tao_lenh = Path(f_cai_dat), tao_lenh
+        self._da_xem = self._f.with_name("ban-da-xem.txt")
+        self.phien = (GOC / "PHIEN-BAN").read_text(encoding="utf-8").strip()  # bản đang chạy; file trên đĩa có thể đã mới hơn
         self.cd = caidat.doc(self._f)
         caidat.tao_ho_so(self.cd["skill"])
         self.dp = dieuphoi.DieuPhoi(self.cd, self._doi, tao_lenh)
@@ -77,7 +82,7 @@ class Api:
         return p
 
     def cau_hinh(self) -> dict:
-        return {"truong": brief.TRUONG, "giai_doan": dieuphoi.TEN, "cd": self.cd, "ai": self.dp.bm.GOI}
+        return {"truong": brief.TRUONG, "giai_doan": dieuphoi.TEN, "cd": self.cd, "ai": self.dp.bm.GOI, "phien": self.phien}
 
     def danh_sach(self) -> list[dict]:
         goc = Path(self.cd["goc"])
@@ -191,12 +196,31 @@ class Api:
         return capnhat.ban_moi(GOC)
 
     def cap_nhat(self) -> str:
-        if self.dp.dang_chay:
-            raise LoiApi("Chờ AI làm xong rồi hãy cập nhật")
         try:
-            return capnhat.cap_nhat(GOC)
+            with self.dp._mot_minh():  # không thay file quy trình trong lúc AI đang đọc
+                return capnhat.cap_nhat(GOC)
         except capnhat.LoiCapNhat as e:
             raise LoiApi(str(e)) from None
+
+    def tin_ban(self) -> dict | None:
+        return capnhat.tin_ban(GOC, self._da_xem, self.phien)
+
+    def da_xem_ban(self):
+        self._da_xem.write_text(self.phien, encoding="utf-8")
+
+    def mo_lai(self):
+        if self.dp.dang_chay:
+            raise LoiApi("Chờ AI làm xong rồi hãy mở lại")
+        if self.cua_so:
+            subprocess.Popen([sys.executable, str(GOC / "mebo.pyw"), "--mo-lai"], cwd=GOC)
+            self.dong_app("thoat")
+
+    def mo_link(self, url: str):
+        """Link nằm trong lời AI: chỉ mở trang web, và chỉ khi người dùng bấm."""
+        p = urlsplit(url)
+        if p.scheme not in ("http", "https") or not p.hostname or "@" in p.netloc or any(c.isspace() for c in url):
+            raise LoiApi("Link này không mở được")
+        webbrowser.open(url)
 
     def luu_cai_dat(self, cd: dict):
         if self.dp.dang_chay:

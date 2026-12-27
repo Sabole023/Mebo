@@ -48,10 +48,11 @@ Mẫu này chặn việc nối thêm lệnh khác sau ba lệnh trên. Dù vậy
 
 ## Cập nhật
 
-Khi mở, Mebo hỏi GitHub xem có bản mới không. Có thì hiện nút **Có bản mới**; bấm rồi mở lại app. Cài đặt, hồ sơ và dự án của bạn được giữ nguyên.
+Khi mở và mỗi 3 giờ, Mebo hỏi GitHub xem có bản phát hành mới không. Có thì tự tải về rồi mời bạn mở lại; lần mở sau hiện bảng ghi số phiên bản và những gì đã đổi. Mebo không cập nhật khi AI đang làm việc. Cài đặt, hồ sơ và dự án của bạn được giữ nguyên.
 
 ## An toàn và riêng tư
 
+- **Mỗi máy là riêng.** Dự án, source, cài đặt và hồ sơ nằm trên máy bạn. Mebo không có máy chủ, không tài khoản, không đồng bộ giữa các máy. Bản thân app chỉ ra mạng để hỏi số phiên bản và tải mã mới từ GitHub, không gửi kèm gì về bạn. Đặt folder dự án trong OneDrive hay Google Drive thì chính dịch vụ đó sẽ đồng bộ.
 - **Sao lưu source trước.** Mebo di chuyển source vào dự án sau khi bạn duyệt bảng phân loại, và so dấu vân tay của source trước và sau mỗi lượt AI chạy.
 - Ảnh trích từ video và nội dung brief được gửi tới hãng AI bạn chọn.
 - Gemini API key loại miễn phí: Google có thể dùng và cho người đọc dữ liệu bạn gửi. Đừng dùng với hình người thật.

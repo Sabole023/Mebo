@@ -1,4 +1,6 @@
-"""Cập nhật Mebo từ GitHub, chỉ khi người dùng bấm. Không cần cài Git."""
+"""Cập nhật Mebo từ bản đã phát hành trên GitHub. Không cần cài Git.
+
+Đây là chỗ duy nhất trong Mebo ra mạng: chỉ hỏi số phiên bản và tải mã của app, không gửi gì về máy hay dự án."""
 import io
 import re
 import urllib.request
@@ -6,16 +8,17 @@ import zipfile
 from pathlib import Path
 
 KHO = "Sabole023/Mebo"
-RIENG = {"caidat.json", "NHAT-KY.md", "ho-so-nguoi-dung.md"}
+RIENG = {"caidat.json", "ban-da-xem.txt", "NHAT-KY.md", "ho-so-nguoi-dung.md"}
 
 
 class LoiCapNhat(Exception):
     pass
 
 
-def _tai(url: str) -> bytes:
+def _tai(url: str) -> tuple[str, bytes]:
+    """(địa chỉ sau khi chuyển hướng, nội dung)"""
     with urllib.request.urlopen(url, timeout=20) as r:
-        return r.read(60_000_000)
+        return r.geturl(), r.read(60_000_000)
 
 
 def _so(chu: str) -> tuple | None:
@@ -29,11 +32,34 @@ def ban_moi(goc: Path, tai=_tai) -> str | None:
     if (goc / ".git").exists():
         return None
     try:
-        moi = tai(f"https://raw.githubusercontent.com/{KHO}/main/PHIEN-BAN").decode("utf-8")
+        moi = _moi_nhat(tai)
         co = (goc / "PHIEN-BAN").read_text(encoding="utf-8")
     except (OSError, ValueError):
         return None
-    return moi.strip() if _so(moi) and _so(moi) > (_so(co) or ()) else None
+    return moi if _so(moi) and _so(moi) > (_so(co) or ()) else None
+
+
+def _moi_nhat(tai) -> str:
+    """Bản phát hành mới nhất; trang releases/latest chuyển hướng tới .../tag/v0.4.0."""
+    return tai(f"https://github.com/{KHO}/releases/latest")[0].rpartition("/tag/v")[2]
+
+
+def tin_ban(goc: Path, da_xem: Path, phien: str) -> dict | None:
+    """Có gì mới kể từ bản người dùng đã thấy lần trước; None nếu không có gì để báo."""
+    goc, da_xem = Path(goc), Path(da_xem)
+    tu = da_xem.read_text(encoding="utf-8").strip() if da_xem.exists() else None
+    if tu == phien:
+        return None
+    try:
+        chu = (goc / "CO-GI-MOI.md").read_text(encoding="utf-8")
+    except OSError:
+        chu = ""
+    moi, cu = [], _so(tu or "")
+    for muc in chu.split("\n## ")[1:]:
+        so, _, than = muc.partition("\n")
+        if (n := _so(so)) and n <= _so(phien) and (n > cu if cu else n == _so(phien)):
+            moi += [x[2:].strip() for x in than.splitlines() if x.startswith("- ")]
+    return {"phien": phien, "tu": tu, "moi": moi}
 
 
 def cap_nhat(goc: Path, tai=_tai) -> str:
@@ -41,7 +67,7 @@ def cap_nhat(goc: Path, tai=_tai) -> str:
     if (goc / ".git").exists():
         raise LoiCapNhat("Đây là bản đang phát triển, hãy dùng git pull")
     try:
-        z = zipfile.ZipFile(io.BytesIO(tai(f"https://github.com/{KHO}/archive/refs/heads/main.zip")))
+        z = zipfile.ZipFile(io.BytesIO(tai(f"https://github.com/{KHO}/archive/refs/tags/v{_moi_nhat(tai)}.zip")[1]))
         ds = {}
         for ten in z.namelist():
             trong = ten.partition("/")[2]
@@ -57,6 +83,9 @@ def cap_nhat(goc: Path, tai=_tai) -> str:
     phien = ds.get(goc / "PHIEN-BAN", b"").decode("utf-8", "replace").strip()
     if not _so(phien):
         raise LoiCapNhat("Gói cập nhật thiếu số phiên bản")
+    can = goc / "requirements.txt"
+    if can.exists() and ds.get(can, b"").split() != can.read_bytes().split():
+        raise LoiCapNhat(f"Bản {phien} cần thêm thư viện mới. Tải bộ cài mới nhất trên trang GitHub của Mebo rồi cài đè lên")
     cuoi = ds.pop(goc / "PHIEN-BAN")
     for p, du_lieu in [*ds.items(), (goc / "PHIEN-BAN", cuoi)]:  # số phiên bản ghi sau cùng: dở dang thì bấm lại được
         p.parent.mkdir(parents=True, exist_ok=True)
