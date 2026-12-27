@@ -5,6 +5,8 @@ const MAU = { khoa: "", canh: [], so: 0, phan: 50, ghi: null };
 const laMau = g => g === "G4" && !xem.phim && D.video.length > 0;
 const mauVideo = () => D.trang_thai === "dang_chay" ? "" : video; // đang chạy thì xem kế hoạch AI vừa viết
 
+const chuaMau = () => D.trang_thai === "dang_chay" ? "Chưa chỉnh màu" : "Giữ màu gốc";
+
 function khungMau() {
   if (MAU.ten !== D.ten) Object.assign(MAU, { ten: D.ten, canh: [], so: 0, phan: 50, ghi: null });
   MAU.khoa = "";
@@ -22,7 +24,7 @@ async function taiMau() {
 function chonMau(i) { if (!MAU.canh[i]) return; MAU.so = i; MAU.ghi = null; veMauDai(); veMauLon(); }
 function veMauDai() {
   const dai = $(".mau-dai"), cu = dai.scrollLeft;
-  thay(dai, MAU.canh.map((c, i) => { const a = c.sau || c.truoc, e = h("button", { type: "button", "aria-pressed": String(i === MAU.so), title: c.ten, "aria-label": `Cảnh ${c.so}, ${c.ten}, ${c.da_chinh ? "đã chỉnh màu" : "chưa chỉnh màu"}`, onclick: () => chonMau(i) }, h("b", { class: "so" }, String(c.so)), c.da_chinh && hinh("M5 12.5l4.5 4.5L19 7", "tich"));
+  thay(dai, MAU.canh.map((c, i) => { const a = c.sau || c.truoc, e = h("button", { type: "button", "aria-pressed": String(i === MAU.so), title: c.ten, "aria-label": `Cảnh ${c.so}, ${c.ten}, ${c.da_chinh ? "đã chỉnh màu" : chuaMau().toLowerCase()}`, onclick: () => chonMau(i) }, h("b", { class: "so" }, String(c.so)), c.da_chinh && hinh("M5 12.5l4.5 4.5L19 7", "tich"));
     if (a) e.style.backgroundImage = `url("${media(D.ten, a)}")`; return e; }));
   dai.scrollLeft = cu; $("[aria-pressed=true]", dai)?.scrollIntoView({ block: "nearest", inline: "nearest" });
 }
@@ -38,7 +40,7 @@ function veMauLon() {
     khung.onpointerdown = e => { if (e.button) return; khung.setPointerCapture(e.pointerId); theo(e); }; khung.onpointermove = e => { if (khung.hasPointerCapture(e.pointerId)) theo(e); };
     vach.onkeydown = e => { const d = { ArrowLeft: -5, ArrowRight: 5, Home: -100, End: 100 }[e.key]; if (d) { e.preventDefault(); dat(MAU.phan + d); } };
     dat(MAU.phan); thay(lon, khung);
-  } else thay(lon, h("div", { class: "mau-khung" }, anh(c.truoc || c.sau, c.ten), h("span", { class: "nhan-m trai" }, c.da_chinh ? "Đang lấy hình sau khi chỉnh" : "Chưa chỉnh màu")));
+  } else thay(lon, h("div", { class: "mau-khung" }, anh(c.truoc || c.sau, c.ten), h("span", { class: "nhan-m trai" }, c.da_chinh ? "Đang lấy hình sau khi chỉnh" : chuaMau())));
   const ghiChu = D.ghi_chu.filter(g => !g.da_gui && g.video === video && Math.abs(g.giay - c.giua) < .05);
   if (MAU.ghi !== null) {
     const o = h("input", { type: "text", "aria-label": "Nội dung ghi chú", placeholder: `Cảnh ${c.so} cần sửa gì? Ví dụ: da hơi xanh`, oninput: () => (MAU.ghi = o.value) }), bo = () => { MAU.ghi = null; veMauLon(); }; o.value = MAU.ghi;

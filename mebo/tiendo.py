@@ -9,6 +9,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Callable
 
+from .mau import plan_moi
 from .tep import doc_json, ghi_json
 from .trangthai import APP
 
@@ -99,7 +100,8 @@ def _chinh(o):
     moi, ds = {p.name for p in o.moi("**/*.cube")}, []
     if not moi:
         return None
-    for f in sorted(o.moi(f"{DOCS}/plan*.csv"), key=lambda p: p.stat().st_mtime)[-1:]:
+    if ten := plan_moi(o.da):
+        f = o.da / DOCS / ten
         try:
             with open(f, encoding="utf-8-sig", newline="") as h:
                 ds = [re.split(r"[\\/]", d.get("lut") or "")[-1] for d in csv.DictReader(h) if (d.get("track") or "").upper().startswith("V1")]

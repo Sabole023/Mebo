@@ -65,6 +65,17 @@ class MauTest(unittest.TestCase):
         self.plan(ten="plan-tho.csv")
         self.assertEqual(mau.plan_moi(self.da), "plan0.csv")
 
+    def test_bo_qua_plan_nhap(self):
+        """AI thật hay viết plan vài cảnh để thử màu; lấy nhầm thì dải cảnh nhảy lung tung."""
+        ca = [f"V1+A1,../../Video raw/C{i}.mp4,0,2,,," for i in range(8)]
+        self.plan(*ca)
+        time.sleep(.02)
+        self.plan(*[ca[2].replace(",,,", f",,thu_{x}.cube,") for x in "abcde"], ten="plan-thu-mau.csv")
+        self.assertEqual(mau.plan_moi(self.da), "plan.csv")
+        time.sleep(.02)
+        self.plan(*[x.replace("Video raw/C", "Converted/C").replace(".mp4", ".mov") for x in ca[:7]], ten="plan_Edit_003.csv")  # bỏ một cảnh, đã chuyển đổi: vẫn là phim
+        self.assertEqual(mau.plan_moi(self.da), "plan_Edit_003.csv")
+
 
 if __name__ == "__main__":
     unittest.main()

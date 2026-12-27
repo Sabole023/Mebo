@@ -18,13 +18,19 @@ _AN = subprocess.CREATE_NO_WINDOW
 
 
 def plan_moi(du_an: Path) -> str | None:
-    def luc(p):
+    """Kế hoạch mới nhất của cả phim. AI hay viết thêm plan nháp vài cảnh để thử màu: plan thiếu quá nhiều cảnh so với plan chính thì bỏ qua."""
+    docs, ds = Path(du_an) / DOCS, {}
+    for p in docs.glob("plan*.csv"):
         try:
-            return p.stat().st_mtime
-        except OSError:
-            return 0
-    ds = [p for p in (Path(du_an) / DOCS).glob("plan*.csv") if p.name != "plan-tho.csv"]
-    return max(ds, key=luc).name if ds else None
+            if p.name != "plan-tho.csv":
+                ds[p.name] = (p.stat().st_mtime, {PureWindowsPath(d.get("file") or "").stem.lower() for d in _doc(p) if "V1" in (d.get("track") or "").upper().split("+")})
+        except OSError:  # vừa bị đổi tên
+            pass
+    if not ds:
+        return None
+    chinh = ds["plan.csv"][1] if "plan.csv" in ds else max((c for _, c in ds.values()), key=len)
+    du = {t: luc for t, (luc, c) in ds.items() if len(c & chinh) >= .6 * len(chinh)}
+    return max(du, key=du.get) if du else None
 
 
 def _canh(du_an: Path, plan: str) -> list[dict]:
