@@ -7,17 +7,16 @@
 <link rel="stylesheet" href="app.css">
 </head>
 <body>
-<nav id="ben" aria-label="Dự án">
-  <button id="nut-moi" class="chinh" type="button">Dự án mới</button>
-  <div id="ds-du-an"></div>
-  <div id="ben-duoi">
-    <div id="han-muc"></div>
-    <button id="nut-cai-dat" class="phang" type="button">Cài đặt</button>
-  </div>
-</nav>
+<header>
+  <div id="trai"><button id="hieu" type="button" aria-label="Mebo, về danh sách dự án">mebo<i></i></button><span id="ten"></span></div>
+  <nav id="buoc" aria-label="Các bước"></nav>
+  <div id="phai"><span id="han-muc"></span><button id="nut-cai-dat" class="phang" type="button">Cài đặt</button></div>
+</header>
 <main id="chinh" tabindex="-1"></main>
+<div id="giai" role="tooltip" hidden></div>
 <div id="bao" role="status" aria-live="polite"></div>
 <dialog id="hop"></dialog>
+<dialog id="chat"></dialog>
 <script src="app.js"></script>
 </body>
 </html>

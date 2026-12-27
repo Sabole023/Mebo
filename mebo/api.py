@@ -4,7 +4,7 @@ import threading
 import traceback
 from pathlib import Path
 
-from . import bo_may, brief, caidat, capnhat, dieuphoi, ghichu, source, token_dem, trangthai
+from . import bo_may, brief, caidat, canh, capnhat, dieuphoi, ghichu, source, token_dem, trangthai
 
 HAM = {"cau_hinh", "danh_sach", "du_an", "kiem_brief", "dem_source", "tao", "chay", "tam_dung", "tra_loi", "hoi",
        "duyet_source", "dua_ve", "them_ghi_chu", "xoa_ghi_chu", "gui_ghi_chu", "doc_chu", "hien_file",
@@ -83,7 +83,9 @@ class Api:
         goc = Path(self.cd["goc"])
         if not goc.is_dir():
             raise LoiApi(f"Không thấy ổ gốc dự án {goc}. Kiểm tra trong Cài đặt")
-        return trangthai.danh_sach(goc)
+        def anh(p):
+            return next((f.relative_to(p).as_posix() for f in sorted((p / "Project/Docs/scan/sheets").glob("*.jpg"))), None)
+        return [{**d, "ten_goi": self.dp.brief(goc / d["ten"]).get("ten") or d["ten"], "anh": anh(goc / d["ten"])} for d in trangthai.danh_sach(goc)]
 
     def du_an(self, ten: str) -> dict:
         da, b = self._du_an(ten), None
@@ -98,7 +100,11 @@ class Api:
                 bang = source.xem_bang(da, b.get("source") or [])
             except source.LoiSource as e:
                 bang = {"loi": str(e)}
+        dang_hoi = t["trang_thai"] == "dang_chay" and t["truoc"] is not None
+        if dang_hoi:  # đang trả lời câu hỏi thì màn hình vẫn ở bước cũ
+            t["trang_thai"] = t["truoc"]
         return {**{k: t[k] for k in ("giai_doan", "trang_thai", "thong_bao", "ket_qua", "muc_duyet", "luot_bat_dau")},
+                "dang_hoi": dang_hoi, "canh": canh.kho(da), "dai": canh.dai(da),
                 "ten": ten, "brief": b, "bang": bang, "token": token_dem.bang(da), "da_di_chuyen": bool(source._nhat_ky(da)),
                 "di_chuyen_du": source.da_di_chuyen(da) if (da / "Project/Docs/bang.csv").exists() else False,
                 "video": liet(["Export/Preview/*", "Export/Final/*"], (".mp4",)),
@@ -150,8 +156,8 @@ class Api:
         ghichu.xoa(self._du_an(ten), id)
         self._doi()
 
-    def gui_ghi_chu(self, ten: str):
-        self.dp.gui_ghi_chu(self._du_an(ten))
+    def gui_ghi_chu(self, ten: str, tra_loi: dict | None = None, them: str = ""):
+        self.dp.gui_ghi_chu(self._du_an(ten), tra_loi, them)
 
     # --- File ---
     def doc_chu(self, ten: str, duong_dan: str) -> str:

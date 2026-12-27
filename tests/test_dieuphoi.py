@@ -291,6 +291,15 @@ class Vong(unittest.TestCase):
         self.assertEqual((t["trang_thai"], t["giai_doan"], t["ket_qua"]["tom_tat"]), ("cho_duyet", "G0", "Xong G0"))
         self.assertEqual([x["ai"] for x in self.dp.hoi_dap(self.da)], ["ban", "claude"])
 
+    def test_ghi_chu_kem_tra_loi(self):
+        self.chay()
+        ghichu.them(self.da, "Export/Preview/a.mp4", 1, "đổi cảnh")
+        self.dp.gui_ghi_chu(self.da, {"q1": "B"}, " nhanh hơn ")
+        self.dp.cho()
+        nhan = self.nhan()[-1]["nhan"]
+        for chu in ("đổi cảnh", "Chọn? → B", "Lời nhắn thêm: nhanh hơn"):
+            self.assertIn(chu, nhan)
+
     def test_ghi_chu(self):
         self.chay()
         ghichu.them(self.da, "Export/Preview/a.mp4", 42.5, "đổi cảnh")

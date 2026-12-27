@@ -68,6 +68,17 @@ class TestApi(Nen):
         d = self.api.goi("du_an", {"ten": self.tao()})["du_lieu"]
         self.assertEqual((d["trang_thai"], d["giai_doan"], d["video"], d["brief"]["ten"]), ("moi", "G0", [], "Huế"))
 
+    def test_du_lieu_cho_giao_dien(self):
+        ten = self.tao()
+        x = self.api.goi("danh_sach", {})["du_lieu"][0]
+        self.assertEqual((x["ten"], x["ten_goi"], x["anh"]), (ten, "Huế", None))
+        d = self.api.goi("du_an", {"ten": ten})["du_lieu"]
+        self.assertEqual((d["canh"], d["dai"], d["dang_hoi"]), ([], None, False))
+        da = self.goc / ten
+        trangthai.ghi(da, {**trangthai.doc(da), "trang_thai": "dang_chay", "truoc": "cho_duyet"})
+        d = self.api.goi("du_an", {"ten": ten})["du_lieu"]
+        self.assertEqual((d["trang_thai"], d["dang_hoi"]), ("cho_duyet", True))
+
     def test_doc_chu_chi_trong_du_an(self):
         ten = self.tao()
         self.assertIn("Brief: Huế", self.api.goi("doc_chu", {"ten": ten, "duong_dan": "Project/Docs/brief.md"})["du_lieu"])
@@ -151,6 +162,10 @@ class TestMayPhat(Nen):
 
     def test_goi_ham_thieu_dau_hieu(self):
         self.assertEqual(self.goi(f"/{self.ma}/api/danh_sach", "POST", b"{}")[0].status, 403)
+
+    def test_co_font(self):
+        r = self.goi(f"/{self.ma}/ui/font/BeVietnamPro-Regular.ttf")[0]
+        self.assertEqual((r.status, r.headers["Content-Type"]), (200, "font/ttf"))
 
     def test_trang_co_chinh_sach_noi_dung(self):
         r, b = self.goi(f"/{self.ma}/ui/index.html")

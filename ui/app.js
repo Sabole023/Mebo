@@ -37,15 +37,36 @@ const nut = (chu, viec, lop = "") => h("button", { type: "button", class: lop, o
   try { await viec(e); } finally { n.disabled = false; }
 } }, chu);
 
-const TT = { moi: "Chưa bắt đầu", dang_chay: "Đang chạy", cho_duyet: "Chờ bạn duyệt", tam_dung: "Tạm dừng", loi: "Có lỗi", xong: "Xong" };
+const TT = { moi: "Chưa bắt đầu", dang_chay: "Đang chạy", cho_duyet: "Cần bạn duyệt", tam_dung: "Tạm dừng", loi: "Có lỗi", xong: "Đã xong" };
+const BUOC = { G0: "Brief", G1: "Phân loại", G2: "Đủ cảnh", G3: "Dựng", G4: "Màu", G5: "Xuất" };
+const DANG = { G0: "Đang đọc brief", G1: "Đang phân loại source", G2: "Đang kiểm đủ cảnh", G3: "Đang dựng", G4: "Đang chỉnh màu", G5: "Đang xuất video" };
+const XEM = { G0: "Xem lại kế hoạch", G1: "Xem lại phân loại", G2: "Xem cảnh còn thiếu", G3: "Xem bản dựng", G4: "Xem màu", G5: "Xem bản cuối" };
+const DUYET = { G0: "Duyệt kế hoạch", G1: "Duyệt phân loại", G2: "Duyệt, bắt đầu dựng", G3: "Duyệt bản dựng", G4: "Duyệt màu", G5: "Duyệt bản cuối" };
 const gb = n => n >= 1e9 ? (n / 1e9).toFixed(1).replace(".", ",") + " GB" : Math.max(n / 1e6, 0.1).toFixed(1).replace(".", ",") + " MB";
-const ngat = t => t.split("_").flatMap((x, i) => (i ? ["_", h("wbr"), x] : [x])); // xuống dòng ở dấu gạch dưới
+const so = n => n.toLocaleString("vi-VN", { maximumFractionDigits: 2 });
 const tenFile = p => p.split(/[\\/]/).pop();
-const moc = s => { const t = Math.round(s * 10), g = Math.floor(t / 36000), p = Math.floor(t / 600) % 60, d = t % 600;
-  return (g ? `${g}:${String(p).padStart(2, "0")}` : p) + `:${String(Math.floor(d / 10)).padStart(2, "0")}.${d % 10}`; };
+const phut = s => { const t = Math.max(0, Math.floor(s || 0)), g = Math.floor(t / 3600), p = Math.floor(t / 60) % 60;
+  return (g ? `${g}:${String(p).padStart(2, "0")}` : p) + `:${String(t % 60).padStart(2, "0")}`; };
 const media = (ten, p) => `../du-an/${encodeURIComponent(ten)}/${p.split("/").map(encodeURIComponent).join("/")}`;
+const nen = (e, ten, p) => { if (p) e.style.backgroundImage = `url("${media(ten, p)}")`; return e; }; // ảnh quét là lưới 3x3, CSS lấy ô giữa
 
-let CH, xem = { trang: "trong" }, dangChay = null;
+let CH, xem = { trang: "dau" }, dangChay = null, hanMuc = null, D = null;
+
+// ---------- Dấu hỏi ----------
+const giai = $("#giai");
+const hoi = (chu, nhan = "Giải thích") => h("button", { type: "button", class: "hoi", "aria-label": nhan, "aria-description": chu, "data-g": chu });
+const kem = (chu, d) => { const i = chu.lastIndexOf(" ") + 1; return [chu.slice(0, i), h("span", { class: "lien" }, chu.slice(i), d)]; };
+function hienGiai(b) {
+  giai.textContent = b.dataset.g;
+  (b.closest("dialog") || document.body).append(giai); // hộp thoại nằm trên mọi thứ khác, nên phải đưa vào trong nó
+  giai.hidden = false;
+  const r = b.getBoundingClientRect(), g = giai.getBoundingClientRect();
+  giai.style.left = Math.max(8, Math.min(innerWidth - g.width - 8, r.left + r.width / 2 - g.width / 2)) + "px";
+  giai.style.top = (r.bottom + g.height + 8 > innerHeight ? r.top - g.height - 6 : r.bottom + 6) + "px";
+}
+for (const [s, bat] of [["pointerover", true], ["focusin", true], ["pointerout", false], ["focusout", false], ["scroll", false]])
+  document.addEventListener(s, e => { const b = e.target.closest?.(".hoi"); if (bat && b) hienGiai(b); else if (!bat) giai.hidden = true; }, true);
+document.addEventListener("click", e => { const b = e.target.closest?.(".hoi"); if (b) { e.preventDefault(); hienGiai(b); } });
 
 function hop(tieu_de, than, ...nutBam) {
   const d = $("#hop");
@@ -53,309 +74,395 @@ function hop(tieu_de, than, ...nutBam) {
     const dong = v => { d.close(); xong(v); };
     d.oncancel = e => { e.preventDefault(); dong(null); };
     thay(d, h("h2", {}, tieu_de), than,
-      h("div", { class: "nut" }, nutBam.map(([chu, v, lop]) => h("button", { type: "button", class: lop || "", onclick: () => dong(v) }, chu))));
+      h("div", { class: "hang" }, nutBam.map(([chu, v, lop]) => h("button", { type: "button", class: lop || "", onclick: () => dong(v) }, chu))));
     if (d.open) d.close();
     d.showModal();
   });
 }
 
-// ---------- Thanh bên ----------
-async function veBen() {
-  let ds;
-  try { ds = await goiThang("danh_sach"); } catch (e) { thay($("#ds-du-an"), h("p", { class: "phu" }, e.message)); return; }
-  thay($("#ds-du-an"), ds.length ? ds.map(d => h("button", { type: "button", class: "muc", "aria-current": String(xem.ten === d.ten), onclick: () => moDuAn(d.ten) },
-    h("b", {}, ngat(d.ten)),
-    h("small", { class: d.trong_app ? "tt-" + d.trang_thai : "" }, d.trong_app ? `${TT[d.trang_thai]}${d.trang_thai === "xong" || d.trang_thai === "moi" ? "" : ": " + CH.giai_doan[d.giai_doan]}` : "Không tạo từ app"))) :
-    h("p", { class: "phu" }, "Chưa có dự án nào"));
+// ---------- Thanh trên ----------
+function veTren() {
+  const da = xem.trang === "du_an" && D;
+  $("#ten").textContent = da ? D.brief.ten || D.ten : ""; $("#ten").title = da ? D.ten : "";
+  const i = da ? +D.giai_doan[1] : -1, xong = da && D.trang_thai === "xong";
+  thay($("#buoc"), da ? Object.entries(BUOC).map(([g, chu], n) => {
+    if (!n && i) return null; // Brief chỉ hiện khi đang ở bước đó
+    const qua = xong || n < i;
+    return h("button", { type: "button", class: qua ? "xong" : n === i ? "dang" : "", disabled: !qua && n !== i, "aria-current": n === i ? "step" : null,
+      "aria-pressed": qua ? String(xem.buoc === g) : null, title: qua ? "Xem lại bước này" : null, onclick: () => { xem.buoc = n === i && !xong ? null : g; khoa = {}; veDuAn(); } }, chu);
+  }) : []);
+  const v = hanMuc?.five_hour, t = hanMuc?.seven_day, con = x => `${Math.max(0, Math.round(100 - x.utilization * 100))}%`;
+  const giaiThich = [v && `Hạn mức AI còn lại trong 5 giờ này${t ? `. Tuần này còn ${con(t)}` : ""}.`, da && chuToken(D.token)].filter(Boolean).join("\n");
+  thay($("#han-muc"), v ? `AI còn ${con(v)}` : giaiThich && "Token", giaiThich && hoi(giaiThich, "Hạn mức và token"));
 }
-function veHanMuc(m) {
-  const v = m && m.five_hour;
-  $("#han-muc").textContent = v ? `Hạn mức ${CH.ai} 5 giờ: đã dùng ${Math.round(v.utilization * 100)}%` : "";
+function chuToken(t) {
+  const x = t.tong, n = x.moi + x.ghi_cache + x.doc_cache + x.ra;
+  return n ? `Dự án đã dùng ${so(Math.round(n / 1000))} nghìn token` + (x.usd ? `, bằng khoảng ${so(x.usd)} USD theo giá API` : "") + ". Gói tháng thì không bị trừ số tiền này." : "";
+}
+
+// ---------- Danh sách dự án ----------
+async function trangDau() { xem = { trang: "dau" }; D = null; veTren(); await veDanhSach(true); }
+async function veDanhSach(moi = false) {
+  let ds, loi;
+  try { ds = await goiThang("danh_sach"); } catch (e) { loi = e.message; ds = []; }
+  if (xem.trang !== "dau") return;
+  const k = JSON.stringify([ds, loi]);
+  if (!moi && xem.khoa === k) return;
+  xem.khoa = k;
+  const cho = d => ["cho_duyet", "loi", "tam_dung"].includes(d.trang_thai);
+  thay($("#chinh"), h("div", { class: "giua" }, h("div", { class: "rong" },
+    h("div", { class: "dau" }, h("h1", {}, "Dự án"), h("button", { type: "button", class: "chinh", onclick: trangMoi }, "Dự án mới")),
+    loi && h("p", { class: "loi" }, loi),
+    !loi && !ds.length && h("p", { class: "mo" }, "Chưa có dự án nào."),
+    ds.map(d => h("button", { type: "button", class: "da", title: d.ten, onclick: () => moDuAn(d.ten) }, nen(h("div", { class: "anh" }), d.ten, d.anh),
+      h("b", {}, d.ten_goi), h("span", { class: d.trong_app && cho(d) ? "cho" : "" }, d.trong_app ? TT[d.trang_thai] : "Tạo ngoài app"))))));
 }
 
 // ---------- Dự án mới ----------
-const GOI_Y = {
-  the_loai: ["Vlog", "Recap", "MV", "Quảng cáo", "Social ngắn", "Phỏng vấn", "Sự kiện", "Animation"],
-  noi_dang: ["TikTok", "YouTube", "YouTube Shorts", "Facebook", "Instagram Reels"], ty_le: ["16:9", "9:16", "1:1", "4:5"],
-  thoi_luong: ["15 giây", "30 giây", "60 giây", "3 phút", "10 phút"], ngon_ngu: ["Tiếng Việt", "Tiếng Anh"],
-  phu_de: ["Không cần", "Tiếng Việt", "Tiếng Việt và tiếng Anh"],
+const KHAC = Symbol("khác"), AI = "de_xuat";
+const CHIP = {
+  the_loai: [["Vlog"], ["MV"], ["Recap"], ["Quảng cáo"], [AI, "AI chọn"], [KHAC, "Khác"]],
+  noi_dang: [["TikTok"], ["YouTube"], ["Facebook"], [AI, "AI chọn"], [KHAC, "Khác"]],
+  thoi_luong: [["30 giây"], ["60 giây", "1 phút"], ["3 phút"], [AI, "AI chọn"], [KHAC, "Khác"]],
+  phan_mem: [["Premiere"], ["DaVinci Resolve", "DaVinci"]],
+  thuong_mai: [[false, "Cá nhân"], [true, "Kiếm tiền"]],
+  ty_le: [[AI, "Theo nơi đăng"], ["9:16"], ["16:9"], ["1:1"], ["4:5"]],
+  muc_duyet: [[6, "Từng bước"], [3, "Ba lần"]],
+  da_sao_luu: [[false, "Chưa"], [true, "Rồi"]],
+  phu_de: [["Không cần", "Không"], ["Tiếng Việt"], ["Tiếng Việt và tiếng Anh", "Việt và Anh"], [AI, "AI chọn"]],
 };
-const CHON = { phan_mem: [["Premiere", "Premiere"], ["DaVinci Resolve", "DaVinci Resolve"]],
-  muc_duyet: [[6, "Đủ 6 chốt"], [3, "Nhanh 3 chốt"]], da_sao_luu: [[true, "Đã có"], [false, "Chưa có"]],
-  thuong_mai: [[false, "Chỉ cá nhân"], [true, "Có thu tiền hoặc quảng cáo"]] };
-const DAI = new Set(["muc_dich", "bat_buoc_co", "khong_duoc_co", "ghi_chu"]);
-const FILE = new Set(["kich_ban", "voice", "nhac", "logo"]);
-const GHI = { muc_duyet: "3 chốt chỉ dừng ở phân loại source, bản dựng và bản cuối. Di chuyển source luôn chờ bạn duyệt.",
-  thuong_mai: "Quyết định font và tài sản nào được phép dùng.", ten: "App tự thêm số thứ tự và ngày vào tên folder.",
-  may_quay: "Ví dụ: Sony A7 IV, S-Log3. Không rõ thì để AI đề xuất." };
-let nhap = { muc_duyet: 6, source: [] }, demCu = null;
+const NHAN = { ten: "Tên", the_loai: "Kiểu video", noi_dang: "Đăng ở", thoi_luong: "Độ dài", phan_mem: "Mở bằng", thuong_mai: "Dùng để", ty_le: "Khung hình",
+  muc_duyet: "Số lần duyệt", da_sao_luu: "Đã sao lưu source", phu_de: "Phụ đề", bat_buoc_co: "Bắt buộc có", khong_duoc_co: "Không được có", muc_dich: "Cho ai xem", cam_xuc: "Cảm xúc",
+  may_quay: "Máy quay", source: "Source" };
+const GHI = {
+  phan_mem: "Mebo xuất timeline để bạn mở và sửa tiếp trong phần mềm này.",
+  thuong_mai: "Có kiếm tiền hoặc quảng cáo thì Mebo không dùng nhạc, font và hiệu ứng chỉ cho phép dùng cá nhân.",
+  muc_duyet: "Từng bước: dừng ở cả 6 bước. Ba lần: chỉ dừng ở phân loại, bản dựng và bản cuối.",
+  da_sao_luu: "Mebo di chuyển source vào folder dự án sau khi bạn duyệt phân loại. Nên có một bản sao ở ổ khác.",
+  may_quay: "Ví dụ: Sony A7 IV, S-Log3. Không rõ thì bỏ trống.",
+  khong_duoc_co: "Người hoặc cảnh không được xuất hiện trong video.",
+};
+const CHINH = ["ten", "the_loai", "noi_dang", "thoi_luong", "phan_mem", "thuong_mai"];
+const DAI = new Set(["ghi_chu", "bat_buoc_co", "khong_duoc_co"]), FILE = new Set(["kich_ban", "voice", "nhac", "logo"]);
+const khung = noi => noi === "TikTok" ? "9:16" : noi === "YouTube" ? "16:9" : AI;
+const briefMoi = () => ({ source: [], the_loai: AI, noi_dang: AI, thoi_luong: AI, ty_le: AI, muc_duyet: 6, da_sao_luu: false });
+let nhap = briefMoi(), them = () => {};
 
 function trangMoi() {
-  xem = { trang: "moi" }; veBen();
-  const thieu = h("div", { class: "the thieu" });
-  const kiem = async () => {
-    const t = await goi("kiem_brief", { b: nhap });
-    if (t === undefined) return;
-    const nhan = Object.fromEntries(CH.truong.flatMap(([, ds]) => ds.map(([k, n]) => [k, n])));
-    thay(thieu, h("h2", {}, t.length ? "Còn thiếu" : "Đã đủ thông tin"),
-      t.length ? h("ul", {}, t.map(k => h("li", {}, h("button", { type: "button", onclick: () => {
-        const o = $(`[data-truong="${k}"]`); o.scrollIntoView({ block: "center" }); $("input:not(:disabled), textarea, button", o)?.focus();
-      } }, nhan[k])))) : h("p", { class: "phu" }, `${CH.ai} sẽ đọc brief trước, rồi hỏi lại nếu cần.`),
-      Object.assign(nut("Bắt đầu dựng", batDau, "chinh"), { disabled: t.length > 0 }));
+  xem = { trang: "moi" }; D = null; veTren();
+  const truong = Object.fromEntries(CH.truong.flatMap(([, ds]) => ds.map(t => [t[0], t])));
+  const thieu = h("p", { class: "mo" });
+  const gui = () => { // mục bỏ trống mà AI được chọn thì ghi rõ là để AI đề xuất
+    const b = { ...nhap };
+    for (const [k, , , deXuat] of Object.values(truong)) if (deXuat && !String(b[k] ?? "").trim()) b[k] = AI;
+    if (b.ty_le === AI) b.ty_le = khung(b.noi_dang);
+    return b;
   };
-  const batDau = async () => {
-    const ten = await goi("tao", { b: nhap });
+  const batDau = nut("Bắt đầu", async () => {
+    const ten = await goi("tao", { b: gui() });
     if (ten === undefined) return;
-    nhap = { muc_duyet: 6, source: [] }; demCu = null;
+    nhap = briefMoi();
     await goi("chay", { ten });
     moDuAn(ten);
+  }, "chinh");
+  const kiem = async () => {
+    const t = await goi("kiem_brief", { b: gui() });
+    if (!t) return;
+    batDau.disabled = t.length > 0;
+    thieu.textContent = t.length ? "Còn thiếu: " + t.map(k => NHAN[k] || truong[k][1]).join(", ") : "";
   };
-  thay($("#chinh"), h("div", { class: "khung" },
-    h("div", { class: "dau" }, h("div", {}, h("h1", {}, "Dự án mới"), h("p", { class: "phu" }, `Mục có dấu * là bắt buộc. Mục nào chưa rõ thì để ${CH.ai} đề xuất.`))),
-    h("div", { class: "form" },
-      h("div", {}, CH.truong.map(([nhom, ds]) => h("section", { class: "the" }, h("h2", {}, nhom),
-        h("div", { class: nhom === "Đầu ra" ? "hai" : "" }, ds.map(t => oNhap(t, kiem)))))),
-      thieu)));
-  kiem(); $("#chinh").scrollTop = 0;
+  const phu = Object.keys(truong).filter(k => !CHINH.includes(k) && k !== "source");
+  thay($("#chinh"), h("div", { class: "giua" }, h("div", { class: "form" }, h("h1", {}, "Dự án mới"), oSource(kiem), CHINH.map(k => oNhap(truong[k], kiem)),
+    h("details", {}, h("summary", {}, "Thêm yêu cầu"), h("div", {}, phu.map(k => oNhap(truong[k], kiem)))), batDau, thieu)));
+  kiem();
 }
-function oNhap([k, nhan, batBuoc, deXuat], kiem) {
-  const id = "o-" + k, dat = v => { nhap[k] = v; kiem(); };
+function oNhap([k, nhanGoc, , deXuat], kiem) {
+  const id = "o-" + k, nhan = NHAN[k] || nhanGoc, dat = v => { nhap[k] = v; kiem(); };
   let than, o;
-  if (k === "source") than = oSource(kiem);
-  else if (CHON[k]) than = h("div", { class: "chon", role: "radiogroup", "aria-label": nhan }, CHON[k].map(([v, chu]) =>
-    h("label", {}, h("input", { type: "radio", name: id, checked: nhap[k] === v, onchange: () => dat(v) }), chu)));
-  else {
-    const gt = nhap[k] === "de_xuat" ? "" : nhap[k] ?? "";
+  if (CHIP[k]) {
+    const san = CHIP[k].some(([v]) => v === nhap[k]) || nhap[k] === undefined;
+    const khac = CHIP[k].some(([v]) => v === KHAC) && h("input", { type: "text", "aria-label": nhan + " khác", placeholder: "Ghi rõ", hidden: san, oninput: e => dat(e.target.value) });
+    if (khac && !san) khac.value = nhap[k];
+    than = h("div", { class: "chip", role: "radiogroup", "aria-label": nhan }, CHIP[k].map(([v, chu]) => h("label", {}, h("input", { type: "radio", name: id,
+      checked: v === KHAC ? !san : nhap[k] === v, onchange: () => { if (khac) khac.hidden = v !== KHAC; if (v === KHAC) { dat(khac.value); khac.focus(); } else dat(v); } }), chu ?? v)), khac);
+  } else {
     let doi; const tre = e => { nhap[k] = e.target.value; clearTimeout(doi); doi = setTimeout(kiem, 250); };
-    o = DAI.has(k) ? h("textarea", { id, oninput: tre }) : h("input", { id, type: "text", autocomplete: "off", oninput: tre, list: GOI_Y[k] ? "gy-" + k : null });
-    o.value = gt; o.disabled = nhap[k] === "de_xuat";
-    than = [FILE.has(k) ? h("div", { class: "co-nut" }, o, nut("Chọn file", async () => {
-      const f = await goi("chon_file", { nhieu: false });
-      if (f?.length) { o.value = f[0]; o.disabled = false; const dx = $(`[data-truong="${k}"] .de-xuat input`); if (dx) dx.checked = false; dat(f[0]); }
-    })) : o, GOI_Y[k] && h("datalist", { id: "gy-" + k }, GOI_Y[k].map(v => h("option", { value: v })))];
+    o = h(DAI.has(k) ? "textarea" : "input", { id, type: DAI.has(k) ? null : "text", autocomplete: "off", placeholder: deXuat ? "Bỏ trống thì AI đề xuất" : null, oninput: tre });
+    o.value = nhap[k] ?? "";
+    than = FILE.has(k) ? h("div", { class: "co-nut" }, o, nut("Chọn", async () => { const f = await goi("chon_file", { nhieu: false }); if (f?.length) { o.value = f[0]; dat(f[0]); } })) : o;
   }
-  const dx = deXuat && h("label", { class: "de-xuat" }, h("input", { type: "checkbox", checked: nhap[k] === "de_xuat", onchange: e => {
-    o.disabled = e.target.checked; dat(e.target.checked ? "de_xuat" : o.value);
-  } }), `Để ${CH.ai} đề xuất`);
-  const chu = h("span", {}, nhan, batBuoc && h("span", { class: "sao" }, " *"));
-  return h("div", { class: "truong", "data-truong": k },
-    h("div", { class: "nhan" }, o ? h("label", { for: id }, chu) : chu, dx), than, GHI[k] && h("div", { class: "phu" }, GHI[k]));
+  return h("div", { class: "o" }, h("div", { class: "nhan" }, o ? h("label", { for: id }, nhan) : nhan, GHI[k] && hoi(GHI[k], nhan)), than);
 }
 function oSource(kiem) {
-  const ds = h("ul", { class: "ds-file" }), tin = h("div", { class: "phu" });
+  const ds = h("ul", { class: "ds-file" }), tin = h("p", { class: "mo" });
   const ve = async () => {
     thay(ds, nhap.source.map(p => h("li", {}, h("span", {}, p), nut("Bỏ", () => { nhap.source = nhap.source.filter(x => x !== p); ve(); }, "phang"))));
-    kiem();
-    if (!nhap.source.length) { tin.textContent = ""; return; }
+    ds.hidden = !nhap.source.length; kiem();
+    if (!nhap.source.length) return thay(tin);
     tin.textContent = "Đang đếm file...";
     const d = await goi("dem_source", { duong_dan: nhap.source });
-    if (!d) { tin.textContent = ""; return; }
-    tin.textContent = d.khong_thay.length ? "Không thấy: " + d.khong_thay.join(", ")
-      : `${d.so_file} file, ${gb(d.dung_luong)}. ` + (d.cung_o ? "Cùng ổ với dự án nên di chuyển ngay, không tốn thêm chỗ."
-        : d.du_cho ? `Khác ổ: app chép, so khớp từng file rồi mới xóa bản cũ. Ổ đích còn ${gb(d.trong)}.` : `Ổ đích KHÔNG đủ chỗ, chỉ còn ${gb(d.trong)}.`);
+    if (!d) return thay(tin);
+    const hong = d.khong_thay.length || !d.du_cho;
+    tin.className = hong ? "loi" : "mo";
+    thay(tin, d.khong_thay.length ? "Không thấy: " + d.khong_thay.join(", ") : !d.du_cho ? `Ổ chứa dự án không đủ chỗ, chỉ còn ${gb(d.trong)}` : `${d.so_file} file, ${gb(d.dung_luong)}`,
+      !hong && hoi(d.cung_o ? "Source cùng ổ với dự án nên di chuyển ngay, không tốn thêm chỗ." : `Source ở ổ khác: Mebo chép sang, so khớp từng file rồi mới xóa bản cũ. Ổ đích còn ${gb(d.trong)}.`, "Cách di chuyển"));
   };
   them = moi => { nhap.source = [...new Set([...nhap.source, ...moi])]; ve(); };
-  const tha = h("div", { class: "tha", id: "tha" }, "Kéo folder hoặc file vào đây",
-    h("div", { class: "nut" }, nut("Chọn folder", async () => { const f = await goi("chon_folder"); if (f?.length) them(f); }),
-      nut("Chọn file", async () => { const f = await goi("chon_file"); if (f?.length) them(f); })));
   ve();
-  return [tha, ds, tin];
+  return h("div", {}, h("div", { class: "tha", id: "tha" }, h("span", {}, "Kéo folder source vào đây"),
+    nut("Chọn folder", async () => { const f = await goi("chon_folder"); if (f?.length) them(f); }), nut("Chọn file", async () => { const f = await goi("chon_file"); if (f?.length) them(f); }, "phang")), ds, tin);
 }
-let them = () => {};
 // Thả file ra ngoài ô không được làm trang nhảy sang file đó.
 for (const s of ["dragover", "drop"]) document.addEventListener(s, e => { e.preventDefault(); $("#tha")?.classList.toggle("vao", s === "dragover" && !!e.target.closest?.("#tha")); });
 document.addEventListener("dragleave", () => $("#tha")?.classList.remove("vao"));
 
-// ---------- Màn hình dự án ----------
-let D, khoa = {}, video = null;
-async function moDuAn(ten) { xem = { trang: "du_an", ten, tab: "viec" }; khoa = {}; video = null; veBen(); await taiDuAn(true); }
-async function taiDuAn(moi = false) {
+// ---------- Dự án ----------
+let khoa = {}, video = null, go = {}, moLop = false;
+async function moDuAn(ten) { xem = { trang: "du_an", ten, buoc: null }; khoa = {}; video = null; D = null; await taiDuAn(); }
+async function taiDuAn() {
   const ten = xem.ten, d = await goi("du_an", { ten });
-  if (!d || xem.ten !== ten) return;
-  D = d;
-  if (moi) {
-    thay($("#chinh"), h("div", { class: "khung" }, h("div", { class: "dau", id: "da-dau" }), h("p", { id: "da-token", class: "phu" }), h("div", { id: "da-bao" }),
-      h("div", { class: "lam" }, h("ol", { class: "buoc", id: "da-buoc" }),
-        h("div", {}, h("div", { class: "tab", role: "tablist", id: "da-tab" }), h("div", { id: "da-viec" }), h("div", { id: "da-xem", hidden: true }), h("div", { id: "da-hoi", hidden: true })))));
-    $("#chinh").scrollTop = 0;
-  }
-  veDuAn();
+  if (!d || xem.ten !== ten || xem.trang !== "du_an") return;
+  if (D && D.giai_doan !== d.giai_doan) xem.buoc = null;
+  D = d; veDuAn();
 }
 // Chỉ vẽ lại phần có dữ liệu đổi, để chữ đang gõ và video đang xem không bị mất.
 function neuDoi(ten, gia_tri, ve) { const k = JSON.stringify(gia_tri); if (khoa[ten] !== k) { khoa[ten] = k; ve(); } }
+const buocXem = () => xem.buoc || D.giai_doan;
+const chuaGui = () => D.ghi_chu.filter(g => !g.da_gui).sort((a, b) => a.video.localeCompare(b.video) || a.giay - b.giay);
 function veDuAn() {
-  const ten = D.ten, bat = D.trang_thai === "dang_chay";
-  neuDoi("dau", [D.trang_thai, D.giai_doan, D.da_di_chuyen], () => {
-    thay($("#da-dau"), h("div", {}, h("h1", {}, ngat(ten)), h("div", { class: "tt tt-" + D.trang_thai }, TT[D.trang_thai] + (D.trang_thai === "xong" || D.trang_thai === "moi" ? "" : ": " + CH.giai_doan[D.giai_doan]))),
-      h("div", { class: "nut" },
-        ["moi", "tam_dung", "loi"].includes(D.trang_thai) && nut(D.trang_thai === "moi" ? "Bắt đầu dựng" : "Chạy tiếp", () => goi("chay", { ten }), "chinh"),
-        bat && nut("Tạm dừng", () => goi("tam_dung", { ten })),
-        nut("Mở folder", () => goi("hien_file", { ten })),
-        D.da_di_chuyen && !bat && nut("Đưa source về chỗ cũ", duaVe, "phang")));
-    const i = +D.giai_doan[1];
-    thay($("#da-buoc"), Object.entries(CH.giai_doan).map(([g, chu], n) => h("li", { class: D.trang_thai === "xong" || n < i ? "xong" : n === i ? "nay" : "", "aria-current": n === i ? "step" : null }, chu)));
-  });
-  neuDoi("token", D.token, () => { const e = $("#da-token"); e.textContent = chuToken(D.token);
-    e.title = "Phần lớn là token đọc lại từ cache, giá rất thấp. Dùng gói tháng thì không bị trừ số tiền này.\n" +
-      Object.entries(D.token.theo_giai_doan).map(([g, x]) => `${CH.giai_doan[g] || "Hỏi đáp"}: ${so(Math.round((x.moi + x.ghi_cache + x.doc_cache + x.ra) / 1000))} nghìn`).join("\n"); });
-  neuDoi("bao", D.thong_bao, () => thay($("#da-bao"), D.thong_bao && h("div", { class: "canh-bao" }, D.thong_bao)));
-  const chua = D.ghi_chu.filter(g => !g.da_gui).length;
-  neuDoi("tab", [xem.tab, chua, D.video.length], () => {
-    thay($("#da-tab"), [["viec", "Công việc"], ["xem", D.video.length ? `Xem thử (${D.video.length})` : "Xem thử"], ["hoi", `Hỏi ${CH.ai}`]].map(([k, chu]) =>
-      h("button", { type: "button", role: "tab", "aria-selected": String(xem.tab === k), onclick: () => { xem.tab = k; veDuAn(); $("#chinh").scrollTop = 0; } }, chu + (k === "xem" && chua ? `, ${chua} ghi chú chưa gửi` : ""))));
-    for (const k of ["viec", "xem", "hoi"]) $("#da-" + k).hidden = xem.tab !== k;
-    if (xem.tab !== "xem") $("video")?.pause();
-  });
-  neuDoi("viec", [D.trang_thai, D.giai_doan, D.luot_bat_dau, D.di_chuyen_du, D.bang, D.ket_qua], veViec);
+  veTren();
+  const lan = D.ten + JSON.stringify(D.ket_qua);
+  if (go.lan !== lan) go = { lan, chon: Object.fromEntries((D.ket_qua?.cau_hoi || []).map(c => [c.id, c.lua_chon[c.de_xuat] ?? ""])), khac: {}, them: "", sua: false, sao_luu: !!D.brief.da_sao_luu };
+  const g = buocXem(), hai = xem.buoc || ["cho_duyet", "xong"].includes(D.trang_thai);
+  if (!hai) neuDoi("man", ["giua", D.trang_thai, D.giai_doan, D.luot_bat_dau, D.thong_bao], veGiua);
+  else {
+    neuDoi("man", ["hai", g], () => { const m = khoa.man; khoa = { man: m }; thay($("#chinh"), h("div", { class: "hai" }, h("div", { id: "trai-xem" }), h("div", { id: "viec" }))); });
+    const coVideo = "G3G4G5".includes(g) && D.video.length;
+    if (coVideo && !D.video.includes(video)) video = D.video[0];
+    if (coVideo) { neuDoi("trai", ["video", video, D.video, D.dai], veVideo); neuDoi("moc", [D.ghi_chu, video], veMoc); }
+    else if (g === "G1" && D.canh.length) neuDoi("trai", ["canh", D.canh, xem.nhom, D.da_di_chuyen, D.trang_thai], veCanh);
+    else neuDoi("trai", ["doc", g, D.giai_doan, D.ket_qua, D.timeline], veDoc);
+    neuDoi("viec", [D.trang_thai, D.dang_hoi, g, D.ket_qua, D.ghi_chu, D.di_chuyen_du, D.bang, D.thong_bao, D.timeline, go.sua, D.video], veViec);
+  }
   neuDoi("nk", D.nhat_ky, () => { const n = $("#nk"); if (!n) return; const cuoi = n.scrollTop + n.clientHeight >= n.scrollHeight - 30;
-    thay(n, D.nhat_ky.length ? D.nhat_ky.map(x => h("div", {}, x)) : h("div", {}, "Chưa có gì")); if (cuoi) n.scrollTop = n.scrollHeight; });
-  neuDoi("xem", D.video, veXem);
-  neuDoi("gc", [D.ghi_chu, D.trang_thai], veGhiChu);
-  neuDoi("hoi", [D.hoi_dap, D.trang_thai], veHoi);
+    thay(n, D.nhat_ky.length ? D.nhat_ky.map(x => h("div", {}, x)) : h("div", {}, "Chưa có gì")); if (cuoi) n.scrollTop = n.scrollHeight;
+    const v = $("#viec-nay"); if (v) v.textContent = D.nhat_ky.at(-1) || "Đang mở AI"; });
+  neuDoi("chat", [D.hoi_dap, D.dang_hoi, D.trang_thai], () => { if ($("#chat").open) veChat(); });
+}
+const nutPhu = () => h("div", { class: "phu" }, nut(`Hỏi ${CH.ai}`, moChat, "phang"), nut("Mở folder", () => goi("hien_file", { ten: D.ten }), "phang"));
+function dongHo() { const e = $("#dong-ho"); if (e && D) e.textContent = phut(Date.now() / 1000 - D.luot_bat_dau); }
+setInterval(dongHo, 1000);
+
+// Đang chạy, tạm dừng, lỗi, chưa bắt đầu
+function veGiua() {
+  khoa.nk = null;
+  const ten = D.ten, tt = D.trang_thai, nk = h("details", {}, h("summary", {}, "Xem nhật ký"), h("div", { id: "nk" }));
+  const nhan = h("textarea", { "aria-label": `Nhắn ${CH.ai}`, placeholder: "Nhắn thêm nếu cần, ví dụ: source nằm ở ổ E" });
+  thay($("#chinh"), h("div", { class: "giua" }, h("div", { class: "chay" }, tt === "dang_chay" ? [
+    h("div", { class: "song", "aria-hidden": "true" }, Array.from({ length: 7 }, () => h("i"))),
+    h("h1", {}, DANG[D.giai_doan]), h("p", { id: "viec-nay", class: "mo" }), h("p", { id: "dong-ho", class: "mo so" }),
+    h("div", { class: "hang" }, nut("Tạm dừng", () => goi("tam_dung", { ten }))), nk] : [
+    h("h1", {}, tt === "moi" ? "Sẵn sàng" : TT[tt]), D.thong_bao && h("p", { class: tt === "loi" ? "loi" : "mo" }, D.thong_bao),
+    tt === "loi" && nhan,
+    h("div", { class: "hang" }, nut(tt === "moi" ? "Bắt đầu" : "Chạy tiếp",
+      () => nhan.value.trim() ? goi("tra_loi", { ten, tra_loi: {}, them: nhan.value, duyet: false }) : goi("chay", { ten }), "chinh"),
+      D.da_di_chuyen && nut("Đưa source về chỗ cũ", duaVe), nut("Mở folder", () => goi("hien_file", { ten }), "phang")), tt !== "moi" && nk])));
+  dongHo();
 }
 async function duaVe() {
-  const muon = D.giai_doan !== "G1";
-  const v = await hop("Đưa source về chỗ cũ?", h("p", {}, "Các file trong Video raw sẽ quay lại đúng vị trí ban đầu." + (muon ? " Dự án đã qua bước phân loại, nên timeline đã tạo sẽ mất liên kết với source." : "")), ["Hủy", null], ["Đưa về", true, "chinh"]);
+  const v = await hop("Đưa source về chỗ cũ?", h("p", {}, "Các file trong Video raw quay lại đúng vị trí ban đầu." + (D.giai_doan !== "G1" ? " Timeline đã tạo sẽ mất liên kết với source." : "")), ["Hủy", null], ["Đưa về", true, "chinh"]);
   if (!v) return;
   const n = await goi("dua_ve", { ten: D.ten });
   if (n !== undefined) bao(`Đã đưa ${n} file về chỗ cũ`);
 }
-function veViec() {
-  khoa.nk = null;
-  const g = $("#da-viec"), k = D.ket_qua, nk = h("div", { class: "nhat-ky", id: "nk" });
-  const nhatKy = mo => h("details", { class: "the", open: mo }, h("summary", {}, "Nhật ký"), nk);
-  if (D.trang_thai === "moi") return thay(g, h("div", { class: "the" }, h("h2", {}, "Sẵn sàng"), h("p", { class: "phu" }, `Bấm Bắt đầu dựng để ${CH.ai} đọc brief.`)));
-  if (D.trang_thai === "dang_chay") return thay(g, h("div", { class: "the" }, h("h2", {}, `${CH.ai} đang làm việc`), h("p", { class: "phu" }, "Bạn có thể làm việc khác. App sẽ hiện câu hỏi ở đây khi cần bạn duyệt.")), nhatKy(true));
-  if (D.trang_thai === "xong") return thay(g, h("div", { class: "the" }, h("h2", {}, "Dự án đã xong"), h("p", {}, "Bản cuối nằm trong Export/Final. Muốn sửa thêm thì ghi chú ở tab Xem thử."), fileTimeline()), nhatKy(false));
-  if (D.trang_thai === "loi" || D.trang_thai === "tam_dung") {
-    const them = h("textarea", { "aria-label": `Lời nhắn cho ${CH.ai}`, placeholder: "Ví dụ: source nằm ở ổ E, không phải ổ D" });
-    return thay(g, D.trang_thai === "loi" && h("div", { class: "the" }, h("h2", {}, `Nhắn ${CH.ai} rồi chạy lại`), h("p", { class: "phu" }, "Để trống và bấm Chạy tiếp ở trên nếu chỉ muốn thử lại."), them,
-      h("div", { class: "nut" }, nut("Gửi và chạy lại", () => goi("tra_loi", { ten: D.ten, tra_loi: {}, them: them.value, duyet: false })))), nhatKy(true));
-  }
-  thay(g, theDuyet(k), k.xem.length || k.thieu_file.length ? theXem(k) : null, nhatKy(false));
-}
-let dangGo = {}; // câu trả lời đang nhập, giữ lại khi trang được vẽ lại
-function theDuyet(k) {
-  const ten = D.ten, lan = ten + D.luot_bat_dau;
-  if (dangGo.lan !== lan) dangGo = { lan, chon: Object.fromEntries(k.cau_hoi.map(c => [c.id, c.lua_chon[c.de_xuat] ?? ""])), them: "" };
-  const go = dangGo;
-  const them = h("textarea", { "aria-label": "Lời nhắn thêm", placeholder: "Lời nhắn thêm, không bắt buộc", oninput: e => (go.them = e.target.value) });
-  them.value = go.them;
-  const canDi = D.giai_doan === "G1" && !D.di_chuyen_du;
-  const gui = duyet => goi("tra_loi", { ten, tra_loi: Object.fromEntries(Object.entries(go.chon).filter(([, v]) => v.trim())), them: go.them, duyet });
-  return h("div", { class: "the" }, h("h2", {}, "Cần bạn duyệt: " + CH.giai_doan[D.giai_doan]), h("div", { class: "tom-tat" }, k.tom_tat),
-    k.cau_hoi.map((c, n) => {
-      const khac = h("input", { type: "text", "aria-label": "Câu trả lời khác", placeholder: "Câu trả lời khác" });
-      const o = c.lua_chon.map((v, i) => h("input", { type: "radio", name: "c" + n, checked: v === go.chon[c.id], onchange: () => { khac.value = ""; go.chon[c.id] = v; } }));
-      khac.addEventListener("input", () => { go.chon[c.id] = khac.value; o.forEach(x => (x.checked = false)); });
-      if (!c.lua_chon.includes(go.chon[c.id])) khac.value = go.chon[c.id];
-      return h("fieldset", { class: "cau" }, h("legend", {}, c.hoi), h("div", {}, c.lua_chon.map((v, i) => h("label", { class: "lua" }, o[i], h("span", {}, v, " ", i === c.de_xuat && h("em", {}, `${CH.ai} đề xuất`))))),
-        c.ly_do && h("p", { class: "y" }, c.ly_do), khac);
-    }),
-    D.bang && theBang(D.bang, canDi),
-    h("div", { class: "cau" }, them),
-    h("div", { class: "nut cuoi" }, Object.assign(nut("Duyệt và làm tiếp", () => gui(true), "chinh"), { disabled: canDi, title: canDi ? "Cần duyệt di chuyển source trước" : "" }),
-      nut("Yêu cầu sửa", () => gui(false)), canDi && h("span", { class: "phu" }, "Cần di chuyển source trước")));
-}
-function theBang(b, canDi) {
-  if (b.loi) return h("div", { class: "canh-bao" }, b.loi);
-  const di = async () => {
-    const chua = !D.brief.da_sao_luu;
-    const v = await hop(`Di chuyển ${b.dong.length} file source?`, h("div", {}, h("p", {}, "File được di chuyển vào Video raw của dự án, giữ nguyên tên. Có thể đưa về chỗ cũ sau."),
-      chua && h("div", { class: "canh-bao" }, "Bạn đã ghi là source CHƯA có bản sao lưu. Nên chép một bản sang ổ khác trước.")),
-      ["Hủy", null], [chua ? "Tôi hiểu, vẫn di chuyển" : "Di chuyển", true, "chinh"]);
-    if (!v) return;
-    bao("Đang di chuyển source...");
-    const n = await goi("duyet_source", { ten: D.ten, xac_nhan: chua });
-    if (n !== undefined) bao(`Đã di chuyển ${n} file`);
-  };
-  return h("div", { class: "cau" }, h("h2", {}, canDi ? "Bảng phân loại source" : "Source đã được di chuyển"),
-    h("div", { class: "bang" }, h("table", {}, h("thead", {}, h("tr", {}, h("th", {}, "File"), h("th", {}, "Loại"))), h("tbody", {}, b.dong.map(d => h("tr", {}, h("td", { title: d[0] }, tenFile(d[0])), h("td", {}, d[1])))))),
-    b.bo_sot.length > 0 && canDi && h("p", { class: "phu" }, `${b.bo_sot.length} file không có trong bảng và sẽ ở lại chỗ cũ: ${b.bo_sot.slice(0, 5).map(tenFile).join(", ")}${b.bo_sot.length > 5 ? "..." : ""}`),
-    b.ngoai.length > 0 && h("div", { class: "canh-bao" }, "Bảng có file không thuộc source đã khai, app sẽ không di chuyển: " + b.ngoai.map(tenFile).join(", ")),
-    canDi && nut("Di chuyển source", di, "chinh"));
-}
-function theXem(k) {
-  const anh = k.xem.filter(p => /\.(jpg|png)$/i.test(p)), khac = k.xem.filter(p => !/\.(jpg|png)$/i.test(p));
-  return h("div", { class: "the" }, h("h2", {}, "Nên xem trước khi duyệt"),
-    h("div", { class: "nut" }, khac.map(p => nut(tenFile(p), async () => {
-      if (/\.mp4$/i.test(p)) { video = p; xem.tab = "xem"; khoa.xem = null; return veDuAn(); }
-      if (!/\.(md|csv|txt)$/i.test(p)) return goi("hien_file", { ten: D.ten, duong_dan: p });
-      const c = await goi("doc_chu", { ten: D.ten, duong_dan: p });
-      if (c !== undefined) hop(tenFile(p), h("pre", {}, c), ["Đóng", null]);
-    }))),
-    anh.length > 0 && h("div", { class: "luoi" }, anh.map(p => h("button", { type: "button", onclick: () => hop(tenFile(p), h("img", { src: media(D.ten, p), alt: tenFile(p) }), ["Đóng", null]) },
-      h("img", { src: media(D.ten, p), alt: "", loading: "lazy" }), h("span", {}, tenFile(p))))),
-    k.thieu_file.length > 0 && h("p", { class: "phu" }, `${CH.ai} nhắc tới file không có trong dự án: ` + k.thieu_file.join(", ")), fileTimeline());
-}
-const fileTimeline = () => D.timeline.length > 0 && h("div", { class: "cuoi" }, h("p", { class: "phu" }, "Timeline để mở trong phần mềm dựng (.xml cho Premiere, .otio cho DaVinci):"),
-  h("div", { class: "nut" }, D.timeline.slice(0, 6).map(p => nut(tenFile(p), () => goi("hien_file", { ten: D.ten, duong_dan: p })))));
 
-function veXem() {
-  const g = $("#da-xem");
-  khoa.gc = null;
-  if (!D.video.length) return thay(g, h("div", { class: "the" }, h("h2", {}, "Chưa có bản xem thử"), h("p", { class: "phu" }, "Bản xem thử hiện ở đây sau bước Dựng.")), h("div", { id: "gc" }));
-  if (!D.video.includes(video)) video = D.video[0];
-  const v = h("video", { controls: true, preload: "metadata", src: media(D.ten, video) });
-  v.addEventListener("error", () => bao("Không phát được video này. Bấm Mở folder để xem bằng trình phát khác.", true));
-  const loi = h("input", { type: "text", "aria-label": "Nội dung ghi chú", placeholder: "Ghi chú tại vị trí đang dừng, ví dụ: đổi cảnh này" });
-  const them = async () => { const r = await goi("them_ghi_chu", { ten: D.ten, video, giay: v.currentTime, loi: loi.value }); if (r !== undefined) { loi.value = ""; loi.focus(); } };
-  loi.addEventListener("focus", () => v.pause());
-  loi.addEventListener("keydown", e => { if (e.key === "Enter") them(); });
-  const viTri = h("span", { class: "moc" }, "0:00.0");
-  v.addEventListener("timeupdate", () => (viTri.textContent = moc(v.currentTime)));
-  thay(g, h("div", { class: "nut" }, D.video.map(p => h("button", { type: "button", class: p === video ? "chinh" : "", onclick: () => { video = p; khoa.xem = null; veDuAn(); } }, tenFile(p)))),
-    h("div", { style: null, class: "the" }, v, h("div", { class: "co-nut cau" }, viTri, loi, nut("Ghi chú tại đây", them))), h("div", { id: "gc" }));
+// Trái: chữ và file AI gửi
+async function moFile(p) {
+  if (/\.mp4$/i.test(p) && D.video.includes(p)) { $("#hop").close(); video = p; xem.buoc = "G3"; return veDuAn(); }
+  if (/\.(jpg|png)$/i.test(p)) return hop(tenFile(p), h("img", { src: media(D.ten, p), alt: tenFile(p) }), ["Đóng", null]);
+  if (!/\.(md|csv|txt)$/i.test(p)) return goi("hien_file", { ten: D.ten, duong_dan: p });
+  const c = await goi("doc_chu", { ten: D.ten, duong_dan: p });
+  if (c !== undefined) hop(tenFile(p), h("p", { class: "chu" }, gonChu(c)), ["Đóng", null]);
 }
-function veGhiChu() {
-  const ds = [...D.ghi_chu].sort((a, b) => a.da_gui - b.da_gui || a.video.localeCompare(b.video) || a.giay - b.giay), chua = ds.filter(g => !g.da_gui).length;
-  thay($("#gc"), ds.length > 0 && h("div", { class: "the" }, h("h2", {}, "Ghi chú"), ds.map(g => h("div", { class: "gc" },
-    h("button", { type: "button", class: "moc", title: "Tới vị trí này", onclick: () => { if (video !== g.video && D.video.includes(g.video)) { video = g.video; khoa.xem = null; veDuAn(); } const v = $("video"); if (v) v.currentTime = g.giay; } }, moc(g.giay)),
-    h("span", {}, g.loi, h("small", { class: "phu" }, `  ${tenFile(g.video)}`)), g.da_gui ? h("small", { class: "phu" }, "Đã gửi") : nut("Xóa", () => goi("xoa_ghi_chu", { ten: D.ten, id: g.id }), "phang"))),
-    chua > 0 && h("div", { class: "nut cuoi" }, Object.assign(nut(`Gửi ${chua} ghi chú`, () => goi("gui_ghi_chu", { ten: D.ten }), "chinh"), { disabled: !["cho_duyet", "xong"].includes(D.trang_thai) }),
-      !["cho_duyet", "xong"].includes(D.trang_thai) && h("span", { class: "phu" }, `Gửi được khi ${CH.ai} làm xong lượt này`))));
+const gonChu = c => c.replace(/^#+ /gm, "").replace(/\*\*|`/g, "");
+const cacFile = ds => h("div", { class: "tep" }, ds.map(p => h("button", { type: "button", onclick: () => moFile(p) },
+  /\.(jpg|png)$/i.test(p) && h("img", { src: media(D.ten, p), alt: "", loading: "lazy" }), h("span", {}, tenFile(p)))));
+async function veDoc() {
+  const g = buocXem(), k = D.ket_qua, e = h("div", { class: "doc" });
+  thay($("#trai-xem"), e);
+  if (g === D.giai_doan && k) return thay(e, h("p", { class: "chu" }, k.tom_tat), k.xem.length > 0 && cacFile(k.xem));
+  const f = { G0: "Project/Docs/brief.md", G1: "Project/Docs/bang.csv", G2: "Project/Docs/kiem-source.md" }[g];
+  let chu = "";
+  if (f) try { chu = await goiThang("doc_chu", { ten: D.ten, duong_dan: f }); } catch { /* bước này không để lại file chữ */ }
+  thay(e, h("p", { class: chu ? "chu" : "mo" }, chu ? gonChu(chu) : "Bước này chưa có gì để xem."));
 }
-function veHoi() {
-  const cu = $("#da-hoi textarea")?.value ?? "", o = h("textarea", { "aria-label": "Câu hỏi", placeholder: `Hỏi về dự án này. ${CH.ai} chỉ trả lời, không sửa file.` });
-  const bat = D.trang_thai === "dang_chay";
-  o.value = cu;
-  thay($("#da-hoi"), h("div", { class: "chat" }, D.hoi_dap.length ? D.hoi_dap.map(x => h("div", { class: x.ai }, x.chu)) : h("p", { class: "phu" }, "Chưa có câu hỏi nào.")), o,
-    h("div", { class: "nut cuoi" }, Object.assign(nut("Gửi câu hỏi", async () => { const c = o.value; if (await goi("hoi", { ten: D.ten, chu: c }) !== undefined) { const m = $("#da-hoi textarea"); if (m) m.value = ""; } }, "chinh"), { disabled: bat }),
-      bat && h("span", { class: "phu" }, `${CH.ai} đang bận, chờ xong lượt này`)));
+
+// Trái: các cảnh
+const NHOM = [["chon", "Dùng"], ["du_phong", "Dự phòng"], ["loai", "Loại"], ["chua", "Chưa xếp"]];
+function veCanh() {
+  const co = NHOM.filter(([k]) => D.canh.some(c => c.nhom === k)), nay = co.some(([k]) => k === xem.nhom) ? xem.nhom : co[0][0];
+  const loai = Object.fromEntries((D.bang?.dong || []).map(d => [tenFile(d[0]), d[1]]));
+  thay($("#trai-xem"), h("div", { class: "tab", role: "tablist", "aria-label": "Nhóm cảnh" }, co.map(([k, chu]) => h("button", { type: "button", role: "tab", "aria-selected": String(k === nay),
+      onclick: () => { xem.nhom = k; veDuAn(); } }, `${chu} ${D.canh.filter(c => c.nhom === k).length}`)),
+      hoi("Dự phòng: dùng được khi thiếu cảnh. Loại: mờ, hỏng hoặc trùng. Mebo không xóa file nào. Bấm vào cảnh để xem lớn.", "Các nhóm cảnh"),
+      D.da_di_chuyen && D.trang_thai !== "dang_chay" && nut("Đưa source về chỗ cũ", duaVe, "phang")),
+    h("div", { class: "luoi" }, D.canh.filter(c => c.nhom === nay).map(c => h("button", { type: "button", class: "canh", title: c.file, onclick: () => hop(c.ten, h("div", {},
+      c.anh ? h("img", { src: media(D.ten, c.anh), alt: "9 khung hình của cảnh này" }) : h("p", { class: "mo" }, "Không có ảnh cho file này."),
+      h("p", { class: "mo" }, [c.file, c.giay && `${so(c.giay)} giây`, loai[c.file], c.ly_do].filter(Boolean).join(", "))), ["Đóng", null]) },
+      nen(h("div", { class: "anh" }), D.ten, c.anh), h("span", {}, c.ten)))));
+}
+
+// Trái: bản dựng
+function veVideo() {
+  const v = h("video", { preload: "metadata", src: media(D.ten, video), title: "Bấm đúp để xem toàn màn hình" });
+  const gio = h("span", {}, "0:00"), tong = h("span", { class: "mo" }), phat = h("button", { type: "button", class: "phat", "aria-label": "Phát hoặc dừng", title: "Phát (phím cách)" });
+  const dai = h("div", { class: "dai", id: "dai", role: "slider", tabindex: "0", "aria-label": "Vị trí trong video", "aria-valuemin": "0" }), kim = h("div", { class: "kim" }), moc = h("div", { id: "moc" });
+  const lop = h("div", { class: "lop", hidden: !moLop }), cach = () => { const co = !lop.hidden; moNut.textContent = co ? "Ẩn chữ và âm thanh" : "Hiện chữ và âm thanh"; moNut.setAttribute("aria-expanded", String(co)); };
+  const moNut = h("button", { type: "button", class: "phang mo-lop", hidden: true, onclick: () => { moLop = lop.hidden; lop.hidden = !moLop; cach(); } });
+  const dk = h("div", { class: "dk so" });
+  const veDk = () => thay(dk, h("span", {}, gio, tong), phat, h("button", { type: "button", title: "Phím M", onclick: ghi, id: "nut-ghi" }, "Ghi chú tại đây"));
+  function ghi() {
+    v.pause(); const giay = v.currentTime, o = h("input", { type: "text", "aria-label": "Nội dung ghi chú", placeholder: `Tại ${phut(giay)}, bạn muốn sửa gì?` });
+    thay(dk, h("form", { onsubmit: async e => { e.preventDefault(); if (await goi("them_ghi_chu", { ten: D.ten, video, giay, loi: o.value }) !== undefined) veDk(); } }, o,
+      h("button", { class: "chinh" }, "Lưu"), h("button", { type: "button", onclick: veDk }, "Bỏ")));
+    o.onkeydown = e => { if (e.key === "Escape") veDk(); }; o.focus();
+  }
+  const nhip = () => { const n = v.duration || 0; gio.textContent = phut(v.currentTime); kim.style.left = (n ? v.currentTime / n * 100 : 0) + "%"; dai.setAttribute("aria-valuenow", String(Math.round(v.currentTime))); dai.setAttribute("aria-valuetext", phut(v.currentTime)); if (!v.paused) requestAnimationFrame(nhip); };
+  v.onclick = phat.onclick = () => v.paused ? v.play().catch(() => {}) : v.pause();
+  v.ondblclick = () => document.fullscreenElement ? document.exitFullscreen() : v.requestFullscreen();
+  v.onplay = () => { phat.classList.add("dang"); nhip(); }; v.onpause = () => phat.classList.remove("dang"); v.onseeked = nhip;
+  v.onerror = () => bao("Không phát được video này. Bấm Mở folder để xem bằng trình phát khác.", true);
+  v.onloadedmetadata = () => {
+    const n = v.duration, d = D.dai; tong.textContent = " / " + phut(n); dai.setAttribute("aria-valuemax", String(Math.round(n))); nhip(); veMoc();
+    if (!d || Math.abs(d.dai - n) > Math.max(1, n * .03)) return; // plan.csv không phải của bản này thì chỉ hiện thanh trơn
+    const dat = (e, c) => { e.style.left = c.dau / n * 100 + "%"; e.style.width = c.dai / n * 100 + "%"; e.title = c.ten; return e; };
+    dai.prepend(...d.lop.V1.map(c => nen(dat(h("div", { class: "khuc" }), c), D.ten, c.anh)));
+    const khac = Object.entries(d.lop).filter(([k]) => k !== "V1");
+    thay(lop, khac.map(([, ds]) => h("div", {}, ds.map(c => dat(h("span", {}, c.ten), c))))); moNut.hidden = !khac.length; cach();
+  };
+  const toi = e => { const r = dai.getBoundingClientRect(); if (v.duration) { v.currentTime = Math.min(1, Math.max(0, (e.clientX - r.left) / r.width)) * v.duration; nhip(); } };
+  dai.onpointerdown = e => { if (e.target.closest(".sohieu")) return; dai.setPointerCapture(e.pointerId); toi(e); dai.onpointermove = toi; };
+  dai.onpointerup = dai.onpointercancel = () => (dai.onpointermove = null);
+  dai.append(kim, moc); veDk(); khoa.moc = null;
+  thay($("#trai-xem"), D.video.length > 1 && h("select", { class: "ban", "aria-label": "Bản xem thử", onchange: e => { video = e.target.value; veDuAn(); } },
+    D.video.map((p, i) => h("option", { value: p, selected: p === video }, tenFile(p) + (i ? "" : " (mới nhất)")))), h("div", { class: "khung" }, v), dk, dai, lop, moNut);
+}
+function toiGiay(g) { if (g.video !== video && D.video.includes(g.video)) { video = g.video; veDuAn(); } const v = $("video"); if (!v) return;
+  const dat = () => (v.currentTime = g.giay); v.readyState ? dat() : v.addEventListener("loadedmetadata", dat, { once: true }); }
+function veMoc() {
+  const v = $("video"), m = $("#moc"); if (!m || !v?.duration) return;
+  thay(m, chuaGui().map((g, i) => { if (g.video !== video) return null; const e = h("button", { type: "button", class: "sohieu", title: g.loi, "aria-label": `Ghi chú ${i + 1}: ${g.loi}`, onclick: () => toiGiay(g) }, String(i + 1)); e.style.left = g.giay / v.duration * 100 + "%"; return e; }));
+}
+document.addEventListener("keydown", e => {
+  const v = $("video"); if (!v || e.ctrlKey || e.altKey || e.metaKey || $("dialog[open]") || e.target.closest?.("input, textarea, select")) return;
+  if (e.key === " " && e.target.closest?.("button, summary")) return;
+  const nhay = { ArrowLeft: -1, ArrowRight: 1, j: -5, l: 5 }[e.key];
+  if (e.key === " " || e.key === "k") v.onclick(); else if (nhay && v.duration) v.currentTime = Math.min(v.duration, Math.max(0, v.currentTime + nhay));
+  else if (e.key === "m") $("#nut-ghi")?.click(); else return;
+  e.preventDefault();
+});
+
+// Phải: việc của bạn
+function veViec() {
+  const g = buocXem(), k = D.ket_qua, xong = D.trang_thai === "xong", ds = chuaGui(), chan = D.dang_hoi;
+  const cot = (...x) => thay($("#viec"), ...x);
+  const video_ = "G3G4G5".includes(g);
+  const ghiChu = ds.length > 0 && h("div", {}, h("h2", {}, "Ghi chú của bạn"), h("ul", { class: "gc" }, ds.map((x, i) => h("li", {}, h("span", { class: "sohieu" }, String(i + 1)),
+    h("button", { type: "button", class: "toi", title: `Tới ${phut(x.giay)}`, onclick: () => toiGiay(x) }, x.loi), h("button", { type: "button", class: "bo", "aria-label": "Xóa ghi chú " + (i + 1), title: "Xóa", onclick: () => goi("xoa_ghi_chu", { ten: D.ten, id: x.id }) }, "×")))));
+  const traLoi = () => Object.fromEntries(Object.entries(go.chon).filter(([, v]) => v.trim()));
+  const guiGhi = () => Object.assign(nut(`Sửa theo ${ds.length} ghi chú`, async () => { if (await goi("gui_ghi_chu", { ten: D.ten, tra_loi: xong ? {} : traLoi(), them: go.them }) !== undefined) go = {}; }, "chinh"), { disabled: chan || !["cho_duyet", "xong"].includes(D.trang_thai) });
+  const timeline = D.timeline.length > 0 && nut("Mở timeline", () => D.timeline.length === 1 ? goi("hien_file", { ten: D.ten, duong_dan: D.timeline[0] }) : hop("Timeline", cacFile(D.timeline), ["Đóng", null]), "phang");
+
+  if (xem.buoc && !(xong && g === "G5") && !(D.trang_thai === "cho_duyet" && video_ && "G3G4G5".includes(D.giai_doan)))
+    return cot(h("div", { class: "than" }, h("h1", {}, BUOC[g]), h("p", { class: "mo" }, "Bạn đang xem lại bước đã xong."), video_ && ghiChu),
+      h("div", { class: "nut" }, h("button", { type: "button", class: "chinh", onclick: () => { xem.buoc = null; khoa = {}; veDuAn(); } }, "Về việc hiện tại")), nutPhu());
+  if (xong) return cot(h("div", { class: "than" }, h("h1", {}, "Đã xong", hoi("Bản cuối nằm trong Export/Final. Muốn sửa thêm thì bấm Ghi chú tại đây dưới video.")), ghiChu),
+    h("div", { class: "nut" }, ds.length > 0 && guiGhi(), nut("Mở bản cuối", () => goi("hien_file", { ten: D.ten, duong_dan: "Export/Final" }), ds.length ? "" : "chinh")), h("div", { class: "phu" }, timeline, [...nutPhu().childNodes]));
+
+  const g1 = D.giai_doan === "G1", canDi = g1 && !D.di_chuyen_du, b = D.bang, bangHong = canDi && (!b || b.loi || b.ngoai.length > 0);
+  const xongGui = r => { if (r !== undefined) go = {}; return r; }; // gửi được rồi thì bỏ nháp cũ
+  const gui = async duyet => xongGui(await goi("tra_loi", { ten: D.ten, tra_loi: traLoi(), them: go.them, duyet }));
+  const duyet = async () => {
+    if (canDi) {
+      const chua = !D.brief.da_sao_luu;
+      if (!await hop(`Di chuyển ${b.dong.length} file vào dự án?`, h("p", { class: go.sao_luu ? "" : "loi" }, go.sao_luu ? "Tên file giữ nguyên. Bạn đưa về chỗ cũ được sau này." : "Bạn chưa đánh dấu là đã sao lưu. Nên chép source sang ổ khác trước."),
+        ["Hủy", null], [go.sao_luu ? "Di chuyển" : "Vẫn di chuyển", true, "chinh"])) return;
+      bao("Đang di chuyển source...");
+      const n = await goi("duyet_source", { ten: D.ten, xac_nhan: chua });
+      if (n === undefined) return;
+      bao(`Đã di chuyển ${n} file vào dự án`);
+    }
+    await gui(true);
+  };
+  const cauHoi = k.cau_hoi.map((c, n) => {
+    const khac = h("input", { type: "text", "aria-label": "Câu trả lời của bạn", placeholder: "Câu trả lời của bạn", hidden: c.lua_chon.length > 0 && !go.khac[c.id], oninput: e => (go.chon[c.id] = e.target.value) });
+    if (!c.lua_chon.includes(go.chon[c.id])) khac.value = go.chon[c.id];
+    const o = (v, chu, dau, chon) => h("label", { class: "lc" }, h("input", { type: "radio", name: "c" + n, checked: chon, onchange: () => { go.khac[c.id] = v === KHAC; go.chon[c.id] = v === KHAC ? khac.value : v; khac.hidden = v !== KHAC; if (v === KHAC) khac.focus(); } }), h("span", {}, chu), dau && h("small", {}, dau));
+    return h("fieldset", {}, h("legend", {}, c.ly_do ? kem(c.hoi, hoi(c.ly_do, "Vì sao")) : c.hoi), c.lua_chon.map((v, i) => o(v, v, i === c.de_xuat && "Đề xuất", !go.khac[c.id] && go.chon[c.id] === v)),
+      c.lua_chon.length > 0 && o(KHAC, "Khác", null, !!go.khac[c.id]), khac);
+  });
+  const nhan = h("textarea", { "aria-label": "Lời nhắn", placeholder: "Bạn muốn sửa gì?", oninput: e => (go.them = e.target.value) });
+  nhan.value = go.them;
+  const dat = v => { go.sua = v; veDuAn(); if (v) $("#viec textarea")?.focus(); };
+  const conDoc = g1 || video_; // các bước khác đã hiện trọn lời AI ở bên trái
+  const khoaNut = (e, dk) => Object.assign(e, { disabled: !!dk || chan });
+  cot(h("div", { class: "than" }, h("h1", {}, XEM[D.giai_doan], g1 && hoi("Lướt qua các nhóm. Cảnh nào xếp sai thì bấm Yêu cầu sửa và nói với AI.", "Cần làm gì")),
+      D.thong_bao && h("p", { class: "loi" }, D.thong_bao),
+      conDoc && k.tom_tat && h("div", {}, h("p", { class: "tat" }, k.tom_tat), h("div", { class: "phu" }, h("button", { type: "button", class: "phang", onclick: () => hop("Lời AI", h("div", {}, h("p", { class: "chu" }, k.tom_tat), k.xem.length > 0 && cacFile(k.xem)), ["Đóng", null]) }, k.xem.length ? `Đọc hết và xem ${k.xem.length} file` : "Đọc hết"))),
+      cauHoi,
+      canDi && b?.loi && h("p", { class: "loi" }, b.loi),
+      canDi && b?.ngoai?.length > 0 && h("p", { class: "loi" }, "Bảng phân loại có file ngoài source đã khai: " + b.ngoai.map(tenFile).join(", ") + ". Hãy yêu cầu AI sửa."),
+      canDi && b?.bo_sot?.length > 0 && h("p", { class: "mo" }, `${b.bo_sot.length} file sẽ ở lại chỗ cũ`, hoi("AI không đưa các file này vào bảng: " + b.bo_sot.slice(0, 12).map(tenFile).join(", ") + (b.bo_sot.length > 12 ? "..." : ""), "File ở lại")),
+      canDi && !bangHong && h("label", { class: "lc" }, h("input", { type: "checkbox", checked: go.sao_luu, onchange: e => (go.sao_luu = e.target.checked) }), h("span", {}, "Tôi đã sao lưu source"),
+        hoi(`Khi bạn duyệt, Mebo di chuyển ${b.dong.length} file vào folder dự án. Nên có một bản sao ở ổ khác trước.`, "Sao lưu")),
+      k.thieu_file.length > 0 && h("p", { class: "mo" }, `AI nhắc tới ${k.thieu_file.length} file không có thật`, hoi(k.thieu_file.join(", "), "File nào")),
+      ghiChu, go.sua && nhan),
+    h("div", { class: "nut" }, go.sua ? [khoaNut(nut("Gửi yêu cầu sửa", () => gui(false), "chinh")), khoaNut(nut("Duyệt kèm lời nhắn", duyet), bangHong), h("button", { type: "button", class: "phang", onclick: () => dat(false) }, "Bỏ")]
+      : ds.length ? [guiGhi(), khoaNut(nut("Duyệt, không sửa", duyet), bangHong)]
+      : [khoaNut(nut(DUYET[D.giai_doan], duyet, "chinh"), bangHong), khoaNut(h("button", { type: "button", onclick: () => dat(true) }, "Yêu cầu sửa"))]),
+    h("div", { class: "phu" }, timeline, [...nutPhu().childNodes]));
+}
+
+// ---------- Hỏi AI ----------
+function moChat() { veChat(); $("#chat").showModal(); const t = $("#chat .tin"); t.scrollTop = t.scrollHeight; $("#chat textarea").focus(); }
+function veChat() {
+  const d = $("#chat"), o = h("textarea", { "aria-label": "Câu hỏi", placeholder: "Hỏi về dự án này" }), ban = D.dang_hoi || D.trang_thai === "dang_chay";
+  o.value = $("textarea", d)?.value ?? "";
+  thay(d, h("h2", {}, `Hỏi ${CH.ai}`, hoi("AI chỉ trả lời, không sửa file. Muốn sửa thì dùng Ghi chú hoặc Yêu cầu sửa.")),
+    h("div", { class: "tin" }, D.hoi_dap.map(x => h("div", { class: x.ai }, x.chu)), D.dang_hoi && h("p", { class: "mo" }, "Đang trả lời...")), o,
+    h("div", { class: "hang" }, h("button", { type: "button", onclick: () => d.close() }, "Đóng"),
+      Object.assign(nut("Gửi", async () => { const c = o.value; if (await goi("hoi", { ten: D.ten, chu: c }) !== undefined) { const m = $("textarea", d); if (m) m.value = ""; } }, "chinh"), { disabled: ban })));
+  const t = $(".tin", d); t.scrollTop = t.scrollHeight;
 }
 
 // ---------- Cài đặt ----------
 const CHON_AI = [
-  ["bo_may", "AI", [["claude", "Claude (Claude Code)"], ["antigravity", "Gemini (Antigravity CLI), thử nghiệm"]], "Ảnh trích từ source được gửi tới hãng AI bạn chọn. Với Gemini API key loại miễn phí, Google có thể dùng và cho người đọc dữ liệu đó: đừng dùng với hình người thật."],
-  ["che_do", "Chế độ", [["tiet_kiem", "Tiết kiệm token"], ["chat_luong", "Chất lượng cao nhất"]], "Tiết kiệm: model nhẹ cho brief, phân loại, kiểm cảnh, xuất; model mạnh cho dựng và màu. Chất lượng cao nhất: model mạnh cho mọi bước."],
+  ["bo_may", "AI", [["claude", "Claude Code"], ["antigravity", "Gemini, thử nghiệm"]], "Ảnh trích từ source được gửi tới hãng AI bạn chọn. Với Gemini API key loại miễn phí, Google có thể dùng và cho người đọc dữ liệu đó: đừng dùng với hình người thật."],
+  ["che_do", "Chế độ", [["tiet_kiem", "Tiết kiệm token"], ["chat_luong", "Chất lượng cao nhất"]], "Tiết kiệm: model nhẹ cho các bước nhẹ, model mạnh cho dựng và màu. Chất lượng cao nhất: model mạnh cho mọi bước."],
 ];
-const so = n => n.toLocaleString("vi-VN", { maximumFractionDigits: 2 });
-function chuToken(t) {
-  const x = t.tong, n = x.moi + x.ghi_cache + x.doc_cache + x.ra;
-  return n ? `Đã dùng ${so(Math.round(n / 1000))} nghìn token` + (x.usd ? `, quy đổi giá API khoảng ${so(x.usd)} USD` : "") + (x.chua_tron ? " (chưa tính đủ lượt bị ngắt)" : "") : "";
-}
+const DUONG = [["thu_vien", "Thư viện", true, "Folder nhạc, font, SFX dùng chung."], ["skill", "Quy trình dựng", true], ["claude", "Claude Code", false, "Để trống thì tự tìm."], ["agy", "Antigravity CLI", false, "Để trống thì tự tìm."],
+  ["agy_nhe", "Gemini bước nhẹ", false, "Tên model Gemini. Để trống thì Antigravity tự chọn."], ["agy_nang", "Gemini bước nặng", false, "Tên model Gemini cho dựng và màu. Để trống thì Antigravity tự chọn."], ["ffmpeg", "FFmpeg"], ["python", "Python"]];
 async function trangCaiDat() {
-  xem = { trang: "cai_dat" }; veBen();
-  const O = [["goc", "Ổ gốc dự án", true], ["thu_vien", "Folder thư viện", true], ["skill", "Folder quy trình dựng", true], ["claude", "Claude Code (để trống thì tự tìm)"], ["agy", "Antigravity CLI (để trống thì tự tìm)"], ["agy_nhe", "Model Gemini cho bước nhẹ (để trống thì CLI tự chọn)"], ["agy_nang", "Model Gemini cho bước dựng và màu (để trống thì CLI tự chọn)"], ["ffmpeg", "FFmpeg"], ["python", "Python"]];
-  const o = {}, kq = h("div", {}, h("p", { class: "phu" }, "Đang kiểm tra máy..."));
+  xem = { trang: "cai_dat" }; D = null; veTren();
+  const o = {}, kq = h("div", {}, h("p", { class: "mo" }, "Đang kiểm tra máy..."));
   const kiem = async () => { const d = await goi("kiem_tra_may"); if (!d) return thay(kq);
-    thay(kq, h("ul", { class: "kiem" }, d.map(x => h("li", {}, h("span", {}, x.ten), h("span", { class: x.dat ? "dat" : "hong" }, x.dat ? "Đạt" : "Thiếu"), h("small", {}, x.chi_tiet))))); };
-  thay($("#chinh"), h("div", { class: "khung" }, h("div", { class: "dau" }, h("h1", {}, "Cài đặt")),
-    h("div", { class: "the" }, h("h2", {}, "Kiểm tra máy"), kq, h("div", { class: "nut" }, nut("Kiểm tra lại", kiem))),
-    h("div", { class: "the" }, h("h2", {}, "AI dựng video"), CHON_AI.map(([k, n, ds, ghi]) => { o[k] = h("select", { id: "cd-" + k }, ds.map(([v, c]) => h("option", { value: v }, c))); o[k].value = CH.cd[k];
-      return h("div", { class: "truong" }, h("label", { for: "cd-" + k }, n), o[k], h("p", { class: "phu" }, ghi)); })),
-    h("div", { class: "the" }, h("h2", {}, "Đường dẫn"), O.map(([k, n, f]) => { o[k] = h("input", { type: "text", id: "cd-" + k }); o[k].value = CH.cd[k];
-      return h("div", { class: "truong" }, h("label", { for: "cd-" + k }, n), h("div", { class: "co-nut" }, o[k], f && nut("Chọn folder", async () => { const r = await goi("chon_folder"); if (r?.length) o[k].value = r[0]; }))); }),
-      nut("Lưu", async () => { if (await goi("luu_cai_dat", { cd: Object.fromEntries(Object.entries(o).map(([k, e]) => [k, e.value])) }) !== undefined) { CH = await goi("cau_hinh"); bao("Đã lưu"); veBen(); kiem(); } }, "chinh"))));
+    const hong = d.filter(x => !x.dat);
+    thay(kq, h("p", { class: hong.length ? "loi" : "mo" }, hong.length ? `Thiếu ${hong.length} thứ` : "Máy đã sẵn sàng", !hong.length && hoi(d.map(x => `${x.ten}: ${x.chi_tiet}`).join("\n"), "Chi tiết")),
+      hong.length > 0 && h("ul", { class: "may" }, hong.map(x => h("li", {}, h("span", { class: "loi", "aria-hidden": "true" }, "×"), h("span", {}, x.ten), h("small", { class: "mo" }, x.chi_tiet))))); };
+  const dong = ([k, n, folder, ghi]) => { o[k] = h("input", { type: "text", id: "cd-" + k }); o[k].value = CH.cd[k];
+    return h("div", { class: "o" }, h("div", { class: "nhan" }, h("label", { for: "cd-" + k }, n), ghi && hoi(ghi, n)), h("div", { class: "co-nut" }, o[k], folder && nut("Chọn", async () => { const r = await goi("chon_folder"); if (r?.length) o[k].value = r[0]; }))); };
+  thay($("#chinh"), h("div", { class: "giua" }, h("div", { class: "form" }, h("h1", {}, "Cài đặt"), kq,
+    CHON_AI.map(([k, n, ds, ghi]) => { o[k] = h("select", { id: "cd-" + k }, ds.map(([v, c]) => h("option", { value: v }, c))); o[k].value = CH.cd[k];
+      return h("div", { class: "o" }, h("div", { class: "nhan" }, h("label", { for: "cd-" + k }, n), hoi(ghi, n)), o[k]); }),
+    dong(["goc", "Folder dự án", true, "Nơi Mebo tạo folder cho từng dự án."]),
+    h("details", {}, h("summary", {}, "Đường dẫn khác"), h("div", {}, DUONG.map(dong))),
+    nut("Lưu", async () => { if (await goi("luu_cai_dat", { cd: Object.fromEntries(Object.entries(o).map(([k, e]) => [k, e.value])) }) !== undefined) { CH = await goi("cau_hinh"); bao("Đã lưu"); kiem(); } }, "chinh"))));
   kiem();
-}
-function trangTrong() {
-  thay($("#chinh"), h("div", { class: "rong" }, h("h1", {}, "Chọn một dự án, hoặc tạo dự án mới"), h("p", { class: "phu" }, `Khai source và yêu cầu một lần, ${CH.ai} dựng theo quy trình và dừng lại ở các bước cần bạn duyệt.`)));
 }
 
 // ---------- Tin từ app ----------
 async function hoiDong() {
-  const v = await hop(`${CH.ai} đang làm việc`, h("p", {}, `${dangChay || "Một dự án"} đang chạy. Tạm dừng thì lần sau vẫn làm tiếp được.`), ["Quay lại", null], ["Thu nhỏ, cứ chạy", "thu_nho"], ["Tạm dừng và thoát", "thoat", "chinh"]);
+  const v = await hop(`${CH.ai} đang làm việc`, h("p", {}, "Tạm dừng thì lần sau vẫn làm tiếp được."), ["Quay lại", null], ["Thu nhỏ, cứ chạy", "thu_nho"], ["Tạm dừng và thoát", "thoat", "chinh"]);
   if (v) goi("dong_app", { kieu: v });
 }
 async function nghe() {
@@ -363,9 +470,9 @@ async function nghe() {
   for (;;) {
     try {
       const d = await goiThang("cho_doi", { v });
-      const doi = d.v !== v; v = d.v; dangChay = d.dang_chay; veHanMuc(d.han_muc);
+      const doi = d.v !== v; v = d.v; dangChay = d.dang_chay; hanMuc = d.han_muc; veTren();
       for (const t of d.tin) { if (t.loai === "tha_file" && xem.trang === "moi") them(t.du_lieu); if (t.loai === "hoi_dong") hoiDong(); }
-      if (doi) { veBen(); if (xem.trang === "du_an") await taiDuAn(); }
+      if (doi) { if (xem.trang === "du_an") await taiDuAn(); else if (xem.trang === "dau") await veDanhSach(); }
       await new Promise(r => setTimeout(r, 300)); // gộp các thay đổi dồn dập
     } catch { await new Promise(r => setTimeout(r, 2000)); }
   }
@@ -373,8 +480,8 @@ async function nghe() {
 (async () => {
   CH = await goi("cau_hinh");
   if (!CH) return;
-  $("#nut-moi").onclick = trangMoi; $("#nut-cai-dat").onclick = trangCaiDat;
-  trangTrong(); await veBen(); nghe();
+  $("#hieu").onclick = trangDau; $("#nut-cai-dat").onclick = trangCaiDat;
+  await trangDau(); nghe();
   const moi = await goiThang("ban_moi", {}).catch(() => null);
   if (moi) $("#nut-cai-dat").before(nut(`Có bản mới ${moi}`, async () => { const v = await goi("cap_nhat"); if (v) hop("Đã cập nhật", h("p", {}, `Đóng Mebo rồi mở lại để dùng bản ${v}.`), ["Được", null, "chinh"]); }, "phang"));
 })();

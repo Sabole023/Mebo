@@ -23,7 +23,7 @@ def main() -> None:
 
     api = Api(GOC / "caidat.json")
     url, dong = mayphat.mo(api, GOC / "ui")
-    api.cua_so = w = webview.create_window("Mebo", url, width=1240, height=820, min_size=(820, 600), text_select=True)
+    api.cua_so = w = webview.create_window("Mebo", url, width=1240, height=820, min_size=(820, 600), text_select=True, background_color="#0b0b0b")
 
     def tha(e):
         ds = [f.get("pywebviewFullPath") for f in e["dataTransfer"]["files"]]

@@ -140,13 +140,15 @@ class DieuPhoi:
         dong.append(self._giao(t))
         self._giao_moi(du_an, t, "\n".join(dong), duyet_cuoi=duyet and g == "G5")
 
-    def gui_ghi_chu(self, du_an: Path) -> None:
+    def gui_ghi_chu(self, du_an: Path, tra_loi: dict | None = None, them: str = "") -> None:
         t, ds = trangthai.doc(du_an), ghichu.chua_gui(du_an)
         if not ds:
             raise LoiDieuPhoi("Chưa có ghi chú nào để gửi")
         if t["trang_thai"] not in ("cho_duyet", "xong"):
             raise LoiDieuPhoi("Chờ Claude làm xong lượt này rồi gửi ghi chú")
         nhan = ("Người dùng xem bản xem thử và ghi chú theo mốc thời gian:\n" + ghichu.thanh_loi_nhan(ds) +
+                "".join(f"\n- {h['hoi']} → {tra_loi[h['id']]}" for h in (t["ket_qua"] or {}).get("cau_hoi") or [] if (tra_loi or {}).get(h["id"])) +
+                (f"\nLời nhắn thêm: {them.strip()}" if them.strip() else "") +
                 "\nSửa theo ghi chú, xuất phiên bản mới (không ghi đè bản cũ). " + self._giao(t))
         self._giao_moi(du_an, t, nhan, [g["id"] for g in ds])
 

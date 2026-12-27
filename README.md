@@ -27,7 +27,7 @@ Gói tháng không kèm API key; API tính tiền riêng theo lượng dùng. Go
 python cai_dat.py
 ```
 
-3. Mở **Mebo** trên màn hình, vào **Cài đặt**, chọn AI và folder chứa dự án, bấm **Kiểm tra lại** tới khi mọi dòng đều Đạt.
+3. Mở **Mebo** trên màn hình, vào **Cài đặt**, chọn AI và folder dự án, bấm **Lưu**. Thiếu gì thì trang này liệt kê; đủ rồi thì hiện *Máy đã sẵn sàng*.
 
 **Dùng Antigravity:** mở `%USERPROFILE%\.gemini\antigravity-cli\settings.json` và cho phép ba lệnh mà quy trình cần:
 
@@ -50,7 +50,7 @@ Khi mở, Mebo hỏi GitHub xem có bản mới không. Có thì hiện nút **C
 
 ## Tốn bao nhiêu
 
-Phép thử nhỏ (3 clip giả, hai bước đầu) với Claude: khoảng 0,6 USD tính theo giá API. Dự án nhiều clip tốn hơn; mỗi dự án có dòng token đã dùng. Chế độ **Tiết kiệm token** dùng model nhẹ cho các bước nhẹ.
+Phép thử nhỏ (3 clip giả, hai bước đầu) với Claude: khoảng 0,6 USD tính theo giá API. Dự án nhiều clip tốn hơn; rê chuột vào dấu **?** ở góc trên bên phải để xem dự án đã dùng bao nhiêu token. Chế độ **Tiết kiệm token** dùng model nhẹ cho các bước nhẹ.
 
 ## Giới hạn đã biết
 
@@ -63,4 +63,4 @@ Phép thử nhỏ (3 clip giả, hai bước đầu) với Claude: khoảng 0,6 
 python -X utf8 tests/chay_het.py
 ```
 
-Mỗi AI là một module, xem `mebo/bo_may.py`. Giấy phép MIT.
+Mỗi AI là một module, xem `mebo/bo_may.py`. Giấy phép MIT. Font Be Vietnam Pro đi kèm theo giấy phép SIL OFL 1.1 (`ui/font/OFL.txt`).
