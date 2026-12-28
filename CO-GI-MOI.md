@@ -8,6 +8,7 @@
 - Danh sách cảnh bên phải: kéo để đổi thứ tự, bỏ, đưa lại, hoàn tác. AI dựng theo thứ tự của bạn
 - faster-whisper chép lời thành phụ đề ngay trên máy, bạn soát chữ rồi mới gắn vào phim
 - Auto Editor tìm khoảng lặng để cắt gọn. Cả hai tải khi bạn cần và gỡ được trong Cài đặt
+- Gemini, vẫn là thử nghiệm: chỉ cần đăng nhập Google, thấy hạn mức còn lại, tự chọn model. Bước dựng, màu và xuất chưa thử trọn
 
 ## 0.9.1
 - Nút Dự án cạnh logo: chuyển sang dự án gần đây, tạo dự án mới hoặc về danh sách ngay khi đang làm
