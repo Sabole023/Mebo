@@ -1,5 +1,10 @@
 # Có gì mới
 
+## 0.16.0
+- Hai tab để nhập: Kịch bản có hay không cũng được, Source thì bắt buộc. Đủ thì hiện dấu tích
+- Tab Source báo có bao nhiêu ảnh chưa dùng được, và có nút So với kịch bản
+- Mebo đang mở tự tìm bản mới mỗi 15 phút rồi mời mở lại, không chen ngang khi bạn đang gõ
+
 ## 0.15.1
 - Sửa lỗi hiếm: phần trăm ở bước Phân loại có thể đứng lại khi bảng clip được ghi hai lần sát nhau
 
