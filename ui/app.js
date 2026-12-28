@@ -38,7 +38,7 @@ async function goiThang(ham, ts = {}) {
 async function goi(ham, ts) {
   await KHO.hang; // lựa chọn vừa bấm phải tới nơi trước
   const con = nenHoiHan(hanMuc, CH?.cd.bo_may, ham, ts || {}, D);
-  if (con !== null && !(await hop(`Gemini chỉ còn ${con}%`, h("p", {}, `Bước này tốn nhiều hạn mức nên có thể dừng giữa chừng${gioNap(hanMuc)}. Phần đã làm vẫn được giữ.`), ["Để sau", null], ["Chạy luôn", "chay", "chinh"]))) return undefined;
+  if (con !== null && !(await hop(`Gemini chỉ còn ${con}%`, h("p", {}, `Bước này tốn nhiều hạn mức nên có thể dừng giữa chừng. Phần đã làm vẫn được giữ${gioNap(hanMuc).replace(", ", ". Hạn mức ")}.`), ["Để sau", null], ["Chạy luôn", "chay", "chinh"]))) return undefined;
   try { return (await goiThang(ham, ts)) ?? null; } catch (e) { bao(e.message, true); return undefined; }
 }
 // Nút chạy việc lâu: khóa trong lúc chờ để không bấm hai lần.

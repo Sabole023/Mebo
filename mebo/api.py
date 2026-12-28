@@ -33,12 +33,12 @@ class Api:
         self.cd = caidat.doc(self._f)
         caidat.tao_ho_so(self.cd["skill"])
         self._lich_su = self._f.with_name("thoi-gian.json")
+        self._v, self._tin, self._cho = 0, [], threading.Condition()
         self.bs = bo_sung.BoSung(GOC, self._doi)
         self._noi_dp()
         self._mau, self._xem = mau.Mau(self._doi), xem.Xem(self._doi, self.cd["ffmpeg"])
         self._huy, self.dang_chep, self._da_xuat = threading.Event(), None, None
         self.cua_so, self.dang_thoat, self._to = None, False, False  # mebo.pyw gắn cửa sổ vào
-        self._v, self._tin, self._cho = 0, [], threading.Condition()
         if Path(self.cd["goc"]).is_dir():
             trangthai.khoi_phuc(self.cd["goc"], self.cd["ngoai"])
 
