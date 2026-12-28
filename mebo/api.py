@@ -11,7 +11,7 @@ from urllib.parse import urlsplit
 from . import bia, bo_may, bo_sung, brief, caidat, canh, canhphim, capnhat, dieuphoi, ghichu, kichban, luu, mau, nhac, phanloai, phude, song, source, tai_lieu, thungrac, token_dem, trangthai, xem, xuat
 from .tep import doc_json, ghi_json
 
-HAM = {"cau_hinh", "danh_sach", "do_xoa", "xoa_du_an", "lay_lai_du_an", "xoa_han_du_an", "chon_lai_source", "du_an", "kiem_brief", "dem_source", "tao", "chay", "tam_dung", "tra_loi", "hoi",
+HAM = {"cau_hinh", "danh_sach", "do_xoa", "xoa_du_an", "lay_lai_du_an", "xoa_han_du_an", "chon_lai_source", "dat_ma", "du_an", "kiem_brief", "dem_source", "tao", "chay", "tam_dung", "tra_loi", "hoi",
        "them_nhac", "dung_nhac", "goi_y_lai", "chua_hop", "chon_phuong_an", "khong_nhac", "lam_lai_nhac",
        "duyet_source", "dua_ve", "them_ghi_chu", "xoa_ghi_chu", "gui_ghi_chu", "doc_chu", "hien_file",
        "chon_file", "chon_folder", "kiem_tra_may", "dang_xuat_ai", "tim_ai", "chi_cho_ai", "ban_moi", "cap_nhat", "tin_ban", "da_xem_ban", "mo_lai", "mo_link", "luu", "cac_moc", "ve_moc", "do_chep", "chep", "huy_chep", "do_xuat", "xuat", "mo_xuat", "luu_cai_dat", "dat_ai", "dang_nhap_ai", "kiem_ai", "dat_bo_cuc", "dat_xem_kho", "chon", "xem_clip", "anh_lon", "song_kho", "tien_do", "mau_canh", "song", "cho_doi", "toan_man_hinh", "dong_app"}
@@ -19,6 +19,9 @@ HAM |= {"nhap", "luu_nhap", "tao_nhap", "sua_ho_so", "mo_kich_ban", "doc_nhanh",
         "bo_sung", "tai_bo_sung", "huy_bo_sung", "go_bo_sung"}
 GOC = Path(__file__).resolve().parent.parent
 CHU = (".md", ".csv", ".txt")
+
+
+DA_CHOT = "Source đã vào dự án nên mã cảnh đã chốt. Muốn đổi thì đưa source về chỗ cũ trước"
 
 
 class LoiApi(Exception):
@@ -196,7 +199,7 @@ class Api:
     def du_an(self, ten: str) -> dict:
         da, b = self._du_an(ten), None
         t, b = trangthai.doc(da), self.dp.brief(da)
-        doi_kho = self._doi_kho(da, t)
+        doi_kho, kho = self._doi_kho(da, t), phanloai.kho(da)
 
         def liet(mau, duoi):
             fs = [p for m in mau for p in da.glob(m) if p.suffix.lower() in duoi]
@@ -214,9 +217,9 @@ class Api:
         dai = canh.cac_ban(da, video)
         plan = dai["ban"].get(video[0]) if video else None
         return {"chon_lai_duoc": self.dp.chon_lai_duoc(da, t), **{k: t[k] for k in ("giai_doan", "trang_thai", "thong_bao", "ket_qua", "muc_duyet", "luot_bat_dau")},
-                "dang_hoi": dang_hoi, "canh": phanloai.kho(da), "doi_kho": doi_kho, "bo_ma_dung": phanloai.dung_nham(da, plan) if plan else [], "dai": dai, "nhac": {"buoc": t["nhac"], **nhac.doc(da)},
+                "dang_hoi": dang_hoi, "canh": kho, "canh_kb": phanloai.canh_kb(da, kho), "doi_kho": doi_kho, "doi_ma": doi_kho and not source._nhat_ky(da), "bo_ma_dung": phanloai.dung_nham(da, plan) if plan else [], "dai": dai, "nhac": {"buoc": t["nhac"], **nhac.doc(da)},
                 "ho_so": {**self.dn.trang_thai(da), "thieu": brief.thieu_ho_so(b) if t["trang_thai"] == "nhap" else [], "sua_duoc": self.dp.sua_duoc(da, t)},
-                "phim": canhphim.doc(da, phanloai.kho(da)), "lech_canh": canhphim.lech(da, plan) if plan else [], "tin_cho": self.dp.tin_cho(da), "kq_ma": dieuphoi.ma_kq(t), "dang_nhan": self.dp._dang_nhan if self.dp.dang_chay == da else None, "phu_de": phude.doc(da),
+                "phim": canhphim.doc(da, kho), "lech_canh": canhphim.lech(da, plan) if plan else [], "tin_cho": self.dp.tin_cho(da), "kq_ma": dieuphoi.ma_kq(t), "dang_nhan": self.dp._dang_nhan if self.dp.dang_chay == da else None, "phu_de": phude.doc(da),
                 "ten": ten, "brief": b, "bang": bang, "token": token_dem.bang(da), "da_di_chuyen": bool(source._nhat_ky(da)),
                 "di_chuyen_du": source.da_di_chuyen(da) if (da / "Project/Docs/bang.csv").exists() else False,
                 "video": video,
@@ -246,7 +249,15 @@ class Api:
         da = self._du_an(ten)
         if not self._doi_kho(da, trangthai.doc(da)):
             raise LoiApi("Phim đã dựng nên không đổi ở đây được. Hãy ghi chú trên bản dựng")
+        if source._nhat_ky(da) and any(isinstance(x, dict) and "roll" in x for x in doi.values()):
+            raise LoiApi(DA_CHOT)
         phanloai.chon(da, doi)
+
+    def dat_ma(self, ten: str, ids: list[str], ma: str):
+        da = self._du_an(ten)
+        if source._nhat_ky(da) or not self._doi_kho(da, trangthai.doc(da)):
+            raise LoiApi(DA_CHOT)
+        phanloai.dat_ma(da, ids, ma)
 
     def xem_clip(self, ten: str, id: str) -> str:
         return self._xem.clip(self._du_an(ten), id)

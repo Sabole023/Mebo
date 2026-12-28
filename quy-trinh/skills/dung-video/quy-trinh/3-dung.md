@@ -27,6 +27,8 @@ Trả lời bằng danh sách sự kiện ("đi A, rồi B, rồi C") là chưa 
 - **Một điều bất ngờ mỗi video:** đứng hình, màn đen im lặng, hoặc cắt sang thứ tương phản. Một, hai lần là đủ.
 - **Giữ lại một điều:** đừng giải thích trong 20 giây đầu. Tiêu đề đến sau đoạn mở, không phải khung đầu tiên (trừ video dọc ngắn, xem Bước 2).
 
+**Cảnh quay nhiều lần:** có `Project/Docs/ban-quay.csv` thì đọc nó trước khi chọn clip. Các dòng cùng `canh` là cùng một cảnh quay lại; `ban` là tên bản (A5, A5.1, A5.2). Mỗi cảnh chọn một bản theo thứ tự: đúng thoại và diễn xuất, nét và vững, nối khớp với cú trước và sau. Bản `khong dung` thì bỏ qua. Chỉ dùng hai bản của một cảnh khi cố ý đổi góc hoặc đổi cỡ cảnh giữa hành động, và không để câu nói hay động tác lặp lại. Ghi bản đã chọn và một câu lý do vào `chon-loc.md`.
+
 Quay lại `inventory.csv` tìm: cặp hình rìa giống nhau, cử chỉ lặp, cùng nơi khác thời điểm, tiếng cười hoặc câu nói thật nghe rõ. Đây là nguyên liệu quý hơn cảnh đẹp.
 
 ## Bước 2: Vẽ nhịp, trước khi viết plan

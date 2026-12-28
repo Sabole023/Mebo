@@ -10,7 +10,7 @@ from pathlib import Path
 from unittest import mock
 from urllib.parse import quote, urlsplit
 
-from mebo import mayphat, trangthai
+from mebo import caidat, mayphat, trangthai
 from mebo.api import Api
 from tests.test_claude_code import con_song
 
@@ -186,9 +186,29 @@ class TestKho(Nen):
     def test_nho_cach_xem(self):
         k = {"v": {"xep": "giay", "nguoc": True, "xem": "lon"}, "a": {"xep": "kieu", "nguoc": False, "xem": "ds"}}
         self.assertTrue(self.api.goi("dat_xem_kho", {"kho": k})["ok"])
-        self.assertEqual(Api(self.t / "caidat.json").cd["kho"], k)
+        self.assertEqual(Api(self.t / "caidat.json").cd["kho"], {"ban": 2, **k})
+        cu = {**k, "v": {"xep": "ten", "nguoc": False, "xem": "ds"}}  # máy cài từ bản trước: mặc định cũ thành xếp theo kịch bản, tự chọn thì giữ
+        self.assertEqual([caidat.kho_hop_le(x)["v"]["xep"] for x in (cu, {"ban": 2, **cu}, k)], ["canh", "ten", "giay"])
         for sai in ({"v": {**k["v"], "xep": "la"}, "a": k["a"]}, {"v": k["v"]}, [], {"v": 1, "a": 2}):
             self.assertFalse(self.api.goi("dat_xem_kho", {"kho": sai})["ok"], sai)
+
+    def test_ma_canh(self):
+        ten = self.tao()
+        f = self.goc / ten / "Project/Docs/scan/inventory.csv"
+        f.parent.mkdir(exist_ok=True)
+        f.write_text(f"file,verdict\n{self.src},chon\n", encoding="utf-8")
+        d = self.api.goi("du_an", {"ten": ten})["du_lieu"]
+        i = d["canh"][0]["id"]
+        self.assertEqual((d["doi_ma"], d["canh_kb"], d["canh"][0]["ma_day"]), (True, [], ""))
+        self.assertTrue(self.api.goi("dat_ma", {"ten": ten, "ids": [i], "ma": "a 5"})["ok"])
+        self.assertTrue(self.api.goi("chon", {"ten": ten, "doi": {i: {"roll": "b"}}})["ok"])
+        d = self.api.goi("du_an", {"ten": ten})["du_lieu"]
+        self.assertEqual((d["canh"][0]["ma_day"], d["canh"][0]["roll"], d["canh_kb"]), ("A5", "b", [{"ma": "A5", "ten": "", "phu": False}]))
+        for sai in ({"ids": [i], "ma": "///"}, {"ids": ["la"], "ma": "A1"}, {"ids": [], "ma": "A1"}):
+            self.assertFalse(self.api.goi("dat_ma", {"ten": ten, **sai})["ok"], sai)
+        (self.goc / ten / "Project/Docs/nhat-ky-nhap.csv").write_text("tu,den\na,b\n", encoding="utf-8")  # source đã vào dự án
+        self.assertFalse(self.api.goi("dat_ma", {"ten": ten, "ids": [i], "ma": "A6"})["ok"])
+        self.assertFalse(self.api.goi("chon", {"ten": ten, "doi": {i: {"roll": "a"}}})["ok"])
 
     def test_chon_trong_du_an(self):
         ten = self.tao()

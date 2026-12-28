@@ -18,7 +18,7 @@ function veMan(g) {
   } else if (g === "G1" && D.canh.length) neuDoi("giua", ["kho", D.ten], () => thay($("#giua-man"), khungKho()));
   else neuDoi("giua", ["doc", g, D.giai_doan, D.ket_qua], veDoc);
   neuDoi("cong-cu", [mau, D.trang_thai, D.dang_hoi, g, D.timeline, D.canh.map(c => c.chon), KHO.tab, KHO.loc, D.da_di_chuyen, D.nhac.buoc, !!daiNay(), !!dangChep, D.video.length, chuaDoc(), D.phu_de], () => veCongCu(g));
-  neuDoi("quyet", [g === "G1" && [tomKho(), loiDoi()], D.bo_ma_dung, D.trang_thai, D.dang_hoi, g, D.ket_qua, D.ghi_chu, D.di_chuyen_du, D.bang, D.thong_bao, go.chon, canSoat(), D.lech_canh], () => veQuyet(g));
+  neuDoi("quyet", [g === "G1" && [tomKho(), loiDoi(), D.canh_kb], D.bo_ma_dung, D.trang_thai, D.dang_hoi, g, D.ket_qua, D.ghi_chu, D.di_chuyen_du, D.bang, D.thong_bao, go.chon, canSoat(), D.lech_canh], () => veQuyet(g));
 }
 
 // ---------- Trái: công cụ ----------
@@ -49,7 +49,7 @@ async function duyet(kem) { // còn lời nhắn chưa gửi thì mở ra cho th
   if (go.them.trim() && kem !== true) return moSua();
   if (canDi()) {
     const chua = !D.brief.da_sao_luu, canh_ = h("p", { class: "loi", hidden: go.sao_luu }, "Nên chép source sang ổ khác trước.");
-    if (!await hop(`Di chuyển ${D.bang.dong.length} file vào dự án?`, h("div", { class: "luu-moc" }, h("p", {}, "Tên file giữ nguyên. Bạn đưa về chỗ cũ được sau này."),
+    if (!await hop(`Di chuyển ${D.bang.dong.length} file vào dự án?`, h("div", { class: "luu-moc" }, bangTen(),
       h("label", { class: "lc" }, h("input", { type: "checkbox", checked: go.sao_luu, onchange: e => { go.sao_luu = e.target.checked; canh_.hidden = go.sao_luu; } }), h("span", {}, "Tôi đã sao lưu source")), canh_), ["Hủy", null], ["Di chuyển", true, "chinh"])) return;
     bao("Đang di chuyển source...");
     const n = await goi("duyet_source", { ten: D.ten, xac_nhan: chua });
@@ -58,7 +58,12 @@ async function duyet(kem) { // còn lời nhắn chưa gửi thì mở ra cho th
   }
   await guiTraLoi(true);
 }
-const tinKho = g => g === "G1" && D.canh.length > 0 && [h("h1", {}, tomKho()), h("p", { class: "mo" }, loiDoi())];
+function bangTen() { // tên cũ và tên mới, để thấy trước khi đổi thật
+  const ds = xepKho(D.canh.filter(c => c.ma_day), "canh", false, D.canh_kb.map(c => c.ma)); if (!ds.length) return h("p", {}, "Tên file giữ nguyên. Bạn đưa về chỗ cũ được sau này.");
+  return [h("p", {}, `${ds.length} video đổi tên theo mã cảnh. Đưa về chỗ cũ thì tên cũ trở lại.`), h("div", { class: "bang-ten" }, ds.map(c => h("p", {}, h("span", { class: "mo" }, c.file), h("b", {}, c.ma_day + c.file.slice(c.file.lastIndexOf("."))))))];
+}
+const tinThieu = () => { const t = canhThieu(); return t.length > 0 && h("p", { class: "mo" }, `Còn ${t.length} cảnh chưa có clip`, hoi(t.map(c => `${c.ma} ${c.ten}`.trim()).join(", "), "Cảnh nào")); };
+const tinKho = g => g === "G1" && D.canh.length > 0 && [h("h1", {}, tomKho()), h("p", { class: "mo" }, loiDoi()), tinThieu()];
 function veQuyet(g) {
   const k = D.ket_qua, xong = D.trang_thai === "xong", ds = chuaGui(), chan = D.dang_hoi, b = D.bang, e = $("#quyet"), phimCa = "G3G4G5".includes(D.giai_doan) && "G3G4G5".includes(g);
   if (xem.buoc && !(xong && g === "G5") && !(D.trang_thai === "cho_duyet" && phimCa))

@@ -3,7 +3,8 @@
   python tao_du_an.py tao --ten "Chuyến đi Huế" [--to-chuc RICE] [--so 1] [--goc F:\\]
   python tao_du_an.py nhap bang.csv "F:\\001_ChuyenDiHue_RICE_271226"
 
-bang.csv có cột: file,loai,the  (loai: A roll | B roll | C roll | SoundMic; the: tùy chọn, tên thẻ nhớ)
+bang.csv có cột: file,loai,the  (loai: A roll | B roll | C roll | SoundMic; the: tùy chọn, tên thẻ nhớ;
+  ten: tùy chọn, tên file mới khi vào dự án)
 Tên file máy quay giữ nguyên. Mỗi lần di chuyển ghi vào Project/Docs/nhat-ky-nhap.csv để đưa về chỗ cũ được.
 """
 import argparse
@@ -65,13 +66,16 @@ def _bam(p: Path) -> str:
 def _lap_ke_hoach(dong, du_an: Path) -> list[tuple[Path, Path]]:
     """Kiểm tra hết mọi dòng trước khi động vào file nào."""
     ke_hoach, dich_da_dung = [], set()
-    for tu, loai, the in dong:
+    for tu, loai, the, *ten in dong:
         tu = Path(tu)
+        ten = (ten[0] if ten else "") or tu.name
+        if ten != Path(ten).name or Path(ten).suffix.lower() != tu.suffix.lower():
+            raise ValueError(f"Tên mới không hợp lệ: {ten!r}")
         if loai not in LOAI:
             raise ValueError(f"Loại không hợp lệ: {loai!r}. Dùng: {', '.join(LOAI)}")
         if not tu.is_file():
             raise FileNotFoundError(tu)
-        den = du_an / "Video raw" / loai / (_gon(the) if the else "") / tu.name
+        den = du_an / "Video raw" / loai / (_gon(the) if the else "") / ten
         khoa = str(den).lower()
         if den.exists() or khoa in dich_da_dung:
             raise FileExistsError(f"Trùng tên: {den}. Điền cột 'the' (tên thẻ nhớ) để tách riêng")
@@ -138,7 +142,7 @@ def nhap(files: list[Path], du_an: Path, loai: str, the: str | None = None) -> l
 def nhap_bang(bang: Path, du_an: Path) -> list[Path]:
     du_an = Path(du_an).resolve()
     with open(bang, encoding="utf-8-sig", newline="") as f:
-        dong = [(d["file"], d["loai"], d.get("the")) for d in csv.DictReader(f)]
+        dong = [(d["file"], d["loai"], d.get("the"), d.get("ten")) for d in csv.DictReader(f)]
     return _thuc_hien(_lap_ke_hoach(dong, du_an), du_an)
 
 

@@ -69,7 +69,12 @@ def _quet(o):
 
 
 def _xem(o):
-    return min(1, len(o.xem) / n) if (n := len(o.bang())) and o.xem else None
+    try:  # máy đã gom clip giống nhau thì AI chỉ xem kỹ clip đại diện
+        with open(o.da / DOCS / "scan/nhom.csv", encoding="utf-8-sig", newline="") as h:
+            n = sum(d.get("dai_dien") == "x" for d in csv.DictReader(h))
+    except (OSError, ValueError, csv.Error):
+        n = 0
+    return min(1, len(o.xem) / n) if (n := n or len(o.bang())) and o.xem else None
 
 
 def _nhom(o):

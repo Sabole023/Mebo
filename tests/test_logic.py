@@ -54,6 +54,14 @@ class Logic(unittest.TestCase):
         self.assertEqual(x("nhom", False), ["C2", "Ánh nắng", "bến", "C10"])
         self.assertEqual(x("kieu", False), ["Ánh nắng", "C2", "bến", "C10"])
 
+    def test_xep_theo_kich_ban(self):
+        ds = [{"id": str(i), "ten": "x", "file": m + ".mp4", "ma": g, "ma_day": m} for i, (m, g) in enumerate((("", ""), ("A5.10", "A5"), ("A5", "A5"), ("A5.2", "A5"), ("B1", "B1")))]
+
+        def x(nguoc):
+            return [c["ma_day"] for c in self.js("xepKho", ds, "canh", nguoc, ["B1", "A5"])]
+        self.assertEqual(x(False), ["B1", "A5", "A5.2", "A5.10", ""])
+        self.assertEqual(x(True), ["A5", "A5.2", "A5.10", "B1", ""])
+
     def test_loc_kho(self):
         def loc(k, giu=()):
             return [c["ten"] for c in self.js("locKho", self.KHO, k, list(giu))]

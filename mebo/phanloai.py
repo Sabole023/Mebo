@@ -4,15 +4,18 @@ import hashlib
 import io
 import re
 import threading
+import time
 import unicodedata
 from pathlib import Path, PureWindowsPath
 
-from . import source
+from . import macanh, source
 from .canh import DOCS, _doc, _nhom, _so, _ten
 from .tep import doc_json, ghi_chu, ghi_json
 from .trangthai import APP
 
 LUU, XEM, BANG = f"{APP}/chon.json", f"{APP}/xem", f"{DOCS}/scan/inventory.csv"
+XEP, QUAY = f"{DOCS}/bang.csv", f"{DOCS}/ban-quay.csv"
+ROLL = {"a": "A roll", "b": "B roll", "c": "C roll"}
 TIENG = {".wav", ".mp3", ".m4a", ".aac", ".flac"}
 KIEU = {"music": "Music", "sfx": "Soundfx", "amb": "Ambience", "other": "Others"}
 _TAG = re.compile(r"^(music|sfx|amb|other)(_|$)", re.I)
@@ -76,6 +79,7 @@ def kho(du_an: Path) -> list[dict]:
     du_an, luu, goc, ra = Path(du_an), _luu(du_an), _goc(du_an), []
     sheets = {p.name for p in (du_an / DOCS / "scan/sheets").glob("*.jpg")}
     lon = {p.stem for p in (du_an / XEM).glob("*.jpg")}
+    chot, roll = macanh.chot(du_an), _roll(du_an, goc)
     for d in _doc(du_an / BANG):
         if not d.get("file"):
             continue
@@ -86,13 +90,104 @@ def kho(du_an: Path) -> list[dict]:
         ai = None if nhom == "chua" else nhom == "chon"
         kieu = _TAG.match(tag) if tieng else None
         ra.append({
-            "id": ma, "file": cu.name, "noi": cu.parent.name, "ten": _ten(_TAG.sub("", tag) if kieu else tag) or cu.stem,
+            "id": ma, "file_nay": PureWindowsPath(d["file"]).name, "file": cu.name, "noi": cu.parent.name, "ten": _ten(_TAG.sub("", tag) if kieu else tag) or cu.stem,
+            "ma": "" if tieng else chot[ma]["ma"] if ma in chot else macanh.chuan(d.get("ma") if e.get("ma") is None else e["ma"]), "so": e.get("so"), "luc": e.get("luc", 0),
+            "ma_phu": [] if tieng else [x for y in re.split(r"[,;]", d.get("ma_phu") or "") if (x := macanh.chuan(y))], "roll": None if tieng else e.get("roll") or roll.get(ma),
             "loai": "tieng" if tieng else "video", "giay": _so(d.get("sec")), "ngay": d.get("made") or "", "ti_le": round(w / h, 4) if w > 0 and h > 0 else None,
             "nhom": nhom, "ly_do": r or ("lỗi file" if "BROKEN" in (d.get("flags") or "") else ""), "ai": ai,
             "chon": ai if e.get("chon") is None else e["chon"], "tay": e.get("chon") is not None,
             "kieu": (e.get("kieu") or (kieu[1].lower() if kieu else doan_kieu(str(cu)))) if tieng else None,
             "anh": f"{DOCS}/scan/sheets/{s}" if (s := d.get("sheet") or "") in sheets else None, "lon": f"{XEM}/{ma}.jpg" if ma in lon else None})
+    ten = {i: x["day"] for i, x in chot.items()} if chot else macanh.dat_ten([c for c in ra if c["loai"] == "video"], macanh.kich_ban(du_an))
+    for c in ra:
+        c["ma_day"] = ten.get(c["id"], "")
+        del c["so"], c["luc"]
     return ra
+
+
+def _roll(du_an: Path, goc: dict) -> dict[str, str]:
+    """{id: a | b | c} theo bảng AI xếp source vào dự án."""
+    nguoc = {v: k for k, v in ROLL.items()}
+    return {_ma(d["file"], goc)[0]: nguoc[d["loai"]] for d in _doc(Path(du_an) / XEP) if d.get("file") and d.get("loai") in nguoc}
+
+
+def canh_kb(du_an: Path, ds: list[dict]) -> list[dict]:
+    """Các cảnh theo thứ tự kịch bản, kèm cảnh người dùng tự thêm. `phu`: chưa có clip riêng nhưng nằm trong clip của cảnh khác."""
+    phu = {m for c in ds for m in c["ma_phu"]}
+    return [{**c, "phu": c["ma"] in phu} for c in macanh.xep_canh(macanh.kich_ban(du_an), {c["ma"] for c in ds if c["ma"]})]
+
+
+def dat_ma(du_an: Path, ids: list[str], chu: str) -> None:
+    """Người dùng gõ mã cho một hay nhiều clip. Để trống là đưa ra ngoài kịch bản. Gõ A5.2 thì clip đứng đúng chỗ đó."""
+    with _KHOA:
+        ds, luu = {c["id"]: c for c in kho(du_an) if c["loai"] == "video"}, _luu(du_an)
+        if not ids or not isinstance(chu, str) or not set(ids) <= set(ds):
+            raise LoiPhanLoai("Không thấy clip này trong bảng quét")
+        ma, so = macanh.tach(chu, [c["ma"] for c in macanh.kich_ban(du_an)] + [c["ma"] for i, c in ds.items() if c["ma"] and i not in ids])
+        if chu.strip() and not ma:
+            raise LoiPhanLoai("Mã cảnh cần có chữ hoặc số, ví dụ A7")
+        for i in ids:
+            e = luu.setdefault(i, {})
+            e.update(ma=ma, luc=time.time())
+            e.pop("so", None)
+            if so is not None and len(ids) == 1:
+                e["so"] = so
+        ghi_json(Path(du_an) / LUU, luu)
+
+
+def chot_ma(du_an: Path) -> None:
+    """Ngay trước khi chuyển source: chốt mã, rồi ghi tên mới và loại A/B/C vào bảng xếp source."""
+    du_an = Path(du_an)
+    if not (du_an / XEP).is_file():
+        return
+    ds = {c["id"]: c for c in kho(du_an)}
+    if not source._nhat_ky(du_an):
+        macanh.ghi_chot(du_an, {i: {"ma": c["ma"], "day": c["ma_day"]} for i, c in ds.items() if c["ma_day"]})
+    _ghi_bang(du_an, ds, True)
+
+
+def _ghi_bang(du_an: Path, ds: dict, ten: bool) -> None:
+    f, goc = Path(du_an) / XEP, _goc(du_an)
+    try:
+        with open(f, encoding="utf-8-sig", newline="") as h:
+            doc = csv.DictReader(h)
+            cot, dong = list(doc.fieldnames or []), list(doc)
+    except OSError:
+        return
+    if not {"file", "loai"} <= set(cot):
+        return
+    cu = [dict(d) for d in dong]
+    if ten and "ten" not in cot:
+        cot.append("ten")
+    for d in dong:
+        d.pop(None, None)
+        if c := ds.get(_ma(d.get("file") or "", goc)[0]):
+            if c["roll"] and d["loai"] in ROLL.values():
+                d["loai"] = ROLL[c["roll"]]
+            if ten:
+                d["ten"] = c["ma_day"] + PureWindowsPath(d["file"]).suffix if c["ma_day"] else ""
+    if dong != cu:
+        _viet(f, cot, dong)
+
+
+def _viet(f: Path, cot: list[str], dong: list[dict]) -> None:
+    o = io.StringIO(newline="")
+    w = csv.DictWriter(o, cot)
+    w.writeheader()
+    w.writerows(dong)
+    ghi_chu(f, "\ufeff" + o.getvalue())
+
+
+def ban_quay(du_an: Path) -> None:
+    """Bảng các bản quay của từng cảnh cho AI dựng phim. Không có mã nào thì không có bảng."""
+    ds, hang, f = [c for c in kho(du_an) if c["ma_day"]], file_goc(du_an), Path(du_an) / QUAY
+    if not ds:
+        return f.unlink(missing_ok=True)
+    tt = {x["ma"]: (i, x["ten"]) for i, x in enumerate(canh_kb(du_an, ds))}
+    dem = {m: sum(c["ma"] == m for c in ds) for m in tt}
+    _viet(f, ["canh", "ten_canh", "ban", "so_ban", "file", "giay", "loai", "chon", "ly_do"],
+          [{"canh": c["ma"], "ten_canh": tt[c["ma"]][1], "ban": c["ma_day"], "so_ban": dem[c["ma"]], "file": hang[c["id"]]["file"], "giay": c["giay"], "loai": ROLL.get(c["roll"], ""),
+            "chon": {True: "dung", False: "khong dung", None: ""}[c["chon"]], "ly_do": c["ly_do"]} for c in sorted(ds, key=lambda c: (tt[c["ma"]][0], macanh.khoa(c["ma_day"])))])
 
 
 def chon(du_an: Path, doi: dict) -> None:
@@ -100,16 +195,17 @@ def chon(du_an: Path, doi: dict) -> None:
     with _KHOA:
         co, luu = {c["id"]: c for c in kho(du_an)}, _luu(du_an)
         for i, x in doi.items():
-            if i not in co or not isinstance(x, dict) or not x or set(x) - {"chon", "kieu"}:
+            if i not in co or not isinstance(x, dict) or not x or set(x) - {"chon", "kieu", "roll"}:
                 raise LoiPhanLoai("Không thấy clip này trong bảng quét")
-            if not isinstance(x.get("chon", True), bool) or ("kieu" in x and (co[i]["loai"] != "tieng" or x["kieu"] not in KIEU)):
+            if not isinstance(x.get("chon", True), bool) or ("kieu" in x and (co[i]["loai"] != "tieng" or x["kieu"] not in KIEU)) or ("roll" in x and (co[i]["loai"] != "video" or x["roll"] not in ROLL)):
                 raise LoiPhanLoai("Lựa chọn không hợp lệ")
         for i, x in doi.items():
             e = luu.setdefault(i, {})
             if "chon" in x:
                 e["chon"] = None if x["chon"] is co[i]["ai"] else x["chon"]
-            if "kieu" in x:
-                e["kieu"] = x["kieu"]
+            for k in ("kieu", "roll"):
+                if k in x:
+                    e[k] = x[k]
         ghi_json(Path(du_an) / LUU, luu)
 
 
@@ -130,12 +226,14 @@ def ap(du_an: Path) -> str:
         if "file" not in cot:
             return ""
         cuoi = cot[-1]
-        cot += [c for c in ("tag", "verdict", "reason") if c not in cot]
-        sua, tin = False, {"Dùng": [], "Bỏ, không được dùng": [], "Thôi, theo như bạn đã xếp": [], "Loại âm thanh": []}
+        cot += [c for c in ("tag", "verdict", "reason", "ma") if c not in cot]
+        sua, tin = False, {"Dùng": [], "Bỏ, không được dùng": [], "Thôi, theo như bạn đã xếp": [], "Loại âm thanh": [], "Mã cảnh": [], "Loại A/B/C": []}
+        ds = {c["id"]: c for c in kho(du_an)}
+        _ghi_bang(du_an, ds, False)
         for d in dong:
             if du := d.pop(None, None):  # AI quên bọc dấu phẩy trong cột cuối
                 d[cuoi] = ",".join([d.get(cuoi) or "", *du])
-            ma, cu = _ma(d.get("file") or "", goc)
+            ma, cu = _ma(d.get("file") or "", goc)[0], PureWindowsPath(d.get("file") or "")  # tên hiện tại, vì vào dự án là đã đổi tên
             if not (e := luu.get(ma)):
                 continue
             muon, v, r = e.get("chon"), d.get("verdict") or "", d.get("reason") or ""
@@ -162,26 +260,32 @@ def ap(du_an: Path) -> str:
                 if e.get("gui_kieu") != k:
                     tin["Loại âm thanh"].append(f"{_ten_file(cu)} là {KIEU[k]}")
                     e["gui_kieu"] = k
+            if e.get("ma") is not None:
+                if d.get("ma") != e["ma"]:
+                    d["ma"] = e["ma"]
+                    sua = True
+                if e.get("gui_ma") != e["ma"]:
+                    tin["Mã cảnh"].append(f"{_ten_file(cu)} là {e['ma'] or 'ngoài kịch bản'}")
+                    e["gui_ma"] = e["ma"]
+            if e.get("roll") and e.get("gui_roll") != e["roll"]:
+                tin["Loại A/B/C"].append(f"{_ten_file(cu)} là {ROLL[e['roll']]}")
+                e["gui_roll"] = e["roll"]
         if sua:
-            o = io.StringIO(newline="")
-            w = csv.DictWriter(o, cot)
-            w.writeheader()
-            w.writerows(dong)
-            ghi_chu(f, "\ufeff" + o.getvalue())
-        moi = {k: e for k, e in luu.items() if e.get("chon") is not None or e.get("kieu") or e.get("gui") is not None}
+            _viet(f, cot, dong)
+        moi = {k: e for k, e in luu.items() if e.get("chon") is not None or e.get("kieu") or e.get("gui") is not None or e.get("ma") is not None or e.get("roll")}
         if sua or moi != _luu(du_an):
             ghi_json(Path(du_an) / LUU, moi)
     ke = [f"- {k}: {', '.join(x[:40])}" + (f" và {len(x) - 40} file khác" if len(x) > 40 else "") for k, x in tin.items() if x]
     if not ke and not any(e.get("chon") is not None for e in moi.values()):
         return ""
-    return ("Người dùng đã tự chọn source trong app. App đã ghi vào inventory.csv: dòng nào có reason bắt đầu bằng \"Người dùng\" là quyết định của họ, không đổi lại; clip họ bỏ thì không dùng."
+    return ("Người dùng đã tự chọn source trong app. App đã ghi vào inventory.csv: dòng nào có reason bắt đầu bằng \"Người dùng\" là quyết định của họ, không đổi lại; clip họ bỏ thì không dùng; mã cảnh và loại A/B/C họ sửa cũng giữ nguyên."
             + ("\nVừa đổi:\n" + "\n".join(ke) if ke else ""))
 
 
 def dung_nham(du_an: Path, plan: str) -> list[str]:
     """Clip người dùng đã bỏ mà kế hoạch vẫn dùng. File đã chuyển đổi chỉ còn tên, nên trùng tên với clip được dùng thì không kết luận."""
     luu, goc, docs = _luu(du_an), _goc(du_an), Path(du_an) / DOCS
-    ds = [(source._khoa(d["file"]), *_ma(d["file"], goc)) for d in _doc(Path(du_an) / BANG) if d.get("file")]
+    ds = [(source._khoa(d["file"]), _ma(d["file"], goc)[0], PureWindowsPath(d["file"])) for d in _doc(Path(du_an) / BANG) if d.get("file")]
     bo, ra = {ma for _, ma, _ in ds if luu.get(ma, {}).get("chon") is False}, {}
     if not bo:
         return []

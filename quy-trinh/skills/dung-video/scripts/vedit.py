@@ -2,6 +2,7 @@
 pip install opentimelineio otio-fcp-adapter pillow numpy"""
 import argparse, csv, hashlib, json, math, os, re, shutil, statistics, subprocess as sp, sys, tempfile, threading, time
 from concurrent.futures import ThreadPoolExecutor
+from datetime import datetime
 from fractions import Fraction
 from pathlib import Path, PureWindowsPath
 from types import SimpleNamespace
@@ -128,7 +129,7 @@ def scan(o):
     dau = {str(p): [p.stat().st_size, p.stat().st_mtime_ns, o.o] for p in files}
     try: cu = json.loads(so.read_text("utf-8"))
     except (OSError, ValueError): cu = dict(dau={}, fps=None, anh={})
-    if cu["dau"] == dau and cu["fps"] == o.fps and (out / "inventory.csv").exists(): print(f"{len(files)} file, da co san ->", out / "inventory.csv"); return
+    if cu["dau"] == dau and cu["fps"] == o.fps and (out / "inventory.csv").exists(): print(f"{len(files)} file, da co san ->", out / "inventory.csv"); nhom(out); return
     xong = []; khoa.touch()
     def one(job):
         r = quet(job); xong.append(1); may("quet", len(xong), len(files))
@@ -157,11 +158,57 @@ def scan(o):
     try:
         with ThreadPoolExecutor(4) as ex: rows = list(ex.map(one, enumerate(files, 1)))
     finally: khoa.unlink(missing_ok=True)
-    cols = "file sec w h fps codec pix transfer tc made mb blur flags sheet rotate tag take verdict reason".split()
+    cols = "file sec w h fps codec pix transfer tc made mb blur flags sheet rotate tag take verdict reason ma ma_phu".split()
     with open(out / "inventory.csv", "w", newline="", encoding="utf-8-sig") as f:
         w = csv.DictWriter(f, cols); w.writeheader(); w.writerows(rows)
     so.write_text(json.dumps(dict(dau=dau, fps=o.fps, anh={str(r["file"]): [r["sheet"], r["blur"]] for r in rows if r.get("sheet")})), encoding="utf-8")
-    print(f"{len(rows)} file, {sum(r.get('sec', 0) for r in rows)/60:.1f} phut ->", out / "inventory.csv")
+    print(f"{len(rows)} file, {sum(r.get('sec', 0) for r in rows)/60:.1f} phut ->", out / "inventory.csv"); nhom(out, True)
+
+def dau_hinh(anh):
+    """Khung dau, giua, cuoi cua anh quet, thu nho con 16x9 diem mau."""
+    n = sp.run(["ffmpeg", "-v", "error", "-i", str(anh), "-vf", "scale=48:27:flags=area", "-frames:v", "1", "-f", "rawvideo", "-pix_fmt", "rgb24", "-"], capture_output=True, stdin=sp.DEVNULL).stdout
+    return [[n[((k // 3 * 9 + y) * 48 + k % 3 * 16) * 3:][:48] for y in range(9)] for k in (0, 4, 8)] if len(n) == 48 * 27 * 3 else []
+
+def khop(a, b, x, y):
+    """He so tuong quan cua hai khung khi lech nhau (x, y) o: 1 la giong het, khong phu thuoc sang toi."""
+    d, c = max(0, x) * 3, (16 + min(0, x)) * 3
+    u = [v for i in range(max(0, y), min(9, 9 + y)) for v in a[i][d:c]]; w = [v for i in range(max(0, y), min(9, 9 + y)) for v in b[i - y][d - x * 3:c - x * 3]]
+    m, n = sum(u) / len(u), sum(w) / len(w); u = [v - m for v in u]; w = [v - n for v in w]; s = math.sqrt(math.sumprod(u, u) * math.sumprod(w, w))
+    return math.sumprod(u, w) / s if s > 9 * len(u) else 0  # khung tron thi khong ket luan
+
+def giong(a, b):
+    """Cung canh, cung goc. Do tren clip gia: cung goc tu 0.76, canh khac cao nhat 0.71; dat 0.8 vi sot thi AI con gop, gom nham thi AI de bo qua."""
+    if not a or not b or max(khop(u, w, 0, 0) for u in a for w in b) < .4: return False
+    return statistics.median(max(khop(u, w, x, y) for w in b for x in (-1, 0, 1) for y in (-1, 0, 1)) for u in a) >= .8
+
+def nhom(out, lai=False):
+    """nhom.csv: may gom clip giong nhau, de AI chi xem ky mot clip dai dien moi nhom. Loi thi thoi, AI xem het nhu cu."""
+    f = out / "nhom.csv"
+    if f.exists() and not lai: print("nhom clip giong nhau ->", f); return
+    try:
+        with open(out / "inventory.csv", encoding="utf-8-sig", newline="") as h: rows = [r for r in csv.DictReader(h) if r.get("sheet")]
+        with ThreadPoolExecutor(4) as ex: dau = list(ex.map(lambda r: dau_hinh(out / "sheets" / r["sheet"]), rows))
+        def xa(a, b):  # khac ngay thi la canh khac
+            try: return abs((datetime.fromisoformat(a["made"].replace("Z", "+00:00")).replace(tzinfo=None) - datetime.fromisoformat(b["made"].replace("Z", "+00:00")).replace(tzinfo=None)).total_seconds()) > 43200
+            except (ValueError, KeyError, AttributeError): return False
+        goc, ra = [], []
+        for i, r in enumerate(rows):  # chi so voi dai dien, khong noi day chuyen
+            g = next((k for k, j in enumerate(goc) if not xa(rows[j], r) and giong(dau[j], dau[i])), None)
+            if g is None: goc.append(i); g = len(goc) - 1
+            ra.append(g)
+        phu = [i for i, g in enumerate(ra) if goc[g] != i]; (out / "nhom").mkdir(exist_ok=True)
+        for x in (out / "nhom").glob("bang-*.jpg"): x.unlink()
+        cho = {}
+        for k in range(0, len(phu), 24):  # khung giua cua cac clip con lai, co danh so
+            t, ten = phu[k:k + 24], out / "nhom" / f"bang-{k // 24 + 1}.jpg"
+            fc = "".join(f"[{n}:v]crop=iw/3:ih/3:iw/3:ih/3,scale=236:132:force_original_aspect_ratio=decrease,pad=240:136:(ow-iw)/2:(oh-ih)/2,setsar=1,format=yuvj420p,drawtext=fontfile='C\\:/Windows/Fonts/arialbd.ttf':text={k + n + 1}:fontsize=26:fontcolor=white:box=1:boxcolor=black:boxborderw=5:x=6:y=6[s{n}];" for n in range(len(t)))
+            ff(*[x for i in t for x in ("-i", out / "sheets" / rows[i]["sheet"])], "-filter_complex", fc + "".join(f"[s{n}]" for n in range(len(t))) + f"concat=n={len(t)},tile=6x{-(-len(t) // 6)}", "-frames:v", 1, ten)
+            cho.update({i: (k + n + 1, f"nhom/{ten.name}") for n, i in enumerate(t)})
+        with open(f, "w", newline="", encoding="utf-8-sig") as h:
+            w = csv.writer(h); w.writerow(["nhom", "dai_dien", "file", "so", "anh"])
+            for g in range(len(goc)): w.writerows([g + 1, "x" if goc[g] == i else "", r["file"], *cho.get(i, ("", "sheets/" + r["sheet"]))] for i, r in enumerate(rows) if ra[i] == g)
+        print(f"{len(rows)} clip co hinh, {len(goc)} nhom ->", f)
+    except (Exception, SystemExit) as e: f.unlink(missing_ok=True); print("khong gom duoc nhom:", str(e)[:200])
 
 def convert(o):
     d = probe(o.file); fps = rate(o.fps); cut = (["-ss", o.start] if o.start else []) + (["-to", o.end] if o.end else [])

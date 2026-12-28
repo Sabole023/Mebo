@@ -47,16 +47,19 @@ def tao_ho_so(skill: Path) -> None:
 
 
 BO_CUC = ("rap_phim", "ban_dung")
-KHO = {"v": {"xep": "ten", "nguoc": False, "xem": "vua"}, "a": {"xep": "kieu", "nguoc": False, "xem": "ds"}}
-_XEP = {"v": ("ten", "ngay", "giay", "nhom"), "a": ("kieu", "ten", "ngay", "giay")}
+KHO = {"ban": 2, "v": {"xep": "canh", "nguoc": False, "xem": "vua"}, "a": {"xep": "kieu", "nguoc": False, "xem": "ds"}}
+_XEP = {"v": ("canh", "ten", "ngay", "giay", "nhom"), "a": ("kieu", "ten", "ngay", "giay")}
 _XEM = {"v": ("ds", "nho", "vua", "lon"), "a": ("ds", "vua")}
 
 
 def kho_hop_le(d) -> dict | None:
     """Cách sắp xếp và kiểu xem của hai tab trong Phân loại; sai chỗ nào thì None."""
-    if not isinstance(d, dict) or not all(isinstance(d.get(t), dict) and d[t].get("xep") in _XEP[t] and d[t].get("xem") in _XEM[t] for t in KHO):
+    if not isinstance(d, dict) or not all(isinstance(d.get(t), dict) and d[t].get("xep") in _XEP[t] and d[t].get("xem") in _XEM[t] for t in _XEP):
         return None
-    return {t: {"xep": d[t]["xep"], "nguoc": bool(d[t].get("nguoc")), "xem": d[t]["xem"]} for t in KHO}
+    ra = {"ban": 2, **{t: {"xep": d[t]["xep"], "nguoc": bool(d[t].get("nguoc")), "xem": d[t]["xem"]} for t in _XEP}}
+    if d.get("ban") != 2 and ra["v"]["xep"] == "ten" and not ra["v"]["nguoc"]:  # mặc định cũ; clip chưa có mã thì vẫn xếp theo tên
+        ra["v"]["xep"] = "canh"
+    return ra
 
 
 MAC_DINH = {

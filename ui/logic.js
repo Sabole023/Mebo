@@ -31,11 +31,15 @@ function chuPhut([it, nhieu]) {
 const LOC_KHO = { tat: () => true, chon: c => c.chon === true, khong: c => c.chon === false, chua: c => c.chon === null };
 const locKho = (ds, loc, giu = []) => ds.filter(c => LOC_KHO[loc](c) || giu.includes(c.id));
 const soTen = new Intl.Collator("vi", { numeric: true });
-function xepKho(ds, xep, nguoc) {
+function xepKho(ds, xep, nguoc, canh = []) {
   const THU = { nhom: ["chon", "du_phong", "chua", "loai"], kieu: ["music", "sfx", "amb", "other"] }[xep], dau = nguoc ? -1 : 1;
   const ten = (a, b) => soTen.compare(a.ten, b.ten) || soTen.compare(a.file, b.file);
   return [...ds].sort((a, b) => {
     if (xep === "ten") return dau * ten(a, b);
+    if (xep === "canh") { // ngoài kịch bản luôn nằm cuối
+      if (!a.ma !== !b.ma) return a.ma ? -1 : 1;
+      return a.ma ? dau * (canh.indexOf(a.ma) - canh.indexOf(b.ma)) || soTen.compare(a.ma_day, b.ma_day) : ten(a, b);
+    }
     if (THU) return dau * (THU.indexOf(a[xep]) - THU.indexOf(b[xep])) || ten(a, b);
     if (!a[xep] !== !b[xep]) return a[xep] ? -1 : 1; // không rõ thì luôn nằm cuối
     return dau * (a[xep] < b[xep] ? -1 : a[xep] > b[xep] ? 1 : 0) || ten(a, b);

@@ -72,7 +72,7 @@ def doc(du_an: Path, kho: list[dict]) -> dict | None:
     anh = {}
     for c in kho:
         if c["anh"]:
-            for k in (c["file"].lower(), f"{c['noi']}/{c['file']}".lower(), PureWindowsPath(c["file"]).stem.lower()):
+            for k in (c["file"].lower(), f"{c['noi']}/{c['file']}".lower(), PureWindowsPath(c["file"]).stem.lower(), c.get("file_nay", "").lower(), c.get("ma_day", "").lower()):
                 anh.setdefault(k, c["anh"])
 
     def hinh(x):

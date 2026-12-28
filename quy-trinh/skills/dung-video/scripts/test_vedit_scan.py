@@ -37,6 +37,25 @@ class AnhQuet(unittest.TestCase):
         self.assertLess(c["doc"][1], 1290)
         self.assertLess(c["ngang"][1], 420)
 
+    def test_may_gom_clip_giong(self):
+        src, out = Path(self.tmp.name) / "lap", Path(self.tmp.name) / "scan-lap"
+        src.mkdir()
+        for ten, nguon, loc in (("a1", "testsrc", "null"), ("a2", "testsrc", "eq=brightness=0.08,crop=iw-30:ih-16:14:6,scale=640:360"), ("b1", "smptebars", "null"), ("c den", "color=black", "null"), ("d den", "color=black", "null")):
+            subprocess.run(["ffmpeg", "-v", "error", "-f", "lavfi", "-i", f"{nguon}{':' if '=' in nguon else '='}s=640x360:r=30:d=2", "-vf", loc, "-pix_fmt", "yuv420p", str(src / f"{ten}.mp4")], check=True)
+        self.assertEqual(vedit("scan", src, out, "--fps", 30).returncode, 0)
+
+        def doc():
+            with open(out / "nhom.csv", encoding="utf-8-sig", newline="") as f:
+                return {Path(x["file"]).stem: x for x in csv.DictReader(f)}
+        d = doc()
+        self.assertEqual(d["a1"]["nhom"], d["a2"]["nhom"])
+        self.assertEqual(len({d[k]["nhom"] for k in ("a1", "b1", "c den", "d den")}), 4)  # khung tron thi khong ket luan
+        self.assertEqual([d["a1"]["dai_dien"], d["a2"]["dai_dien"], d["a2"]["so"]], ["x", "", "1"])
+        self.assertTrue((out / d["a2"]["anh"]).is_file())
+        (out / "nhom.csv").unlink()
+        self.assertEqual(vedit("scan", src, out, "--fps", 30).returncode, 0)  # quet lai thu da quet van co nhom
+        self.assertEqual(doc(), d)
+
     def test_soi_ra_anh_lon(self):
         r = vedit("soi", self.src / "doc.mp4", self.out / "soi 1.jpg", "--tu", 0.5, "--den", 1.5)
         self.assertEqual(r.returncode, 0, r.stderr)

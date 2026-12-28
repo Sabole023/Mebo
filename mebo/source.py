@@ -68,13 +68,13 @@ def khac(truoc: dict, sau: dict) -> list[str]:
     return sorted(f for f, v in truoc.items() if sau.get(f) != v)
 
 
-def _bang(du_an: Path) -> list[tuple[str, str, str]]:
+def _bang(du_an: Path) -> list[tuple[str, str, str, str]]:
     f = Path(du_an) / "Project/Docs/bang.csv"
     if not f.exists():
         raise LoiSource("Chưa có bảng phân loại source")
     with open(f, encoding="utf-8-sig", newline="") as h:
         try:
-            return [(d["file"], d["loai"], d.get("the") or "") for d in csv.DictReader(h)]
+            return [(d["file"], d["loai"], d.get("the") or "", d.get("ten") or "") for d in csv.DictReader(h)]
         except KeyError as e:
             raise LoiSource(f"Bảng phân loại thiếu cột {e}") from None
 
@@ -87,7 +87,7 @@ def _nhat_ky(du_an: Path) -> list[tuple[str, str]]:
         return [(d["tu"], d["den"]) for d in csv.DictReader(h)]
 
 
-def _con_lai(du_an: Path) -> list[tuple[str, str, str]]:
+def _con_lai(du_an: Path) -> list[tuple[str, str, str, str]]:
     xong = {_khoa(tu) for tu, den in _nhat_ky(du_an) if Path(den).exists()}
     return [d for d in _bang(du_an) if _khoa(d[0]) not in xong]
 

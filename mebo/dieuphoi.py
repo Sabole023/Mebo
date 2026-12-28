@@ -15,7 +15,7 @@ from pathlib import Path
 from typing import Callable
 
 from . import brief as B
-from . import bo_may, canhphim, claude_code, ghichu, khotang, kichban, luu, nhac, nhom, phanloai, phude, source, tiendo, token_dem, trangthai
+from . import bo_may, canhphim, claude_code, ghichu, khotang, kichban, luu, macanh, nhac, nhom, phanloai, phude, source, tiendo, token_dem, trangthai
 from .tep import doc_json, ghi_chu, ghi_json
 from .trangthai import APP, GIAI_DOAN
 
@@ -213,9 +213,10 @@ class DieuPhoi:
             self._thoi_quet(du_an)
             if any(Path(den).exists() for _, den in source._nhat_ky(du_an)):
                 source.dua_ve(du_an, self.cd["skill"])
+            macanh.ghi_chot(du_an, None)
             docs = du_an / "Project/Docs"
             cat = du_an / APP / f"truoc-doi-source-{datetime.now():%Y%m%d-%H%M%S}"
-            for f in ("bang.csv", "dan-y.md", "cau-chuyen.md", "kiem-source.md", "app/cho-duyet.json", "app/tiep-noi.md", "app/canh-phim.json", "app/canh-phim-cu.json", "app/ho-so-da-gui.json"):
+            for f in ("bang.csv", "dan-y.md", "cau-chuyen.md", "kiem-source.md", "app/cho-duyet.json", "app/tiep-noi.md", "app/canh-phim.json", "app/canh-phim-cu.json", "app/canh-kich-ban.json", "ban-quay.csv", "app/ho-so-da-gui.json"):
                 if (docs / f).exists():
                     cat.mkdir(exist_ok=True)
                     os.replace(docs / f, cat / Path(f).name)
@@ -591,11 +592,14 @@ class DieuPhoi:
             raise LoiDieuPhoi("Source chưa có bản sao lưu. Cần xác nhận thêm trước khi di chuyển")
         with self._mot_minh():
             self._thoi_quet(du_an)
+            phanloai.chot_ma(du_an)
             return source.di_chuyen(du_an, self.cd["skill"], b["source"])
 
     def dua_ve(self, du_an: Path) -> int:
         with self._mot_minh():
-            return source.dua_ve(du_an, self.cd["skill"])
+            n = source.dua_ve(du_an, self.cd["skill"])
+            macanh.ghi_chot(du_an, None)
+            return n
 
     def tam_dung(self, du_an: Path) -> None:
         if self._luot and self.dang_chay == Path(du_an):
@@ -649,6 +653,7 @@ class DieuPhoi:
                 try:
                     if tu_chon := phanloai.ap(du_an):
                         nhan += "\n\n" + tu_chon
+                    phanloai.ban_quay(du_an)
                 except OSError:
                     raise LoiDieuPhoi("Không ghi được lựa chọn của bạn vào bảng quét. Nếu đang mở inventory.csv trong Excel thì đóng lại rồi bấm lần nữa") from None
                 if vua_sua := self._phan_vua_sua(du_an):
