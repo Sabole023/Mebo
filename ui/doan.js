@@ -76,3 +76,21 @@ function veThuoc(o, v, rong) { // vạch chia theo thời gian
   for (let i = 0; i * b < n - b * .3; i++) { const s = h("span", { class: "so" }, b < 1 ? tcMs(i * b).slice(n < 3600 ? 3 : 0, -2) : tcMs(i * b).slice(n < 3600 ? 3 : 0, -4)); s.style.left = i * b / n * 100 + "%"; dong.push(s); }
   thay(o, dong);
 }
+
+// ---------- Lọc giọng ----------
+const MUC_LOC = [["tu_dong", "AI chọn", "lọc khi nền ồn"], ["khong", "Tiếng gốc", "không lọc"], ["giong", "Rõ giọng", "hạ nền, giọng tự nhiên"], ["giong-manh", "Lọc mạnh", "cho chỗ rất ồn"]];
+async function moLocGiong() {
+  const v = $("#giua-man video"), ten = D.ten, vid = video; if (!v) return;
+  v.pause(); let chon = D.loc_giong, file = null, nghe = null; const o = h("audio", {}), tin = h("p", { class: "mo", role: "status" }, "Đang lọc thử đoạn ở vạch phát..."), hang = h("div", { class: "lg-hang" });
+  const phat = m => { // đổi mức giữa chừng thì nghe tiếp đúng chỗ đó, dễ so
+    if (!file?.[m]) return; const t = o.currentTime, dang = nghe && !o.paused && !o.ended; if (nghe === m && dang) { o.pause(); return ve(); }
+    if (nghe !== m) { o.src = media(ten, file[m]); nghe = m; if (dang) o.onloadedmetadata = () => { o.currentTime = t; o.onloadedmetadata = null; }; } o.play().catch(() => {}); ve(); };
+  const ve = () => thay(hang, MUC_LOC.map(([m, chu, phu]) => h("div", { class: "lg" + (m === chon ? " chon" : "") },
+    m === "tu_dong" ? h("span", { class: "lg-nghe" }, hinh(VE.ai)) : h("button", { type: "button", class: "lg-nghe", disabled: !file, "aria-label": `Nghe thử: ${chu}`, title: "Nghe thử", onclick: () => phat(m) }, hinh(nghe === m && !o.paused && !o.ended ? VE.dung : VE.phat, "dac")),
+    h("button", { type: "button", class: "lg-chon", "aria-pressed": String(m === chon), onclick: () => { chon = m; ve(); } }, h("b", {}, chu), h("small", {}, phu)))));
+  o.onplay = o.onpause = o.onended = () => ve(); ve();
+  goiThang("nghe_giong", { ten, video: vid, giay: v.currentTime }).then(f => { file = f; tin.textContent = "Bấm nghe từng mức, đổi qua lại lúc đang phát để so."; ve(); }, e => (tin.textContent = e.message));
+  const kq = await hop("Lọc giọng", h("div", { class: "luu-moc" }, tin, hang), ["Đóng", null], ["Dùng mức này", true, "chinh"]); o.pause(); o.removeAttribute("src");
+  if (!kq || chon === D.loc_giong) return;
+  if (await goi("dat_loc_giong", { ten, muc: chon, video: vid }) !== undefined) bao(chon === "tu_dong" ? "Để AI chọn" : "Đã ghi. Bấm Sửa để AI làm lại tiếng");
+}

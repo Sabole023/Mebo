@@ -1,5 +1,12 @@
 # Có gì mới
 
+## 0.20.0
+- Dựng phim: đánh dấu Đầu đoạn và Cuối đoạn (phím I và O) ở chỗ chưa ưng, rồi chọn Bỏ đoạn này, Đổi cảnh khác, Ngắn lại hoặc viết ý khác. Đánh dấu bao nhiêu đoạn cũng được
+- Có timecode giờ, phút, giây, mili giây và thước thời gian. Gõ mốc để nhảy tới, phím dấu phẩy và dấu chấm để đi từng khung hình
+- Cảnh quay nhiều lần có nút Bản quay: xem từng bản rồi đổi ngay ở đoạn đang xem
+- Lọc giọng cho video quay bằng điện thoại: nghe so tiếng gốc với từng mức lọc trước khi chọn
+- Sửa lỗi thỉnh thoảng mất câu trả lời khi sửa một tin nhắn vừa gửi
+
 ## 0.19.0
 - Phân loại: clip mang mã cảnh theo kịch bản và xếp theo thứ tự đó. Cảnh quay nhiều lần có thêm đuôi, ví dụ A5, A5.1, A5.2. Cảnh nào chưa có clip cũng hiện ra
 - Tự nhập mã được: bấm vào tên clip, gõ mã, Mebo xếp lại ngay. Khi vào dự án, video được đổi tên theo mã; đưa về chỗ cũ thì tên cũ trở lại

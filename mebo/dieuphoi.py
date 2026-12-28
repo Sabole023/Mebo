@@ -15,7 +15,7 @@ from pathlib import Path
 from typing import Callable
 
 from . import brief as B
-from . import bo_may, canh, canhphim, claude_code, ghichu, khotang, kichban, luu, macanh, nhac, nhom, phanloai, phude, source, tiendo, token_dem, trangthai
+from . import bo_may, canh, canhphim, claude_code, ghichu, khotang, kichban, locgiong, luu, macanh, nhac, nhom, phanloai, phude, source, tiendo, token_dem, trangthai
 from .tep import doc_json, ghi_chu, ghi_json
 from .trangthai import APP, GIAI_DOAN
 
@@ -517,9 +517,15 @@ class DieuPhoi:
                     "cho khớp nhau, chỉ đổi đúng điều họ nói. Không làm giai đoạn mới, không đụng source, không ghi cho-duyet.json. " + canhphim.loi_nhan(du_an))
         else:
             nhan = "TRẢ LỜI NHANH: người dùng hỏi trong ô chat của app. Trả lời ngắn bằng tiếng Việt, không làm giai đoạn mới, không sửa file, không ghi cho-duyet.json."
-        self._mo(du_an, t, f"{nhan}\n{dau}\n{chu}", chu, sua)
-        if (du_an / CHO).exists():
+        cu = self.tin_cho(du_an)
+        if cu:  # dọn trước khi chạy: AI trả lời nhanh thì lượt sau có thể đọc file này ngay
             ghi_json(du_an / CHO, [])
+        try:
+            self._mo(du_an, t, f"{nhan}\n{dau}\n{chu}", chu, sua)
+        except BaseException:
+            if cu:
+                ghi_json(du_an / CHO, cu)
+            raise
 
     def sua_tin(self, du_an: Path, chu: str) -> None:
         """Tin vừa gửi được thay bằng tin mới: trả dàn ý về như trước tin cũ rồi nhắn lại."""
@@ -546,8 +552,12 @@ class DieuPhoi:
                 dau = f"\nNgười dùng đã sửa tin nhắn trước, bỏ hẳn tin cũ «{cu['chu'][:500]}» và làm theo tin dưới đây. " + (
                     "App đã trả dàn ý và danh sách cảnh về như trước tin cũ, đọc lại file rồi hãy sửa.\n" if cu.get("sua") and tra else
                     "" if tra else "Danh sách cảnh đã được người dùng đổi tiếp sau đó: giữ phần họ đổi, chỉ gỡ phần làm theo tin cũ.\n")
-            self._gui_tin(du_an, [chu.strip(), *[x["chu"] for x in self.tin_cho(du_an)]], dau)
-            ghi_json(du_an / APP / "hoi-dap.json", ds[:i])
+            ghi_json(du_an / APP / "hoi-dap.json", ds[:i])  # trước khi gửi, kẻo cắt nhầm cả câu trả lời mới
+            try:
+                self._gui_tin(du_an, [chu.strip(), *[x["chu"] for x in self.tin_cho(du_an)]], dau)
+            except BaseException:
+                ghi_json(du_an / APP / "hoi-dap.json", ds)
+                raise
 
     @staticmethod
     def _dau_dan_y(du_an: Path) -> dict:
@@ -623,6 +633,8 @@ class DieuPhoi:
         return K()
 
     def _giao_moi(self, du_an, t, nhan, ghi_chu_ids=(), duyet_cuoi=False, sua=False, doi_canh=False):
+        if "G3" in (t["giai_doan"], self._dich(t["giai_doan"], t["muc_duyet"])) and (loc := locgiong.loi_nhan(du_an)).strip() not in nhan:
+            nhan += loc
         self._mo(du_an, {**t, "viec": {"nhan": nhan, "ghi_chu": list(ghi_chu_ids), "duyet_cuoi": duyet_cuoi, "sua": sua, **({"doi_canh": True} if doi_canh else {})}}, nhan)
 
     def tien_do(self, du_an: Path) -> dict | None:

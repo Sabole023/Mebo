@@ -134,6 +134,30 @@ class Chat(unittest.TestCase):
         self.assertEqual([x["chu"] for x in self.dp.hoi_dap(self.da)], ["tin mới\ntin chờ", "Xong"])
         self.assertEqual(self.dp.tin_cho(self.da), [])
 
+    def test_tra_loi_nhanh_khong_bi_cat(self):
+        """AI trả lời xong trước cả khi sua_tin kịp làm việc tiếp theo."""
+        self.hoi("tin cũ", "ok")
+        mo = self.dp._mo
+
+        def mo_va_cho(*a, **k):
+            mo(*a, **k)
+            self.doi(lambda: "Xong" in [x["chu"] for x in self.dp.hoi_dap(self.da)][-1:] and trangthai.doc(self.da)["trang_thai"] != "dang_chay")
+        self.dp._mo = mo_va_cho
+        self.dp.sua_tin(self.da, "tin mới")
+        self.dp.cho()
+        self.assertEqual([x["chu"] for x in self.dp.hoi_dap(self.da)], ["tin mới", "Xong"])
+
+    def test_sua_tin_hong_thi_giu_lich_su(self):
+        self.hoi("tin cũ", "ok")
+        truoc = self.dp.hoi_dap(self.da)
+
+        def hong(*a, **k):
+            raise LoiDieuPhoi("bận")
+        self.dp._mo = hong
+        with self.assertRaises(LoiDieuPhoi):
+            self.dp.sua_tin(self.da, "tin mới")
+        self.assertEqual(self.dp.hoi_dap(self.da), truoc)
+
     def test_tin_cho_gui_khi_xong_luot(self):
         self.gia("ngu_ngan")
         self.dp.tra_loi(self.da, {}, "đổi", duyet=False)

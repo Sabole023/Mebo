@@ -33,7 +33,7 @@ function veCongCu(g) {
     phim && daiNay() && Object.assign(nutLon(VE.lop, "Xem layer", moLayer, "V"), { id: "cc-lop" }),
     phim && daiNay() && Object.assign(nutLon(VE.xuat, "Xuất project", moXuat), { id: "cc-xuat", disabled: D.trang_thai === "dang_chay" || D.dang_hoi || !!dangChep }),
     "G3G4".includes(g) && D.phu_de && D.trang_thai === "cho_duyet" && !xem.buoc && nutLon(O_CB.phude[1], "Phụ đề", moPhuDe),
-    g === "G3" && nutLamLai(), cl,
+    g === "G3" && nutLamLai(), g === "G3" && phim && daiNay() && nutLon(VE.mic, "Lọc giọng", moLocGiong), cl,
     phim && !daiNay() && D.timeline.length > 0 && nutLon(VE.mo, TEN_PM() ? `Mở trong ${TEN_PM()}` : "Mở timeline", () => D.timeline.length === 1 ? goi("hien_file", { ten, duong_dan: D.timeline[0] }) : hop("Timeline", cacFile(D.timeline), ["Đóng", null])),
     g === "G1" && D.da_di_chuyen && D.trang_thai !== "dang_chay" && nutLon(VE.ve, "Đưa source về chỗ cũ", duaVe));
 }

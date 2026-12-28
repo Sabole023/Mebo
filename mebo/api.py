@@ -8,12 +8,12 @@ import webbrowser
 from pathlib import Path
 from urllib.parse import urlsplit
 
-from . import bia, bo_may, bo_sung, brief, caidat, canh, canhphim, capnhat, dieuphoi, ghichu, kichban, luu, mau, nhac, phanloai, phude, song, source, tai_lieu, thungrac, token_dem, trangthai, xem, xuat
+from . import bia, bo_may, bo_sung, brief, caidat, canh, canhphim, capnhat, dieuphoi, ghichu, kichban, locgiong, luu, mau, nhac, phanloai, phude, song, source, tai_lieu, thungrac, token_dem, trangthai, xem, xuat
 from .tep import doc_json, ghi_json
 
 HAM = {"cau_hinh", "danh_sach", "do_xoa", "xoa_du_an", "lay_lai_du_an", "xoa_han_du_an", "chon_lai_source", "dat_ma", "du_an", "kiem_brief", "dem_source", "tao", "chay", "tam_dung", "tra_loi", "hoi",
        "them_nhac", "dung_nhac", "goi_y_lai", "chua_hop", "chon_phuong_an", "khong_nhac", "lam_lai_nhac",
-       "duyet_source", "dua_ve", "them_ghi_chu", "xoa_ghi_chu", "gui_ghi_chu", "doc_chu", "hien_file",
+       "duyet_source", "dua_ve", "them_ghi_chu", "xoa_ghi_chu", "nghe_giong", "dat_loc_giong", "gui_ghi_chu", "doc_chu", "hien_file",
        "chon_file", "chon_folder", "kiem_tra_may", "dang_xuat_ai", "tim_ai", "chi_cho_ai", "ban_moi", "cap_nhat", "tin_ban", "da_xem_ban", "mo_lai", "mo_link", "luu", "cac_moc", "ve_moc", "do_chep", "chep", "huy_chep", "do_xuat", "xuat", "mo_xuat", "luu_cai_dat", "dat_ai", "dang_nhap_ai", "kiem_ai", "dat_bo_cuc", "dat_xem_kho", "chon", "xem_clip", "anh_lon", "song_kho", "tien_do", "mau_canh", "song", "cho_doi", "toan_man_hinh", "dong_app"}
 HAM |= {"nhap", "luu_nhap", "tao_nhap", "sua_ho_so", "mo_kich_ban", "doc_nhanh", "huy_doc_nhanh", "xac_nhan", "cac_font", "huy_tin", "sua_tin", "xep_canh", "luu_phu_de",
         "bo_sung", "tai_bo_sung", "huy_bo_sung", "go_bo_sung"}
@@ -224,7 +224,7 @@ class Api:
                 "di_chuyen_du": source.da_di_chuyen(da) if (da / "Project/Docs/bang.csv").exists() else False,
                 "video": video,
                 "timeline": liet(["Project/PR/*", "Project/DR/*"], (".xml", ".otio", ".prproj")),
-                "ghi_chu": ghichu.tat_ca(da), "hoi_dap": self.dp.hoi_dap(da),
+                "ghi_chu": ghichu.tat_ca(da), "loc_giong": locgiong.doc(da), "hoi_dap": self.dp.hoi_dap(da),
                 "nhat_ky": list(self.dp.nhat_ky.get(ten, []))}
 
     def song(self, ten: str, video: str = "") -> dict:
@@ -494,6 +494,22 @@ class Api:
             raise LoiApi(str(e)) from None
         self._doi()
         return g
+
+    def nghe_giong(self, ten: str, video: str, giay: float) -> dict:
+        da = self._du_an(ten)
+        if not (plan := canh.plan_cua(da, self._file(ten, video).relative_to(da).as_posix())):
+            raise LoiApi("Bản này không có thông tin layer")
+        try:
+            return locgiong.nghe(da, plan, float(giay), self.cd["python"], Path(self.cd["skill"]) / "scripts/vedit.py")
+        except locgiong.LoiLoc as e:
+            raise LoiApi(str(e)) from None
+
+    def dat_loc_giong(self, ten: str, muc: str, video: str = ""):
+        try:
+            locgiong.dat(self._du_an(ten), muc, video)
+        except locgiong.LoiLoc as e:
+            raise LoiApi(str(e)) from None
+        self._doi()
 
     def xoa_ghi_chu(self, ten: str, id: str):
         ghichu.xoa(self._du_an(ten), id)

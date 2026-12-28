@@ -94,7 +94,8 @@ Chia video thành các đoạn và ghi độ dài shot dự kiến cho từng đ
 | Nền dưới nhạc | `=-32` đến `=-27` | `nhe` nếu ồn |
 | Khoảnh khắc cần nghe, tiếng cười vào trước hình | `=-26` đến `=-20` | không, hoặc `nhe` |
 
-- **Các mức lọc này mới chỉ được đo, chưa ai nghe xác nhận.** Lọc mạnh có thể làm giọng méo hoặc như dưới nước. Bắt đầu bằng `nhe`, không dùng `san` hay `xa` cho lời thoại, và nhờ người dùng nghe bản có lọc cạnh bản gốc.
+- **Lời nói thu bằng máy quay hay điện thoại mà nền ồn:** `clean` là `giong` (tự đo nền của đoạn đó, hạ 18 dB, giữ độ to), chỗ rất ồn thì `giong-manh`. Không dùng cho nhạc, tiếng cười, tiếng nơi chốn. Người dùng đã chọn mức lọc giọng trong app thì theo đúng mức đó.
+- **Các mức lọc mới chỉ được đo, chưa ai nghe xác nhận.** Không dùng `nhe`, `san` hay `xa` cho lời thoại, và nhờ người dùng nghe bản có lọc cạnh bản gốc.
 - **Mở đầu lặng**: gần như im, một tiếng thật hiện dần, tắt khoảng 1 giây trước khi nhạc vào.
 - **Nhạc nhường chỗ**: hạ khoảng 7 dB ở đoạn giữ mặt hoặc câu nói, trở lại trong 1,5 giây, bằng cột `muc` của dòng nhạc. Đừng cắt bài ra để hạ, và đừng trộn sẵn thành file mới: dòng nhạc luôn trỏ vào bài gốc trong `Sound/Music`.
 - **Cắt thoại** thì chừa hơi thở giữa hai câu, cắt ngay trước chữ. Chỗ nhảy hình thì phóng to clip ở giữa hoặc chèn B-roll. Trong Resolve, đặt hiệu ứng thoại ở cấp track để clip thêm sau cũng ăn; thoại ở track mono, nhạc stereo.
@@ -157,7 +158,7 @@ A2,../../Sound/Music/theme.wav,0,9,0,,,-18,
 - `muc` (cột tùy chọn, cho dòng tiếng): âm lượng lên xuống trong một clip, dạng `giây:dB giây:dB`, giây tính từ đầu clip, cộng thêm vào `gain`. `12:0 12.5:-7 18:-7 19.5:0` là hạ 7 dB từ giây 12,5 tới 18 rồi trở lại trong 1,5 giây.
 - `gain` là số dB cộng thêm, hoặc `=-27` để tự đo đoạn đó và đưa về mức -27 dB trung bình.
 - Cột tùy chọn cho `prep`, bỏ hẳn cũng được: `rotate`; `cx`, `cy` từ 0 đến 1 để chọn phần giữ lại khi cắt khung (0 là trái/trên, 0.5 là giữa); `zoom` (1.3 là phóng 130%, quá 1.5 sẽ mềm hình); `slow` (2 là chậm gấp đôi, shot dài ra gấp đôi và mất tiếng). `push` là zoom chậm (0.05 đẩy vào, -0.05 lùi ra). `slow` chỉ mượt tới mức fps source chia fps timeline (60 fps trên timeline 30 là 2); chậm hơn là giật. Với clip time-lapse, `slow` 4 đến 6 hòa các khung nhảy vào nhau, nhưng cú nhảy có sẵn trong source thì vẫn còn: chọn đoạn khác.
-- `clean` (cột tùy chọn cho `prep`): `nhe`, `san`, `xa`, hoặc một chuỗi bộ lọc FFmpeg đặt trong ngoặc kép. Nên đặt ở dòng tiếng riêng (`A1`, `A2`...) để chỉ tạo file wav; đặt ở dòng `V1+A1` sẽ phải chuyển đổi cả hình. Tiếng đã lọc nằm trong file mới nên đi theo timeline sang Resolve, còn file gốc giữ nguyên.
+- `clean` (cột tùy chọn cho `prep`): `giong`, `giong-manh`, `nhe`, `san`, `xa`, hoặc một chuỗi bộ lọc FFmpeg đặt trong ngoặc kép. Nên đặt ở dòng tiếng riêng (`A1`, `A2`...) để chỉ tạo file wav; đặt ở dòng `V1+A1` sẽ phải chuyển đổi cả hình. Tiếng đã lọc nằm trong file mới nên đi theo timeline sang Resolve, còn file gốc giữ nguyên.
 - Title (có bóng mềm và fade sẵn): `python Project/Docs/vedit.py card "Dòng lớn" Graphics/Others/title.mov --sub "dòng nhỏ" --alpha --x 0.5 --y 0.8 --sec 3 --fps 30 --font "<đậm.ttf>" --font2 "<mảnh.ttf>"`.
 
 Viết `plan0.csv` trỏ thẳng vào source gốc, rồi để `prep` chuyển đổi mọi clip cần thiết và ghi ra plan mới:

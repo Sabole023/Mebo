@@ -69,6 +69,41 @@ def don_kho(kho, dung, toi_da=10 * 10**9):  # bo doan lau khong dung nhat; doan 
             try: p.unlink(); tong -= a.st_size
             except OSError: pass
 
+GIONG = {"giong": 18, "giong-manh": 26}  # clean cho loi noi: so dB nen duoc ha, do tu chinh doan do
+RO = "equalizer=f=300:t=q:w=1:g=-2,equalizer=f=3200:t=q:w=1:g=3,deesser=i=0.3,acompressor=threshold=-24dB:ratio=2.5:attack=8:release=180:makeup=2,alimiter=limit=0.9"
+
+def giam_nen(x, giam, sr=48000, N=1024, H=256):  # x: kenh x mau. Do nen o luc lang nhat trong 4 giay quanh moi giay, roi giam kieu Wiener
+    import numpy as np
+    w = np.sqrt(np.hanning(N + 1)[:N]); pad = np.pad(x, ((0, 0), (N, 2 * N))); T = (pad.shape[1] - N) // H + 1
+    X = np.fft.rfft(np.lib.stride_tricks.sliding_window_view(pad, N, 1)[:, ::H][:, :T] * w, axis=2); P = (np.abs(X) ** 2).mean(0)
+    k = 9; c = np.cumsum(np.pad(P, ((k // 2 + 1, k // 2), (0, 0)), "edge"), 0); S = (c[k:] - c[:-k]) / k; L, b = 4 * sr // H, sr // H
+    nen = [np.percentile(S[max(0, m - L // 2):m + L // 2 + 1], 12, axis=0) * 1.5 for m in range(0, T, b)]
+    nen = np.array([np.convolve(np.pad(r, 2, "edge"), np.ones(5) / 5, "valid") for r in nen])
+    i = np.minimum(np.arange(T) / b, len(nen) - 1); a = i.astype(int); f = (i - a)[:, None]; nen = nen[a] * (1 - f) + nen[np.minimum(a + 1, len(nen) - 1)] * f + 1e-12
+    G, truoc = np.empty_like(P), np.zeros(P.shape[1])
+    for t in range(T): xi = .96 * truoc / nen[t] + .04 * np.maximum(P[t] / nen[t] - 1, 0); G[t] = xi / (1 + xi); truoc = G[t] ** 2 * P[t]
+    Y = np.fft.irfft(X * np.maximum(G, 10 ** (-giam / 20)), axis=2) * w; y, tong = np.zeros(pad.shape), np.zeros(pad.shape[1])
+    for t in range(T): y[:, t * H:t * H + N] += Y[:, t]; tong[t * H:t * H + N] += w * w
+    return (y / np.maximum(tong, 1e-3))[:, N:N + x.shape[1]]
+
+def loc_giong(p, a, b, muc, out):  # doan a-b cua p thanh wav: ha nen, cho giong ro, do to giu nhu cu
+    import numpy as np
+    kenh = min(2, int((probe(p)["a"] or {}).get("channels") or 1)); dau = max(0.0, a - 4)
+    def ong(cmd, vao=None):
+        r = sp.run(["ffmpeg", "-v", "error", "-nostdin" if vao is None else "-y", *map(str, cmd)], input=vao, capture_output=True, **({"stdin": sp.DEVNULL} if vao is None else {}))
+        if r.returncode: sys.exit("LOI loc giong: " + r.stderr.decode("utf-8", "replace")[-400:])
+        return np.frombuffer(r.stdout, np.float32).reshape(-1, kenh).T.astype(float) if r.stdout else None
+    tho = ["-f", "f32le", "-ar", 48000, "-ac", kenh]
+    x = ong(["-ss", f"{dau:.3f}", "-i", p, "-t", f"{b + 4 - dau:.3f}", "-map", "0:a:0", "-af", SYNC + ",highpass=f=90", *tho, "-"])
+    if x is None or x.shape[1] < 4096: sys.exit(f"LOI: {p} khong co tieng o doan nay")
+    y = giam_nen(x, GIONG[muc]); z = ong([*tho, "-i", "-", "-af", RO, *tho, "-"], y.T.astype("f4").tobytes())
+    def to(v): n = v.shape[1] // 2400 * 2400; return np.percentile(np.sqrt((v[:, :n].reshape(len(v), -1, 2400) ** 2).mean((0, 2))), 95) + 1e-9
+    z = z * min(8.0, to(y) / to(z)); z *= min(1.0, .95 / (np.abs(z).max() + 1e-9)); s = round((a - dau) * 48000); n = round((b - a) * 48000)
+    z = np.pad(z[:, s:s + n], ((0, 0), (0, max(0, n - max(0, z.shape[1] - s))))); ong([*tho, "-i", "-", "-c:a", "pcm_s16le", out], z.T.astype("f4").tobytes())
+
+def locgiong(o):  # nghe thu mot doan da loc
+    loc_giong(o.file, o.start, o.end or probe(o.file)["dur"], o.muc, o.out); print("OK", o.out)
+
 def rate(s):  # 29.97 -> 30000/1001
     f = Fraction(str(s)); n = round(f)
     return Fraction(n * 1000, 1001) if n and abs(f - Fraction(n * 1000, 1001)) < Fraction(1, 200) else f
@@ -244,9 +279,10 @@ def prep(o):  # doi moi dong trong plan can doi (4 file mot luc), ghi plan moi c
         d = info[p] = info.get(p) or probe(p); num = lambda k, x: float(r.get(k) or x)
         T = r["track"].upper(); sound = T[0] == "A"; rot, zoom, slow, push = int(num("rotate", 0)), num("zoom", 1), num("slow", 1), num("push", 0)
         wh = (d["h"], d["w"]) if rot % 180 else (d["w"], d["h"]); pic = d["v"] and not sound and "a" not in d["v"].get("pix_fmt", "")[:4]
-        clean = CLEAN.get(r.get("clean", ""), r.get("clean") or None); a, b = num("in", 0), num("out", d["dur"])
-        if clean and "=" not in clean: err.append(f"dong {i}: clean phai la {', '.join(CLEAN)} hoac bo loc ffmpeg")
+        giong = r.get("clean") if r.get("clean") in GIONG else None; clean = giong or CLEAN.get(r.get("clean", ""), r.get("clean") or None); a, b = num("in", 0), num("out", d["dur"])
+        if clean and not giong and "=" not in clean: err.append(f"dong {i}: clean phai la {', '.join([*GIONG, *CLEAN])} hoac bo loc ffmpeg")
         if not 0 <= a < b <= d["dur"] + .5 / float(fps): err.append(f"dong {i}: in/out {a}-{b} ngoai file (dai {d['dur']:.3f}s)")
+        if giong and not d["a"]: err.append(f"dong {i}: file khong co tieng de loc")
         if "A" in T and not d["a"]: err.append(f"dong {i}: file khong co tieng, chi ghi V1")
         if "A" in T and slow > 1: err.append(f"dong {i}: slow lam mat tieng, chi ghi V1 va them dong tieng rieng")
         fill = size and pic and abs(wh[0] / wh[1] - size[0] / size[1]) > .01
@@ -258,7 +294,13 @@ def prep(o):  # doi moi dong trong plan can doi (4 file mot luc), ghi plan moi c
         done.append({**r, "file": os.path.relpath(q.resolve(), base).replace("\\", "/"), "in": f"{(a - s0) * slow:.3f}", "out": f"{(b - s0) * slow:.3f}", **{k: "" for k in "rotate cx cy zoom slow push clean".split() if k in r}})
     def one(q):
         p, sound, arg = jobs[q]; t = q.with_name("tmp_" + q.name)
-        if sound: ff("-ss", arg["start"], "-i", p, "-vn", "-af", ",".join(x for x in (SYNC, arg["clean"], "apad") if x), "-t", float(arg["end"]) - float(arg["start"]), "-c:a", "pcm_s16le", "-ar", 48000, t)
+        if arg["clean"] in GIONG:
+            w = t.with_suffix(".giong.wav"); loc_giong(p, float(arg["start"]), float(arg["end"]), arg["clean"], w)
+            if sound: w.replace(t)
+            else:
+                h = t.with_name("tmp_h_" + q.name); convert(SimpleNamespace(file=p, out=h, **{**arg, "clean": None}))
+                ff("-i", h, "-i", w, "-map", "0:v:0", "-map", "1:a:0", "-c", "copy", "-map_metadata", "0", "-write_tmcd", 0, t); h.unlink(); w.unlink()
+        elif sound: ff("-ss", arg["start"], "-i", p, "-vn", "-af", ",".join(x for x in (SYNC, arg["clean"], "apad") if x), "-t", float(arg["end"]) - float(arg["start"]), "-c:a", "pcm_s16le", "-ar", 48000, t)
         else: convert(SimpleNamespace(file=p, out=t, **arg))
         t.replace(q)
     if err: sys.exit("LOI PLAN (chua doi file nao):\n" + "\n".join(err))
@@ -825,6 +867,7 @@ cmd(scan, ("src", dict(nargs="+")), ("out", {}), ("--fps", {}), ("--o", dict(typ
 cmd(soi, ("file", {}), ("out", {}), num("--tu", 0), num("--den", 0))
 cmd(convert, ("file", {}), ("out", {}), FPS, ("--start", {}), ("--end", {}), ("--dnx", dict(action="store_true")), ("--rotate", dict(type=int, default=0, choices=[0, 90, 180, 270])), ("--fill", {}), num("--cx", .5), num("--cy", .5), num("--zoom", 1), num("--slow", 1), num("--push", 0), ("--clean", {}))
 cmd(prep, ("plan", {}), ("outdir", {}), ("newplan", {}), FPS, ("--fill", {}))
+cmd(locgiong, ("file", {}), ("out", {}), num("--start", 0), num("--end", 0), ("--muc", dict(default="giong", choices=list(GIONG))))
 cmd(beat, ("file", {}))
 cmd(card, ("text", {}), ("out", {}), FPS, SIZE, ("--font", r), num("--sec", 3), num("--x", .5), num("--y", .5), ("--sub", {}), ("--font2", {}), ("--px", dict(type=int)), num("--fade", .4), ("--alpha", dict(action="store_true")))
 cmd(lut, ("out", {}), *[num("--" + n, 0) for n in "exposure temp tint contrast sat black high".split()], num("--pivot", .5))

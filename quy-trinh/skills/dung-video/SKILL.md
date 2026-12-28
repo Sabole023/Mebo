@@ -83,7 +83,7 @@ Thiếu cảnh quan trọng của kịch bản; hai take đều tốt nhưng kh�
 ### Chưa kiểm chứng, luôn nói với người dùng
 
 - File `.otio` (Resolve) và `.xml` (Premiere) mới mở đúng với clip giả ngắn, 3 clip hình và 1 mic; chưa thử với source thật, dissolve hay nhiều track hình (Giai đoạn 4).
-- Các mức lọc ồn `clean` (`nhe`, `san`, `xa`) mới chỉ được đo, chưa ai nghe xác nhận (Giai đoạn 3).
+- Các mức lọc ồn `clean` (`giong`, `giong-manh`, `nhe`, `san`, `xa`) mới chỉ được đo, chưa ai nghe xác nhận (Giai đoạn 3).
 - `vedit.py export` mới thử trên clip mẫu tạo ra để kiểm tra.
 
 ## Công cụ
