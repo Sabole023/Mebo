@@ -56,4 +56,11 @@ function nenHoiHan(han, boMay, ham, ts, D) {
   const con = Math.min(...Object.values(han || {}).map(x => 100 - x.utilization * 100));
   return con < 15 ? Math.max(0, Math.round(con)) : null;
 }
-if (typeof module !== "undefined") module.exports = { chuPhut, conHan, conHoi, chonHet, locKho, nenHoiHan, nutChinh, tenTrack, xepKho };
+// Kịch bản: nhận ra tài liệu theo đuôi, xếp theo tên và bỏ file trùng, nối vào phần đang có
+const laKichBan = t => /[^\\/]\.(docx?|pdf|xlsx?|xlsm|csv|tsv|pptx?|txt|md)$/i.test(t);
+const xepFile = ds => {
+  const ten = p => p.split(/[\\/]/).pop();
+  return [...new Set(ds)].sort((a, b) => ten(a).localeCompare(ten(b), "vi", { numeric: true }));
+};
+const noiKichBan = (cu, moi) => cu?.trim() ? cu.trimEnd() + "\n\n" + moi : moi;
+if (typeof module !== "undefined") module.exports = { chuPhut, conHan, conHoi, chonHet, laKichBan, locKho, nenHoiHan, noiKichBan, nutChinh, tenTrack, xepFile, xepKho };

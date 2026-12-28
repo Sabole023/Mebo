@@ -123,26 +123,41 @@ function giuCho(e, ve) { // vẽ lại khi đang gõ thì con trỏ ở nguyên 
 function veKbGiua() {
   const n = nhanhKb(), co = HS.b.kb.kieu === "co", s = suaKb(), g = $("#kb-giua"), q = n.kq, ds = q && (co ? q.canh : q.nhom);
   const lai = n.cu && !n.loi ? h("span", { class: "mo" }, co ? "Kịch bản hoặc source đã đổi" : "Source đã đổi") : null;
+  const dauFile = co && s && n.tt !== "dang" && h("div", { class: "kb-file" }, nut("Chọn file", async () => { const f = await goi("chon_file", { kich_ban: true }); if (f?.length) napKichBan(f); }), h("span", { class: "mo" }, "Word, PDF, Excel, PowerPoint, TXT"),
+    hoi("Chọn được nhiều file một lần, hoặc thả vào đây. Mebo lấy chữ ngay trên máy, không sửa file gốc. PDF scan và file có mật khẩu thì chưa đọc được.", "Chọn file kịch bản"));
   if (ds?.length && !HS.sua) {
     const dem = k => ds.filter(c => c.can === k).length;
-    return thay(g, h("div", { class: "kb-giay" }, h("ol", { class: "kb-ds" + (co ? "" : " kb-nhom") }, ds.map((c, i) => h("li", {}, h("span", { class: "so mo" }, co ? String(i + 1) : ""), h("div", {}, h("b", {}, c.ten), h("small", { class: "mo" }, co ? c.ly_do : `${c.clip.length} clip`)), anhClip(c.clip), co && h("strong", { class: "kb-" + c.can }, CAN_CO[c.can])))),
+    return thay(g, h("div", { class: "kb-giay" }, dauFile, h("ol", { class: "kb-ds" + (co ? "" : " kb-nhom") }, ds.map((c, i) => h("li", {}, h("span", { class: "so mo" }, co ? String(i + 1) : ""), h("div", {}, h("b", {}, c.ten), h("small", { class: "mo" }, co ? c.ly_do : `${c.clip.length} clip`)), anhClip(c.clip), co && h("strong", { class: "kb-" + c.can }, CAN_CO[c.can])))),
       h("div", { class: "kb-chan" }, co && s && n.tt !== "dang" && h("button", { type: "button", onclick: () => { HS.sua = true; veKichBan(); $("#kb-chu").focus(); } }, "Sửa kịch bản"),
         lai || (n.tt !== "dang" && h("span", { class: "mo" }, co ? [dem("du") + " cảnh đủ", dem("nghi") && dem("nghi") + " chưa chắc", dem("thieu") && dem("thieu") + " thiếu"].filter(Boolean).join(", ") : "AI sẽ viết dàn ý ở tab Phân tích để bạn duyệt")), h("span", { class: "kb-day" }), (n.cu || n.loi || n.tt === "dang") && nutDoc("Đọc lại"))));
   }
   if (co) {
     const o = h("textarea", { id: "kb-chu", "aria-label": "Kịch bản", placeholder: s ? "Viết hoặc dán kịch bản vào đây.\n\nMỗi cảnh một đoạn là dễ đọc nhất." : "Phim này không có kịch bản", readOnly: !s || n.tt === "dang", maxlength: "200000", oninput: () => datHS({ kb: { ...HS.b.kb, chu: o.value } }, true) });
     o.value = HS.b.kb.chu || "";
-    return thay(g, h("div", { class: "kb-giay" }, o, s && h("div", { class: "kb-chan" }, n.tt !== "dang" && nut("Mở file", async () => { const f = await goi("chon_file", { nhieu: false }); if (f?.length) napKichBan(f[0]); }), n.tt !== "dang" && h("span", { class: "mo" }, "Word, TXT"),
+    return thay(g, h("div", { class: "kb-giay" }, dauFile, o, s && h("div", { class: "kb-chan" },
       HS.sua && q && n.tt !== "dang" && h("button", { type: "button", onclick: () => { HS.sua = false; luuHS(); veKichBan(); } }, "Xem các cảnh"), h("span", { class: "kb-day" }), n.tt !== "dang" && dangSoan() && hoi(GUI_AI, "AI đọc gì"), nutDoc(q ? "Đọc lại" : "AI đọc nhanh"))));
   }
   const coSrc = HS.b.source.length > 0;
   thay(g, h("div", { class: "kb-tha", id: "tha" }, hinh(coSrc ? VE.ai : VE.vao), h("h1", {}, coSrc ? "AI tự nghĩ phim từ source" : "Thả source vào đây"),
     !coSrc && s ? h("div", { class: "hang" }, nutThemSource("chinh")) : h("div", { class: "hang" }, nutDoc("Xem nhanh source"), n.tt !== "dang" && dangSoan() && hoi(GUI_AI, "AI xem gì"))));
 }
-async function napKichBan(f) {
-  if (HS.b.kb.chu?.trim() && !await hop("Thay kịch bản đang có?", h("p", {}, tenFile(f)), ["Hủy", null], ["Thay", true, "chinh"])) return;
-  const chu = await goi("mo_kich_ban", { duong: f }); if (chu === undefined) return;
-  HS.lan++; HS.sua = true; datHS({ kb: { kieu: "co", chu } }); bao(`Đã mở ${tenFile(f)}`);
+async function napKichBan(files) {
+  let ds = xepFile(files), noi = false; const cu = HS.b.kb.chu?.trim() ? HS.b.kb.chu : "";
+  if (ds.length > 1 || cu) {
+    const ul = h("ul", { class: "kb-xep" }), doi = (i, j) => { [ds[i], ds[j]] = [ds[j], ds[i]]; ve(j, j < i ? 0 : 1); };
+    const ve = (i, k) => { thay(ul, ds.map((f, n) => h("li", {}, h("span", { title: f }, `${n + 1}. ${tenFile(f)}`), ds.length > 1 && h("div", { class: "hang" },
+      Object.assign(nut("↑", () => doi(n, n - 1)), { disabled: !n, ariaLabel: `Đưa ${tenFile(f)} lên` }), Object.assign(nut("↓", () => doi(n, n + 1)), { disabled: n === ds.length - 1, ariaLabel: `Đưa ${tenFile(f)} xuống` }),
+      Object.assign(nut("×", () => { ds.splice(n, 1); ve(); }), { ariaLabel: `Bỏ ${tenFile(f)}` })))));
+      if (i !== undefined) { const b = ul.children[i].querySelectorAll("button"); (b[k].disabled ? b[1 - k] : b[k]).focus(); } };
+    ve();
+    const v = await hop(ds.length > 1 ? "Xếp thứ tự file" : "Đã có kịch bản", h("div", { class: "luu-moc" }, ul), ["Hủy", null], ...(cu ? [["Thay hết", "thay"], ["Nối vào sau", "noi", "chinh"]] : [["Mở", "thay", "chinh"]]));
+    if (!v) return; noi = v === "noi";
+  }
+  const d = await goi("mo_kich_ban", { duong: ds, kem_ten: noi }); if (!d) return;
+  const chu = noi ? noiKichBan(cu, d.chu) : d.chu; if (chu.length > 200000) return bao("Kịch bản quá dài. Hãy bớt file hoặc tách thành nhiều video", true);
+  HS.lan++; HS.sua = true; datHS({ kb: { kieu: "co", chu } });
+  const y = [...d.loi.map(x => `${x.ten}: ${x.loi}`), ...d.luu_y], so = ds.length - d.loi.length;
+  if (y.length) hop(`Đã mở ${so} file`, h("ul", { class: "luu-moc" }, y.map(x => h("li", {}, x))), ["Đã hiểu", null, "chinh"]); else bao(so > 1 ? `Đã mở ${so} file` : `Đã mở ${tenFile(ds[0])}`);
 }
 const nutThemSource = lop => [nut("Chọn folder", async () => { const f = await goi("chon_folder"); if (f?.length) themSource(f); }, lop), nut("Chọn file", async () => { const f = await goi("chon_file"); if (f?.length) themSource(f); })];
 function themSource(f) { if (!dangSoan()) return bao("Source đã chốt khi xác nhận", true); datHS({ source: [...new Set([...HS.b.source, ...f])] }); demSource(); }
@@ -153,11 +168,11 @@ async function demSource() {
 }
 function thaHS(files) { // thả vào đâu trong tab cũng được, Mebo nhìn đuôi file
   if (!suaKb()) return;
-  const duoi = d => files.filter(f => f.toLowerCase().endsWith(d)), chu = [".docx", ".txt", ".md"].flatMap(duoi), srt = duoi(".srt"), cube = duoi(".cube"), src = files.filter(f => ![...chu, ...srt, ...cube].includes(f));
+  const duoi = d => files.filter(f => f.toLowerCase().endsWith(d)), chu = files.filter(laKichBan), srt = duoi(".srt"), cube = duoi(".cube"), src = files.filter(f => ![...chu, ...srt, ...cube].includes(f));
   if (src.length) themSource(src);
   if (srt.length) datHS({ phu_de: "file", file_phu_de: srt[0] });
   if (cube.length) datHS({ may_quay: "lut", lut: cube[0] });
-  if (chu.length) napKichBan(chu[0]);
+  if (chu.length) napKichBan(chu);
 }
 
 // ---------- Phải: thẻ và phần chuẩn bị ----------

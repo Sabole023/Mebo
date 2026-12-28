@@ -622,6 +622,10 @@ dialog .tep { width: min(700px, 80vw); margin-top: 0; }
 .kb-giay textarea { flex: 1; min-height: 0; background: none; border: 0; outline: none; resize: none; padding: 20px 24px; font-size: 16px; line-height: 1.75; }
 .kb-giay:has(textarea:focus-visible) { box-shadow: 0 0 0 2px #4a4a4a; }
 .kb-chan { flex: none; display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; padding: 12px 14px; border-top: 1px solid #232323; }
+.kb-file { flex: none; display: flex; align-items: center; gap: 12px; padding: 12px 14px; border-bottom: 1px solid #232323; }
+.kb-xep .hang { flex: none; gap: 6px; margin: 0; }
+.kb-xep li > span { min-width: 0; }
+.kb-xep li button { min-width: 40px; padding: 6px; }
 .kb-chan .loi { font-size: 14px; }
 .kb-day { flex: 1; }
 .kb-ds { flex: 1; min-height: 0; overflow-y: auto; margin: 0; padding: 8px; list-style: none; }

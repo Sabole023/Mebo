@@ -37,7 +37,7 @@ class DocFile(unittest.TestCase):
         hong.write_bytes(b"khong phai zip")
         dai = self.d / "c.txt"
         dai.write_text("a" * (K.DAI_NHAT + 1), encoding="utf-8")
-        for p, chu in ((rong, "không có chữ"), (hong, "Word"), (dai, "quá dài"), (self.d / "x.pdf", "docx"), (self.d / "mat.txt", "Không mở được")):
+        for p, chu in ((rong, "không có chữ"), (hong, "Word"), (dai, "quá dài"), (self.d / "x.zip", "Word, PDF"), (self.d / "mat.txt", "Không mở được")):
             with self.assertRaisesRegex(K.LoiKichBan, chu):
                 K.doc_file(p)
 

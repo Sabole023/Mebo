@@ -1,5 +1,11 @@
 # Có gì mới
 
+## 0.11.0
+- Kịch bản: chọn hoặc thả nhiều file một lần, gồm Word, PDF, Excel, CSV, PowerPoint, TXT. Tự xếp thứ tự, nối vào hoặc thay phần đang có
+- Đọc file ngay trên máy. PDF scan và file có mật khẩu thì báo rõ
+- Cài đặt: đổi AI có tác dụng ngay, chỉ kiểm tra đúng AI đang chọn
+- Đăng nhập Gemini bằng nút trong Cài đặt
+
 ## 0.10.0
 - Tab Kịch bản mới đứng đầu: viết, dán hoặc thả file Word, TXT; hoặc chỉ đưa source để AI tự nghĩ phim
 - AI đọc nhanh: đoán kiểu video và báo cảnh nào đủ, chưa chắc hay thiếu clip. Đoán sai thì bạn sửa thẻ

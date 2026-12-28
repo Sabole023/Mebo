@@ -77,4 +77,4 @@ Rê chuột vào dấu **?** ở góc trên bên phải để xem dự án đã 
 python -X utf8 tests/chay_het.py
 ```
 
-Mỗi AI là một module, xem `mebo/bo_may.py`. Logo xuất từ `cong_cu/ve_logo.py`. Đẩy nhãn `v` kèm số trong `PHIEN-BAN` thì GitHub tự đóng bộ cài, cài thử rồi mới đăng. Giấy phép MIT. Font Be Vietnam Pro đi kèm theo giấy phép SIL OFL 1.1 (`ui/font/OFL.txt`).
+Mỗi AI là một module, xem `mebo/bo_may.py`. Logo xuất từ `cong_cu/ve_logo.py`. Đẩy nhãn `v` kèm số trong `PHIEN-BAN` thì GitHub tự đóng bộ cài, cài thử rồi mới đăng. Giấy phép MIT. Thư viện pypdf 7.4.2 đi kèm nguyên bản theo giấy phép BSD (`mebo/kem/pypdf/LICENSE`). Font Be Vietnam Pro đi kèm theo giấy phép SIL OFL 1.1 (`ui/font/OFL.txt`).

@@ -7,6 +7,7 @@ CAM = {"caidat.json", "nhap.json", "ban-da-xem.txt", "thoi-gian.json", "NHAT-KY.
 BO_FOLDER = {"thu-vien", "bo-sung", "__pycache__", ".git", ".venv", "python"}  # python: bản riêng do bộ cài đặt vào
 MAU = {"email": r"[\w.+-]+@(?!users\.noreply\.github\.com)[\w-]+\.(com|vn|net|org)\b",
        "đường dẫn cá nhân": r"[A-Za-z]:[\\/]+Users[\\/]+(?!<)\w+", "API key": r"sk-[A-Za-z]{2,}-[\w-]{12,}|AIza[\w-]{30,}|gh[pousr]_\w{30,}"}
+KEM = "mebo/kem/"  # thư viện nguyên bản của người khác, phải giữ dòng ghi tên tác giả
 CHU = {".md", ".py", ".pyw", ".js", ".css", ".html", ".txt", ".json", ".yml", ".bat", ""}
 
 
@@ -24,7 +25,7 @@ def kiem(goc: Path, ds: list[str]) -> list[str]:
             loi.append(f"{ten}: file riêng, không được đưa lên")
         elif p.suffix.lower() in CHU:
             chu = p.read_text(encoding="utf-8", errors="replace")
-            loi += [f"{ten}: có {t} ({m[0][:40]})" for t, x in MAU.items() if (m := re.search(x, chu))]
+            loi += [f"{ten}: có {t} ({m[0][:40]})" for t, x in MAU.items() if not (t == "email" and ten.startswith(KEM)) and (m := re.search(x, chu))]
     return loi
 
 

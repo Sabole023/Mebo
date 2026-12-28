@@ -8,7 +8,7 @@ import webbrowser
 from pathlib import Path
 from urllib.parse import urlsplit
 
-from . import bo_may, bo_sung, brief, caidat, canh, canhphim, capnhat, dieuphoi, ghichu, kichban, luu, mau, nhac, phanloai, phude, song, source, token_dem, trangthai, xem, xuat
+from . import bo_may, bo_sung, brief, caidat, canh, canhphim, capnhat, dieuphoi, ghichu, kichban, luu, mau, nhac, phanloai, phude, song, source, tai_lieu, token_dem, trangthai, xem, xuat
 from .tep import doc_json, ghi_json
 
 HAM = {"cau_hinh", "danh_sach", "du_an", "kiem_brief", "dem_source", "tao", "chay", "tam_dung", "tra_loi", "hoi",
@@ -217,8 +217,8 @@ class Api:
     def sua_ho_so(self, ten: str, doi: dict) -> list[str]:
         return brief.thieu_ho_so(self.dp.sua_ho_so(self._du_an(ten), doi))
 
-    def mo_kich_ban(self, duong: str) -> str:
-        return kichban.doc_file(Path(duong))
+    def mo_kich_ban(self, duong: list[str], kem_ten: bool = False) -> dict:
+        return kichban.mo_cac_file(duong, kem_ten)
 
     def doc_nhanh(self, ten: str):
         da = self._du_an(ten)
@@ -418,14 +418,14 @@ class Api:
         p = self._file(ten, duong_dan)
         subprocess.Popen(f'explorer "{p}"' if p.is_dir() else f'explorer /select,"{p}"')
 
-    def _hop_thoai(self, kieu: str, nhieu: bool) -> list[str]:
+    def _hop_thoai(self, kieu: str, nhieu: bool, loc: tuple = ()) -> list[str]:
         if not self.cua_so:
             raise LoiApi("Chỉ chọn được file khi mở bằng cửa sổ app")
         import webview
-        return list(self.cua_so.create_file_dialog(webview.FileDialog[kieu], allow_multiple=nhieu) or [])
+        return list(self.cua_so.create_file_dialog(webview.FileDialog[kieu], allow_multiple=nhieu, file_types=loc) or [])
 
-    def chon_file(self, nhieu: bool = True) -> list[str]:
-        return self._hop_thoai("OPEN", nhieu)
+    def chon_file(self, nhieu: bool = True, kich_ban: bool = False) -> list[str]:
+        return self._hop_thoai("OPEN", nhieu, (f"Kịch bản ({';'.join('*' + d for d in tai_lieu.DUOI)})", "Mọi file (*.*)") if kich_ban else ())
 
     def chon_folder(self) -> list[str]:
         return self._hop_thoai("FOLDER", False)
