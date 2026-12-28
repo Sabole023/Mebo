@@ -1,4 +1,5 @@
 """Chạy mọi bộ test song song: python -X utf8 tests/chay_het.py"""
+import os
 import subprocess
 import sys
 from concurrent.futures import ThreadPoolExecutor
@@ -24,4 +25,6 @@ with ThreadPoolExecutor(6) as ex:
         print("HỎNG" if ma else "đạt ", ten, next((x for x in loi.splitlines() if x.startswith("Ran")), ""))
         if ma:
             print(loi[-5000:])
+            if os.environ.get("GITHUB_ACTIONS"):  # hiện ngay ở trang kiểm, không phải mở nhật ký
+                print(f"::error title={ten}::" + loi[-1500:].replace("%", "%25").replace("\r", "").replace("\n", "%0A"))
 sys.exit(hong)
