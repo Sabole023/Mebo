@@ -341,21 +341,42 @@ const DUONG = [["thu_vien", "Thư viện", true, "Folder nhạc, font, SFX dùng
   ["agy_nhe", "Gemini bước nhẹ", false, "Tên model Gemini. Để trống thì Mebo chọn Helium mức vừa."], ["agy_nang", "Gemini bước nặng", false, "Tên model Gemini cho dựng và màu. Để trống thì Mebo chọn Helium mức cao."], ["ffmpeg", "FFmpeg"], ["python", "Python"]];
 const dauTrang = (chu, ve) => h("div", { class: "dau-trang" }, h("button", { type: "button", class: "tron", id: "lui", "aria-label": "Quay lại", title: "Quay lại (Esc)", onclick: ve }, hinh(VE.lui)), h("h1", {}, chu));
 document.addEventListener("keydown", e => { if (e.key === "Escape" && !$("dialog[open]")) $("#lui")?.click(); });
+const TEN_AI = { claude: ["Claude Code", "Claude"], antigravity: ["Antigravity CLI", "Gemini"] };
+const CHO_AI = { tai: "Cài xong rồi quay lại đây, Mebo tự nhận ra", dang_nhap: "Đăng nhập trong cửa sổ vừa mở, Mebo tự nhận ra" };
+// Gọi trước mọi việc cần AI: máy sẵn sàng thì đi tiếp luôn, chưa thì mời cài hoặc đăng nhập rồi đi tiếp
+async function canAI(viec) {
+  const dau = await goi("kiem_ai"); if (dau === undefined) return false; if (dau.san) return true;
+  let mo = true, lan = 0, x = dau, bam = ""; // lan: bỏ câu trả lời của AI vừa bỏ chọn; bam: việc đã bấm, đang đợi người dùng làm xong
+  const than = h("div", { class: "luu-moc", id: "can-ai" });
+  const v = await hop(`Cần AI để ${viec}`, dong => {
+    const ve = () => { const ma = CH.cd.bo_may, [cc, ten] = TEN_AI[ma], tai = x?.viec === "tai", o = document.activeElement?.dataset?.ai;
+      thay(than, h("div", { class: "kb-luoi" }, ["antigravity", "claude"].map(k => h("button", { type: "button", "data-ai": k, "aria-pressed": String(k === ma), onclick: () => chon(k) }, h("b", {}, TEN_AI[k][1]), h("small", {}, k === "claude" ? "Gói Claude hoặc API key" : "Tài khoản Google, thử nghiệm")))),
+        h("div", { class: "bs-hang" }, h("div", {}, h("b", {}, tai ? cc : ten), h("small", { class: "mo", role: "status" }, !x ? "Đang kiểm tra" : bam === x.viec ? CHO_AI[bam] : tai ? "Chưa cài trên máy này" : "Chưa đăng nhập")),
+          x && nut(tai ? "Mở trang tải" : bam === "dang_nhap" ? "Mở lại" : "Đăng nhập", async () => { if (await (tai ? goi("mo_link", { url: x.link }) : goi("dang_nhap_ai")) !== undefined) { bam = x.viec; ve(); } }, "chinh")));
+      if (o) $(`[data-ai="${o}"]`, than)?.focus(); };
+    const kiem = async () => { if (!mo) return; const n = ++lan; let d; try { d = await goiThang("kiem_ai"); } catch { /* lần sau kiểm lại */ }
+      if (!mo || n !== lan) return; if (d?.san) return dong(true);
+      if (d && (d.viec !== x?.viec)) { x = d; ve(); } setTimeout(() => { if (mo && n === lan) kiem(); }, 3000); };
+    const chon = async k => { if (k === CH.cd.bo_may) return; lan++; if (await goi("dat_ai", { v: k }) === undefined) return kiem(); CH = await goi("cau_hinh"); x = null; bam = ""; if (mo) { ve(); kiem(); } };
+    ve(); setTimeout(kiem, 3000); return than;
+  }, ["Để sau", null]);
+  mo = false; if (v) bao(`${TEN_AI[CH.cd.bo_may][1]} đã sẵn sàng`); return !!v;
+}
 async function trangCaiDat() {
   const ve = xem.trang === "cai_dat" ? xem.ve : xem.trang === "du_an" ? moDuAn.bind(null, xem.ten) : xem.trang === "moi" ? trangMoi : trangDau;
   xem = { trang: "cai_dat", ve }; D = null; veTren();
   const o = {}, kq = h("div", {}, h("p", { class: "mo" }, "Đang kiểm tra máy..."));
-  const tk = h("div", { id: "ai-tk" }), o_tk = h("div", { class: "o", hidden: true }, h("div", { class: "nhan" }, "Tài khoản", hoi("Mebo mở trình đăng nhập của Google. Bạn đăng nhập trên trang của họ, Mebo không thấy mật khẩu.", "Tài khoản")), tk);
+  const tk = h("div", { id: "ai-tk" }), o_tk = h("div", { class: "o", hidden: true }, h("div", { class: "nhan" }, "Tài khoản", hoi("Mebo mở trình đăng nhập của Google hoặc Claude trong cửa sổ riêng. Bạn đăng nhập ở đó, Mebo không thấy mật khẩu.", "Tài khoản")), tk);
   let lan = 0, cho = 0; // lan: bỏ câu trả lời cũ; cho: đang đợi đăng nhập tới lúc nào
-  const veTk = d => { const x = CH.cd.bo_may === "antigravity" && d.filter(x => x.viec).at(-1); o_tk.hidden = !x; if (!x) return;
+  const veTk = d => { const x = d.filter(x => x.viec).at(-1), [cc, ten] = TEN_AI[CH.cd.bo_may]; o_tk.hidden = !x; if (!x) return;
     const doi = !x.dat && x.viec === "dang_nhap" && Date.now() < cho;
-    thay(tk, h("div", { class: "bs-hang" }, h("div", {}, h("b", {}, x.viec === "tai" ? "Antigravity CLI" : "Google"), h("small", { class: "mo", role: "status" }, x.dat ? "Đã đăng nhập" : x.viec === "tai" ? "Cần cài để dùng Gemini" : doi ? "Đăng nhập trong trình duyệt vừa mở" : "Chưa đăng nhập")),
+    thay(tk, h("div", { class: "bs-hang" }, h("div", {}, h("b", {}, x.viec === "tai" ? cc : ten), h("small", { class: "mo", role: "status" }, x.dat ? "Đã đăng nhập" : x.viec === "tai" ? `Cần cài để dùng ${ten}` : doi ? "Đăng nhập trong cửa sổ vừa mở" : "Chưa đăng nhập")),
       !x.dat && (x.viec === "tai" ? nut("Mở trang tải", () => { cho = Date.now() + 900000; henKiem(); goi("mo_link", { url: x.link }); })
         : nut(doi ? "Mở lại" : "Đăng nhập", async () => { if (await goi("dang_nhap_ai") === undefined) return; cho = Date.now() + 300000; kiem(); }, "chinh")))); };
   let dem = 0;
   const henKiem = () => { clearTimeout(dem); if (Date.now() < cho && kq.isConnected) dem = setTimeout(kiem, 3000); };
   const kiem = async () => { const n = ++lan, d = await goi("kiem_tra_may"); if (n !== lan) return; if (!d) return thay(kq);
-    if (cho && d.filter(x => x.viec).every(x => x.dat)) { cho = 0; bao("Đã đăng nhập Google"); }
+    if (cho && d.filter(x => x.viec).every(x => x.dat)) { cho = 0; bao(`Đã đăng nhập ${TEN_AI[CH.cd.bo_may][1]}`); }
     veTk(d); henKiem();
     const hong = d.filter(x => !x.dat);
     thay(kq, h("p", { class: hong.length ? "loi" : "mo" }, hong.length ? `Thiếu ${hong.length} thứ` : "Máy đã sẵn sàng", !hong.length && hoi(d.map(x => `${x.ten}: ${x.chi_tiet}`).join("\n"), "Chi tiết")),

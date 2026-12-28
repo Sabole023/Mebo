@@ -2,6 +2,7 @@
 import csv
 import json
 import unittest
+from unittest import mock
 
 from mebo import brief, kichban, trangthai
 from mebo.dieuphoi import LoiDieuPhoi
@@ -26,9 +27,9 @@ class HoSo(unittest.TestCase):
         with open(s / "inventory.csv", "w", encoding="utf-8-sig", newline="") as f:
             csv.writer(f).writerows([["file", "sec", "w", "h", "flags", "sheet"], [self.src, 12, 1080, 1920, "no-audio", ""], *them])
 
-    def doc_nhanh(self, che_do="ok"):
+    def doc_nhanh(self, che_do="ok", so=True):
         self.gia(che_do)
-        self.dn.bat(self.da)
+        self.dn.bat(self.da, so)
         self.dn.cho()
         return self.dn.trang_thai(self.da)
 
@@ -75,6 +76,49 @@ class HoSo(unittest.TestCase):
 
     def test_doc_nhanh_khong_co_clip(self):
         self.assertIn("Không đọc được clip", self.doc_nhanh()["loi"])
+
+    def test_doc_kich_ban_khong_can_source(self):
+        self.da = self.dp.tao({"ten": "Chưa quay", "source": [], "kb": {"kieu": "co", "chu": "Cầu. Chợ."}}, nhap=True)
+        with mock.patch.object(self.dp, "cho_quet") as quet:
+            d = self.doc_nhanh(so=False)
+        quet.assert_not_called()
+        self.assertEqual((d["tt"], d["loi"], d["cu"], d["so"]), ("xong", "", False, "chua"))
+        self.assertEqual([(c["ten"], c["can"], c["clip"]) for c in d["kq"]["canh"]], [("Cầu", "", []), ("Chợ", "", [])])
+        self.assertTrue(d["kq"]["nhan_xet"]["can_sua"])
+        self.assertEqual(d["kq"]["chuan_bi"]["may_quay"]["chon"], "khong_ro")
+        self.assertIn("source", brief.thieu_ho_so(self.dp.brief(self.da)))
+
+    def test_so_voi_source_giu_nhan_xet(self):
+        self.dp.sua_ho_so(self.da, {"kb": {"kieu": "co", "chu": "Cầu. Chợ."}})
+        nx = self.doc_nhanh(so=False)["kq"]["nhan_xet"]
+        self.assertIn("Không đọc được clip", self.doc_nhanh()["loi"])
+        self.assertEqual(self.dn.trang_thai(self.da)["kq"]["nhan_xet"], nx)  # so hỏng thì không mất gì
+        self.bang()
+        d = self.doc_nhanh()
+        self.assertEqual((d["cu"], d["so"], d["kq"]["nhan_xet"], [c["can"] for c in d["kq"]["canh"]]), (False, "dung", nx, ["du", "thieu"]))
+        cuoi = self.nhan()[-1]["nhan"]
+        self.assertNotIn('"nhan_xet"', cuoi)
+        self.assertIn("1. Cầu\n2. Chợ", cuoi)
+        self.dp.sua_ho_so(self.da, {"source": [str(self.src), str(self.goc)]})
+        d = self.dn.trang_thai(self.da)
+        self.assertEqual((d["cu"], d["so"]), (False, "cu"))
+        self.dp.sua_ho_so(self.da, {"kb": {"kieu": "co", "chu": "Khác."}})
+        self.assertTrue(self.dn.trang_thai(self.da)["cu"])
+
+    def test_ket_qua_cua_ban_cu(self):
+        b = self.dp.sua_ho_so(self.da, {"kb": {"kieu": "co", "chu": "Cầu."}})
+        self.dn._ghi(self.da, tt="xong", kq={"canh": []}, dau=kichban.dau(b))
+        d = self.dn.trang_thai(self.da)
+        self.assertEqual((d["cu"], d["so"]), (False, "dung"))
+
+    def test_phim_khong_kich_ban_van_can_source(self):
+        with self.assertRaisesRegex(LoiDieuPhoi, "source"):
+            self.dp.tao({"ten": "A", "source": [], "kb": {"kieu": "khong", "chu": "x"}}, nhap=True)
+        self.dp.sua_ho_so(self.da, {"kb": {"kieu": "khong", "chu": ""}})
+        self.bang()
+        self.assertEqual(self.doc_nhanh(so=False)["so"], "dung")
+        self.dp.sua_ho_so(self.da, {"source": [str(self.goc)]})
+        self.assertTrue(self.dn.trang_thai(self.da)["cu"])
 
     def test_dung_doc_nhanh(self):
         self.bang()

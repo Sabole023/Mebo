@@ -15,6 +15,7 @@ from .caidat import duong_claude
 # Đủ cho quy trình, chốt sau lượt thử ngày 27/12/2026. Cho chạy python là quyền rộng,
 # nên source còn được kiểm dấu vân tay trước và sau mỗi lượt (dieuphoi.py).
 TEN, GOI = "Claude Code", "Claude"
+TAI = "https://code.claude.com/docs/en/setup"
 CONG_CU = "Skill,Read,Glob,Grep,Edit,Write,PowerShell,WebSearch"
 QUYEN = ["Skill", "Read", "Glob", "Grep", "WebSearch", "Edit(./**)", "PowerShell(python *)",
          "PowerShell(ffmpeg *)", "PowerShell(ffprobe *)", "PowerShell(Get-ChildItem *)"]
@@ -106,14 +107,23 @@ def chuan_bi(cd: dict, du_an: Path, quy_uoc: Path) -> None:
     pass
 
 
+def lenh_dang_nhap(cd: dict) -> list[str] | None:
+    """Mở chính Claude Code: người dùng tự chọn loại tài khoản trong đó, Mebo không thấy và không giữ gì."""
+    p = duong_claude(cd)
+    return [p] if p else None
+
+
 def kiem(cd: dict) -> list[dict]:
     c = duong_claude(cd)
     p = shutil.which(c) if c else None
-    kq = [{"ten": TEN, "dat": bool(p), "chi_tiet": p or "Chưa cài. Xem code.claude.com/docs"}]
+    kq = [{"ten": TEN, "dat": bool(p), "viec": "tai", "link": TAI, "chi_tiet": p or "Chưa cài. Xem code.claude.com/docs"}]
     if p:
-        r = subprocess.run([p, "auth", "status"], capture_output=True, timeout=30, creationflags=_AN)
-        co = b'"loggedIn": true' in r.stdout or b'"loggedIn":true' in r.stdout
-        kq.append({"ten": "Đăng nhập Claude", "dat": co, "chi_tiet": "Đã sẵn sàng" if co else "Chưa có. Đặt biến môi trường ANTHROPIC_API_KEY, hoặc mở claude trong terminal rồi làm theo hướng dẫn"})
+        try:
+            ra = subprocess.run([p, "auth", "status"], capture_output=True, timeout=30, creationflags=_AN).stdout
+        except (OSError, subprocess.TimeoutExpired):
+            ra = b""
+        co = b'"loggedIn": true' in ra or b'"loggedIn":true' in ra
+        kq.append({"ten": "Đăng nhập Claude", "dat": co, "viec": "dang_nhap", "chi_tiet": "Đã sẵn sàng" if co else "Chưa có. Đặt biến môi trường ANTHROPIC_API_KEY, hoặc mở claude trong terminal rồi làm theo hướng dẫn"})
     return kq
 
 

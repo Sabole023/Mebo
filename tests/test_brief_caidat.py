@@ -1,6 +1,7 @@
 import json
 import tempfile
 import unittest
+from unittest import mock
 from pathlib import Path
 
 from mebo import brief, caidat, claude_code
@@ -104,6 +105,13 @@ class CaiDat(unittest.TestCase):
             p.mkdir(parents=True)
             (p / "claude.exe").touch()
         self.assertIn("2.1.358", caidat.tim_claude(self.d))
+
+    def test_tim_claude_vua_cai_chua_co_trong_path(self):
+        p = self.d / ".local/bin/claude.exe"
+        p.parent.mkdir(parents=True)
+        p.touch()
+        with mock.patch("mebo.caidat.shutil.which", return_value=None), mock.patch("mebo.caidat.Path.home", return_value=self.d):
+            self.assertEqual(caidat.tim_claude(), str(p))
 
     def test_tim_claude_khong_co(self):
         self.assertIsNone(caidat.tim_claude(self.d))

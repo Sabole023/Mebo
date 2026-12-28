@@ -1,6 +1,6 @@
 <h1><picture><source media="(prefers-color-scheme: dark)" srcset="ui/logo-toi.png"><img src="ui/logo-sang.png" alt="Mebo" height="72"></picture></h1>
 
-App Windows nhẹ để dựng video cùng AI. Bạn viết hoặc thả kịch bản và source, AI đọc nhanh, báo cảnh nào còn thiếu, rồi phân loại cảnh, dựng, chỉnh màu và xuất theo một quy trình có sẵn. Mebo dừng ở từng bước để bạn xem, ghi chú theo mốc giây và duyệt. Kết quả là timeline mở được trong Premiere hoặc DaVinci Resolve, kèm bản xem thử.
+App Windows nhẹ để dựng video cùng AI. Bạn viết hoặc thả kịch bản, AI góp ý ngay cả khi chưa quay; có source thì AI so và báo cảnh nào còn thiếu, rồi phân loại cảnh, dựng, chỉnh màu và xuất theo một quy trình có sẵn. Mebo dừng ở từng bước để bạn xem, ghi chú theo mốc giây và duyệt. Kết quả là timeline mở được trong Premiere hoặc DaVinci Resolve, kèm bản xem thử.
 
 *Mebo is a light Windows app that edits video with an AI agent. You fill in a brief, the agent follows a built-in editing workflow, and you approve each stage. The interface is in Vietnamese.*
 

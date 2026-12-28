@@ -64,7 +64,6 @@ class TestCaiDat(Nen):
 
     @mock.patch("mebo.antigravity._hoi", return_value="")
     def test_dang_nhap_gemini(self, _):
-        self.assertIn("Gemini", self.api.goi("dang_nhap_ai", {})["loi"])
         self.api.goi("dat_ai", {"v": "antigravity"})
         with mock.patch("mebo.antigravity.duong", return_value=None):
             self.assertIn("Chưa cài", self.api.goi("dang_nhap_ai", {})["loi"])
@@ -77,7 +76,42 @@ class TestCaiDat(Nen):
             self.assertEqual(mo.call_args.kwargs["creationflags"], subprocess.CREATE_NEW_CONSOLE)
 
 
+    def test_dang_nhap_claude(self):
+        with mock.patch("mebo.claude_code.duong_claude", return_value="C:/a b/claude.exe"), mock.patch("mebo.api.subprocess.Popen") as mo:
+            self.assertTrue(self.api.goi("dang_nhap_ai", {})["ok"])
+        self.assertEqual(mo.call_args.args[0], ["C:/a b/claude.exe"])
+        self.assertEqual(mo.call_args.kwargs["cwd"], Path.home())  # không mở Claude Code trong folder của app
+
+    def test_kiem_ai(self):
+        self.api.dp._gia = False
+        for kiem, mong in (([{"ten": "Claude Code", "dat": False, "viec": "tai", "link": "L"}], {"san": False, "viec": "tai", "link": "L"}),
+                           ([{"ten": "Claude Code", "dat": True, "viec": "tai"}, {"ten": "Đăng nhập", "dat": False, "viec": "dang_nhap"}], {"san": False, "viec": "dang_nhap", "link": ""}),
+                           ([{"ten": "Claude Code", "dat": True, "viec": "tai"}, {"ten": "Đăng nhập", "dat": True, "viec": "dang_nhap"}], {"san": True, "viec": "", "link": ""})):
+            with mock.patch("mebo.claude_code.kiem", return_value=kiem), mock.patch.object(self.api.dp, "xem_han"):
+                self.assertEqual(self.api.goi("kiem_ai", {})["du_lieu"], mong)
+
+    def test_claude_co_viec_can_lam(self):
+        from mebo import claude_code
+        with mock.patch("mebo.claude_code.duong_claude", return_value=None):
+            x = claude_code.kiem({})
+        self.assertEqual((x[0]["viec"], x[0]["link"].split("/")[2]), ("tai", "code.claude.com"))
+        with mock.patch("mebo.claude_code.duong_claude", return_value=sys.executable), mock.patch("mebo.claude_code.subprocess.run", side_effect=subprocess.TimeoutExpired("x", 1)):
+            x = claude_code.kiem({})
+        self.assertEqual([(y["viec"], y["dat"]) for y in x], [("tai", True), ("dang_nhap", False)])
+
+
 class TestKichBan(Nen):
+    def test_tao_tu_kich_ban_khong_source(self):
+        goi = lambda ham, **k: self.api.goi(ham, k)
+        r = goi("tao_nhap", b={"ten": "Chưa quay", "source": [], "kb": {"kieu": "co", "chu": "Cảnh 1. Cầu."}})
+        self.assertTrue(r["ok"], r)
+        self.assertTrue(goi("doc_nhanh", ten=r["du_lieu"])["ok"])
+        self.api.dn.cho()
+        d = goi("du_an", ten=r["du_lieu"])["du_lieu"]
+        self.assertEqual((d["ho_so"]["tt"], d["ho_so"]["so"], d["canh"]), ("xong", "chua", []))
+        self.assertIn("Còn phải chọn", goi("xac_nhan", ten=r["du_lieu"])["loi"])
+        self.assertEqual(len(goi("danh_sach")["du_lieu"]), 1)
+
     def test_tu_nhap_toi_du_an(self):
         goi = lambda ham, **k: self.api.goi(ham, k)
         self.assertEqual(goi("nhap")["du_lieu"], {"phan_mem": "DaVinci Resolve", "muc_duyet": 6})

@@ -68,23 +68,29 @@ class DieuPhoi:
 
     # --- Tạo ---
     def tao(self, b: dict, nhap: bool = False) -> Path:
-        """nhap: mới có tên và source, còn đang điền ở tab Kịch bản."""
-        if t := [k for k in B.thieu(b) if not nhap or k in ("ten", "source")]:
+        """nhap: mới có tên, và kịch bản hoặc source; còn đang điền ở tab Kịch bản."""
+        kb = b.get("kb") or {}
+        can = ("ten",) if kb.get("kieu") == "co" and str(kb.get("chu") or "").strip() else ("ten", "source")
+        if t := [k for k in B.thieu(b) if not nhap or k in can]:
             raise LoiDieuPhoi("Brief còn thiếu: " + ", ".join(t))
-        d = source.dem(b["source"], Path(self.cd["goc"]))
-        if d["khong_thay"]:
-            raise LoiDieuPhoi("Không thấy source: " + ", ".join(d["khong_thay"]))
-        if not d["so_file"]:
-            raise LoiDieuPhoi("Source chưa có file nào")
+        if b.get("source"):
+            self._kiem_source(b["source"])
         T, goc = source.nap(self.cd["skill"]), Path(self.cd["goc"])
         du_an = T.tao_cay(goc, T.ten_du_an(trangthai.so_tiep(goc, self.cd.get("ngoai", ())), b["ten"], b.get("to_chuc") or None, date.today()))
         docs = du_an / "Project/Docs"
         self._chep_cong_cu(du_an)
         self._ghi_ho_so(du_an, b)
         trangthai.ghi(du_an, {**trangthai.doc(du_an), "muc_duyet": b.get("muc_duyet") or 6, **({"trang_thai": "nhap"} if nhap else {})})
-        if not self._gia:
+        if not self._gia and b.get("source"):
             self.quet_san(du_an, b["source"])
         return du_an
+
+    def _kiem_source(self, src: list[str]) -> None:
+        d = source.dem(src, Path(self.cd["goc"]))
+        if d["khong_thay"]:
+            raise LoiDieuPhoi("Không thấy source: " + ", ".join(d["khong_thay"]))
+        if not d["so_file"]:
+            raise LoiDieuPhoi("Source chưa có file nào")
 
     def quet_san(self, du_an: Path, src: list[str]) -> None:
         """Máy quét source ngay, để AI vào là có sẵn ảnh và bảng. Chỉ đọc source; hỏng thì AI tự quét như cũ."""
@@ -178,9 +184,13 @@ class DieuPhoi:
             raise LoiDieuPhoi("Dự án này đã xác nhận rồi")
         if x := B.thieu_ho_so(b):
             raise LoiDieuPhoi("Còn phải chọn: " + ", ".join(x))
-        d = source.dem(b["source"], Path(self.cd["goc"]))
-        if d["khong_thay"]:
-            raise LoiDieuPhoi("Không thấy source: " + ", ".join(d["khong_thay"]))
+        self._kiem_source(b["source"])
+        if not self._gia:  # source thêm sau khi tạo dự án thì tới đây mới quét
+            with self._khoa_quet:
+                q = self._quet.get(Path(du_an))
+                if not q or q[2] != b["source"]:
+                    self._thoi_quet(du_an)
+                    self.quet_san(du_an, b["source"])
         t.update(giai_doan="G1", muc_duyet=b["muc_duyet"], trang_thai="moi")
         nhanh = " Kết quả AI nhẹ đọc nhanh ở Project/Docs/app/kich-ban.json, có thể nhầm: chỉ dùng để tham khảo." if (du_an / kichban.LUU).exists() else ""
         nhan = (self._mo_dau(t) + "Người dùng đã điền và xác nhận brief trong app, coi như đã duyệt cổng G0: không hỏi lại điều đã có trong brief. "

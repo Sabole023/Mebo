@@ -105,6 +105,8 @@ def tim_claude(local: Path | None = None) -> str | None:
     """Bản cài riêng trong PATH, nếu không thì bản mới nhất đi kèm app Claude desktop."""
     if local is None and (p := shutil.which("claude")):
         return p
+    if local is None and (moi := Path.home() / ".local/bin/claude.exe").is_file():  # vừa cài, app chưa thấy PATH mới
+        return str(moi)
     local = Path(local or os.environ["LOCALAPPDATA"])
     ban = [p for p in local.glob("Claude-Data/claude_*/claude-code/*/*/claude.exe")
            if re.fullmatch(r"\d+(\.\d+)*", p.parts[-3])]

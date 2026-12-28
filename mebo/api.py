@@ -14,7 +14,7 @@ from .tep import doc_json, ghi_json
 HAM = {"cau_hinh", "danh_sach", "du_an", "kiem_brief", "dem_source", "tao", "chay", "tam_dung", "tra_loi", "hoi",
        "them_nhac", "dung_nhac", "goi_y_lai", "chua_hop", "chon_phuong_an", "khong_nhac", "lam_lai_nhac",
        "duyet_source", "dua_ve", "them_ghi_chu", "xoa_ghi_chu", "gui_ghi_chu", "doc_chu", "hien_file",
-       "chon_file", "chon_folder", "kiem_tra_may", "ban_moi", "cap_nhat", "tin_ban", "da_xem_ban", "mo_lai", "mo_link", "luu", "cac_moc", "ve_moc", "do_chep", "chep", "huy_chep", "do_xuat", "xuat", "mo_xuat", "luu_cai_dat", "dat_ai", "dang_nhap_ai", "dat_bo_cuc", "dat_xem_kho", "chon", "xem_clip", "anh_lon", "song_kho", "tien_do", "mau_canh", "song", "cho_doi", "toan_man_hinh", "dong_app"}
+       "chon_file", "chon_folder", "kiem_tra_may", "ban_moi", "cap_nhat", "tin_ban", "da_xem_ban", "mo_lai", "mo_link", "luu", "cac_moc", "ve_moc", "do_chep", "chep", "huy_chep", "do_xuat", "xuat", "mo_xuat", "luu_cai_dat", "dat_ai", "dang_nhap_ai", "kiem_ai", "dat_bo_cuc", "dat_xem_kho", "chon", "xem_clip", "anh_lon", "song_kho", "tien_do", "mau_canh", "song", "cho_doi", "toan_man_hinh", "dong_app"}
 HAM |= {"nhap", "luu_nhap", "tao_nhap", "sua_ho_so", "mo_kich_ban", "doc_nhanh", "huy_doc_nhanh", "xac_nhan", "cac_font", "huy_tin", "sua_tin", "xep_canh", "luu_phu_de",
         "bo_sung", "tai_bo_sung", "huy_bo_sung", "go_bo_sung"}
 GOC = Path(__file__).resolve().parent.parent
@@ -135,7 +135,7 @@ class Api:
         plan = dai["ban"].get(video[0]) if video else None
         return {**{k: t[k] for k in ("giai_doan", "trang_thai", "thong_bao", "ket_qua", "muc_duyet", "luot_bat_dau")},
                 "dang_hoi": dang_hoi, "canh": phanloai.kho(da), "doi_kho": doi_kho, "bo_ma_dung": phanloai.dung_nham(da, plan) if plan else [], "dai": dai, "nhac": {"buoc": t["nhac"], **nhac.doc(da)},
-                "ho_so": {**self.dn.trang_thai(da), "cu": self.dn.trang_thai(da)["dau"] not in ("", kichban.dau(b)), "thieu": brief.thieu_ho_so(b) if t["trang_thai"] == "nhap" else [], "sua_duoc": self.dp.sua_duoc(da, t)},
+                "ho_so": {**self.dn.trang_thai(da), "thieu": brief.thieu_ho_so(b) if t["trang_thai"] == "nhap" else [], "sua_duoc": self.dp.sua_duoc(da, t)},
                 "phim": canhphim.doc(da, phanloai.kho(da)), "lech_canh": canhphim.lech(da, plan) if plan else [], "tin_cho": self.dp.tin_cho(da), "kq_ma": dieuphoi.ma_kq(t), "dang_nhan": self.dp._dang_nhan if self.dp.dang_chay == da else None, "phu_de": phude.doc(da),
                 "ten": ten, "brief": b, "bang": bang, "token": token_dem.bang(da), "da_di_chuyen": bool(source._nhat_ky(da)),
                 "di_chuyen_du": source.da_di_chuyen(da) if (da / "Project/Docs/bang.csv").exists() else False,
@@ -220,11 +220,11 @@ class Api:
     def mo_kich_ban(self, duong: list[str], kem_ten: bool = False) -> dict:
         return kichban.mo_cac_file(duong, kem_ten)
 
-    def doc_nhanh(self, ten: str):
+    def doc_nhanh(self, ten: str, so: bool = False):
         da = self._du_an(ten)
         if trangthai.doc(da)["trang_thai"] != "nhap":
             raise LoiApi("Phim đã xác nhận, AI sẽ kiểm kỹ ở tab Phân tích")
-        self.dn.bat(da)
+        self.dn.bat(da, bool(so))
 
     def huy_doc_nhanh(self, ten: str):
         self.dn.huy(self._du_an(ten))
@@ -437,18 +437,24 @@ class Api:
             self.dp.xem_han()
         return ai + caidat.kiem_tra(self.cd)
 
+    def kiem_ai(self) -> dict:
+        """AI đang chọn chạy được chưa, chưa thì việc phải làm trước."""
+        ds = [] if self.dp._gia else bo_may.chon(self.cd).kiem(self.cd)
+        x = next((x for x in ds if not x["dat"]), None)
+        if not x and not self.dp.han_muc:
+            self.dp.xem_han()
+        return {"san": not x, "viec": x["viec"] if x else "", "link": x.get("link", "") if x else ""}
+
     def dang_nhap_ai(self):
         """Mở trình đăng nhập của hãng trong cửa sổ riêng, chỉ khi người dùng bấm."""
         bm = bo_may.chon(self.cd)
-        if not hasattr(bm, "lenh_dang_nhap"):
-            raise LoiApi("Chỉ đăng nhập được từ đây khi chọn Gemini")
         if self._dn_ai and self._dn_ai.poll() is None:
             return
         lenh = bm.lenh_dang_nhap(self.cd)
         if not lenh:
             raise LoiApi(f"Chưa cài {bm.TEN}")
         try:
-            self._dn_ai = subprocess.Popen(lenh, creationflags=subprocess.CREATE_NEW_CONSOLE)
+            self._dn_ai = subprocess.Popen(lenh, creationflags=subprocess.CREATE_NEW_CONSOLE, cwd=Path.home())
         except OSError as e:
             raise LoiApi(f"Không mở được {bm.TEN}: {e}") from None
 

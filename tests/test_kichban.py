@@ -64,6 +64,15 @@ class Kiem(unittest.TestCase):
             kq = K.kiem(json.dumps({"canh": [{"ten": "Cầu"}], **them}), MA, [], True)
             self.assertEqual((kq["nhan_xet"], kq["chuan_bi"]), (None, {}))
 
+    def test_chua_co_clip_thi_khong_noi_du_thieu(self):
+        d = {"canh": [{"ten": "Cầu", "can": "du", "clip": [1], "ly_do": "toàn cảnh cầu"}], "chuan_bi": {"may_quay": {"chon": "thuong"}}}
+        kq = K.kiem(json.dumps(d), [], [], True)
+        self.assertEqual(kq["canh"], [{"ten": "Cầu", "can": "", "clip": [], "ly_do": "toàn cảnh cầu"}])
+        self.assertEqual(kq["chuan_bi"]["may_quay"]["chon"], "khong_ro")
+        nhan = K._loi_nhan({"kieu": "co", "chu": "Cầu"}, [], [], {}, [], set(), 0)
+        for x in ("Danh sách clip", "may_quay", "đoán theo tên file"):
+            self.assertNotIn(x, nhan)
+
     def test_xin_nhan_xet_khi_co_kich_ban(self):
         nhan = lambda kieu, da="": K._loi_nhan({"kieu": kieu, "chu": "Cầu"}, [], [], {}, [], set(), 0, da)
         self.assertIn('"nhan_xet"', nhan("co"))
