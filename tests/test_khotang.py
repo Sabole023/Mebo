@@ -80,6 +80,8 @@ class KhoTang(unittest.TestCase):
         self.assertNotIn("CLAUDE_SKILL_DIR", x)
         self.assertNotIn("](http", x)
         self.assertNotIn("đọc trọn `kho-tang", x)
+        self.assertTrue("Một vòng xuất" in x and "-v error" in x)
+        self.assertNotIn("Một vòng xuất", self.ghep(["G2"], b))
         self.assertIn("Soát riêng tư", self.ghep(["G0", "G1"], b))
         self.assertNotIn("Soát riêng tư", x)
         self.assertEqual((self.da / "Project/Docs/app/huong-dan-G3.md").read_text(encoding="utf-8"), x)

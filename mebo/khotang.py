@@ -295,6 +295,8 @@ def ghep(skill: Path, quy_uoc: Path, du_an: Path, b: dict, gd: list[str], nhac: 
          "bảng `| Cổng | File | Mục | Áp dụng ở đâu |`: cột Mục chép đúng tên mục, cột cuối nêu shot hoặc mốc giây, tối đa 20 chữ. Mỗi file kho tàng dưới đây 1 đến 2 dòng. Mục không hợp thì \"Không dùng: lý do\". "
          "Ghi mà không làm trên timeline là báo cáo sai." + (" Kiểm trước khi gửi duyệt, còn `FAIL` thì sửa: " + ", ".join(f"`python Project/Docs/kiem_kho_tang.py {g} Project/Docs/kho-tang-ap-dung.md {QUY_TRINH}/kho-tang`" for g in cong) + "." if cong else ""),
          "**Viết ngắn:** không kể lại việc đang làm giữa các lệnh, không chép lại nội dung hướng dẫn, bảng thì mỗi ô một ý. Ngắn ở chữ báo cáo, không ngắn ở việc dựng: vẫn làm đủ mọi bước và tự soát.",
+         "**Một vòng xuất:** đo và nghe mọi clip sẽ dùng trước khi viết kế hoạch, rồi quyết luôn mức tiếng, chỗ tiếng vào trước hoặc ra sau hình, khoảng lặng, mờ dần và khung phóng. Xuất xong, soát hết một lượt, gom mọi chỗ cần sửa rồi mới xuất lại; lỗi thật thì vẫn phải sửa. "
+         "Gộp các lệnh kiểm vào một lần gọi. ffmpeg và ffprobe chỉ in dòng cần: thêm `-hide_banner -nostats`, đo từng nửa giây thì ghi ra file rồi lấy vài số; việc không cần số đo thì dùng `-v error`." if {"G3", "G4", "G5"} & set(gd) and not nhac else "",
          _phan(sk, "Nguyên tắc"), _phan(sk, "Khi các nguồn khác nhau"),
          "# Quy ước của app\n\n" + _quy_uoc(quy_uoc, gd, nhac, th), *_quy_trinh(skill, gd, nhac)]
     if {"G0", "G3"} & set(gd) and (hs := _ho_so(skill)):
