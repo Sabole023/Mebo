@@ -40,7 +40,7 @@ if gia == "bi_chan_mai" or gia == "bi_chan" and "--conversation" not in a:  # ag
                   "error": {"type": "TOOL_ERROR", "message": "permission check failed for unsandboxed \"Get-ChildItem Project\": user denied permission"}})
     ra("result", status="SUCCESS", response="", num_turns=1, usage={})
     sys.exit(0)
-if "TRẢ LỜI NHANH" not in nhan:
+if "TRẢ LỜI NHANH" not in nhan.split("# Việc được giao")[-1]:  # bản hướng dẫn có nhắc cụm này
     cong = re.findall(r"cổng (G\d)", nhan)[-1]
     Path("Project/Docs/app/cho-duyet.json").write_text(
         json.dumps({"cong": cong, "trang_thai": "cho_duyet", "tom_tat": f"Xong {cong}", "xem": [], "cau_hoi": []}), encoding="utf-8")

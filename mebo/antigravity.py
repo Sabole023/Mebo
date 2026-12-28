@@ -10,6 +10,7 @@ import subprocess
 import time
 from pathlib import Path
 
+from . import khotang
 from .caidat import chay_duoc, tim_lenh
 from .claude_code import _AN, NANG
 
@@ -146,9 +147,18 @@ def vao(nhan: str) -> bytes:
     return (json.dumps({"event": "user", "message": {"content": nhan}}, ensure_ascii=False) + "\n").encode("utf-8")
 
 
+PHIEN_LON = 60_000
+
+
+def gon(cd: dict) -> bool:
+    """Tiết kiệm token: Mebo lọc sẵn quy trình và kho tàng. Kho tàng riêng khác bản đi kèm thì để AI tự đọc đủ."""
+    return cd.get("che_do") != "chat_luong" and not khotang.thieu(cd["skill"])
+
+
 def mo_dau(cd: dict) -> str:
-    return (f"Đọc trọn {QUY_TRINH}/quy-uoc-app.md rồi {QUY_TRINH}/SKILL.md và làm đúng cả hai. "
-            f"Trong đó, ${{CLAUDE_SKILL_DIR}} là {QUY_TRINH}, mọi đường dẫn quy-trinh/, kho-tang/, scripts/ tính từ đó; "
+    dau = ("Làm đúng bản Hướng dẫn cho lượt này trong lời giao; mọi quy trình và kho tàng bắt buộc đã nằm trong đó. " if gon(cd) else
+           f"Đọc trọn {QUY_TRINH}/quy-uoc-app.md rồi {QUY_TRINH}/SKILL.md và làm đúng cả hai. ")
+    return (dau + f"Trong đó, ${{CLAUDE_SKILL_DIR}} là {QUY_TRINH}, mọi đường dẫn quy-trinh/, kho-tang/, scripts/ tính từ đó; "
             "công cụ Read, Glob, Grep, PowerShell, WebSearch là công cụ đọc file, tìm file, chạy lệnh và tìm web của bạn. Read cũng mở được ảnh. "
             "Khác với quy ước: chỉ lệnh python, ffmpeg, ffprobe được phép, Get-ChildItem KHÔNG được phép. Một lệnh bị chặn là cả lượt dừng. "
             "Công cụ đọc, tìm và ghi file chỉ dùng trong folder dự án; source và thư viện nằm ngoài thì xem bằng vedit.py hoặc ffprobe. Không có skill Auto Editor và Superpowers thì bỏ qua. "

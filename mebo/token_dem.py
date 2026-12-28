@@ -23,6 +23,11 @@ class Dem:
         elif d.get("type") == "result":
             self._cuoi = d
 
+    def ngu_canh(self) -> int:
+        """Hội thoại dài bao nhiêu token ở lần gọi cuối: nối lại phiên sau khi hết cache là nạp lại chừng đó."""
+        u = list(self._tin.values())[-1:] or [{}]
+        return sum(int(u[0].get(TEN[k]) or 0) for k in ("moi", "ghi_cache", "doc_cache"))
+
     def tong(self) -> dict:
         c = self._cuoi or {}
         nguon = [c["usage"]] if isinstance(c.get("usage"), dict) else list(self._tin.values())

@@ -100,6 +100,9 @@ def dich():
     return lambda d: [d]
 
 
+PHIEN_LON = 120_000  # token: mở phiên mới ở bước dựng cũng đã cần gần 100.000
+
+
 def mo_dau(cd: dict) -> str:
     return ten_skill(cd) + " "
 

@@ -225,6 +225,32 @@ class Vong(unittest.TestCase):
         n = self.nhan()[-1]
         self.assertTrue(n["resume"] and not n["nhan"].startswith("/"))
 
+    def test_nghi_lau_phien_lon_thi_mo_phien_moi(self):
+        """Nghỉ quá một giờ là bộ nhớ đệm hết hạn: nối tiếp sẽ phải trả tiền nạp lại cả hội thoại."""
+        self.chay()
+        (self.da / "Project/Docs/app/tiep-noi.md").write_text("x", encoding="utf-8")
+        cu = {"phien_luc": time.time() - 4000, "phien_dai": 186_000}
+        for sua, noi in (({}, False), ({"phien_luc": time.time() - 600}, True), ({"phien_dai": 50_000}, True)):
+            trangthai.ghi(self.da, {**trangthai.doc(self.da), **cu, **sua})
+            self.dp.tra_loi(self.da, {}, "sửa", duyet=False)
+            self.dp.cho()
+            n = self.nhan()[-1]
+            self.assertEqual(n["resume"], noi, sua)
+            self.assertEqual("tiep-noi.md" in n["nhan"], not noi)
+            self.assertGreater(trangthai.doc(self.da)["phien_luc"], time.time() - 60)
+        trangthai.ghi(self.da, {**trangthai.doc(self.da), **cu})
+        self.dp.hoi(self.da, "Sao vậy?")  # tin nhắn thì vẫn nối, để không quên cuộc trò chuyện
+        self.dp.cho()
+        self.assertTrue(self.nhan()[-1]["resume"])
+
+    def test_nghi_lau_ma_dang_do_thi_noi_lai(self):
+        self.chay()
+        (self.da / "Project/Docs/app/tiep-noi.md").write_text("x", encoding="utf-8")
+        t = trangthai.doc(self.da)
+        trangthai.ghi(self.da, {**t, "trang_thai": "tam_dung", "phien_luc": time.time() - 9000, "phien_dai": 186_000, "viec": {"nhan": "làm tiếp", "ghi_chu": [], "duyet_cuoi": False, "da_gui": True}})
+        self.chay()
+        self.assertTrue(self.nhan()[-1]["resume"])
+
     def test_ba_chot_sua_o_g1_giu_phien(self):
         self.da = self.dp.tao({**self.b, "ten": "E", "muc_duyet": 3})
         self.chay()
@@ -435,6 +461,7 @@ class Nhac(Vong):
             with self.assertRaises(LoiDieuPhoi):
                 self.dp.chon_phuong_an(self.da, "z")
             self.assertEqual(self.lam("chon_phuong_an", "b"), ("cho_duyet", "G3", "da_chon"))
+            self.assertFalse(self.nhan()[-1]["resume"])  # kết quả tìm nhạc không theo sang bước dựng
             n = [x["nhan"] for x in self.nhan()]
             self.assertTrue("BƯỚC NHẠC: goi_y" in n[-3] and "BƯỚC NHẠC: nghe" in n[-2] and "Êm b" in n[-1] and "BƯỚC NHẠC" not in n[-1])
             self.assertEqual("Giai đoạn 2" in n[-3], muc == 3)

@@ -1,6 +1,7 @@
 import json
 import os
 import re
+import shutil
 import sys
 import tempfile
 import unittest
@@ -166,7 +167,26 @@ class Vong(unittest.TestCase):
     def nhan(self):
         return [json.loads(x) for x in (self.da / "nhan.jsonl").read_text(encoding="utf-8").splitlines()]
 
+    def test_ban_gon(self):
+        """Tiết kiệm token: hướng dẫn đã lọc nằm ngay trong lời giao, chỉ gửi ở đầu phiên."""
+        self.chay(self.dp.chay)
+        self.chay(self.dp.tra_loi, {}, "sửa", duyet=False)
+        a, b = (x["nhan"] for x in self.nhan())
+        self.assertTrue("# Kho tàng cho phim này" in a and "# Mục còn lại" in a and "Làm Giai đoạn 0" in a.split("# Việc được giao")[1])
+        self.assertNotIn("Đọc trọn Project/Docs/quy-trinh", a)
+        self.assertNotIn("# Kho tàng cho phim này", b)
+        self.assertTrue((self.da / "Project/Docs/app/huong-dan-G0.md").exists())
+
+    def test_kho_tang_rieng_thieu_muc_thi_doc_du(self):
+        k = Path(self.enterContext(tempfile.TemporaryDirectory())) / "s"
+        shutil.copytree(SKILL, k)
+        (k / "kho-tang/4-cac-thay-khac.md").write_text("# Khác", encoding="utf-8")
+        self.dp = self.tao_dp({**self.cd, "skill": str(k)})
+        self.chay(self.dp.chay)
+        self.assertIn("Đọc trọn Project/Docs/quy-trinh", self.nhan()[0]["nhan"])
+
     def test_mot_vong(self):
+        self.dp = self.tao_dp({**self.cd, "che_do": "chat_luong"})
         t = self.chay(self.dp.chay)
         self.assertEqual((t["trang_thai"], t["giai_doan"], t["session_id"], t["phien_may"]), ("cho_duyet", "G0", "hoi-thoai-1", "antigravity"))
         n = self.nhan()[0]["nhan"]

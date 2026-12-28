@@ -15,7 +15,7 @@ from pathlib import Path
 from typing import Callable
 
 from . import brief as B
-from . import bo_may, canhphim, claude_code, ghichu, kichban, luu, nhac, nhom, phanloai, phude, source, tiendo, token_dem, trangthai
+from . import bo_may, canhphim, claude_code, ghichu, khotang, kichban, luu, nhac, nhom, phanloai, phude, source, tiendo, token_dem, trangthai
 from .tep import doc_json, ghi_chu, ghi_json
 from .trangthai import APP, GIAI_DOAN
 
@@ -23,6 +23,7 @@ CONG_CU = ("vedit.py", "nhac.py", "tieng_noi.py", "kiem_kho_tang.py")
 CHO, CHAT = f"{APP}/cho-gui.json", f"{APP}/chat-truoc"  # tin nằm chờ; dàn ý trước tin nhắn gần nhất
 DAN_Y = ("Project/Docs/dan-y.md", "Project/Docs/kiem-source.md", canhphim.F)  # những gì tin nhắn ở Phân tích được phép sửa
 DA_GUI = f"{APP}/ho-so-da-gui.json"  # hồ sơ AI đã biết, để lần sau chỉ gửi phần vừa sửa
+NGHI_LAU = 55 * 60  # giây: bộ nhớ đệm của AI giữ một giờ
 QUY_UOC = Path(__file__).parent.parent / "quy-uoc-app.md"
 TEN = {"G0": "Brief", "G1": "Phân loại source", "G2": "Kiểm đủ cảnh", "G3": "Dựng", "G4": "Màu", "G5": "Xuất và QC"}
 LOI = {
@@ -291,8 +292,22 @@ class DieuPhoi:
     @staticmethod
     def _tiep_noi(du_an: Path) -> str:
         if (du_an / APP / "tiep-noi.md").exists():
-            return "Đây là phiên mới, bạn không nhớ các giai đoạn trước. Đọc Project/Docs/app/tiep-noi.md trước, rồi mở file nào nó chỉ tới khi cần. "
+            chat = "Người dùng có nhắn thêm trong Project/Docs/app/hoi-dap.json: xem các tin cuối. " if (du_an / APP / "hoi-dap.json").exists() else ""
+            return "Đây là phiên mới, bạn không nhớ các giai đoạn trước. Đọc Project/Docs/app/tiep-noi.md trước, rồi mở file nào nó chỉ tới khi cần. " + chat
         return "Đây là phiên mới, bạn không nhớ các giai đoạn trước. Trong Project/Docs, đọc brief.md, chon-loc.md, dan-y.md nếu có. "
+
+    def _nen_phien_moi(self, du_an: Path, t: dict) -> bool:
+        """Cache hết hạn thì nối phiên dài đắt hơn mở phiên mới. Việc đang dở thì vẫn nối, vì phiên cũ nhớ đang làm tới đâu."""
+        return (not t["viec"].get("da_gui") and t["phien_dai"] >= self.bm.PHIEN_LON and time.time() - t["phien_luc"] > NGHI_LAU
+                and (du_an / APP / "tiep-noi.md").exists())
+
+    def _huong_dan(self, du_an: Path, t: dict) -> str:
+        """Phần quy trình và kho tàng lọc riêng cho phim này. Tính lại mỗi lần, vì kịch bản và hồ sơ có thể vừa đổi."""
+        if not (gon := getattr(self.bm, "gon", None)) or not gon(self.cd):
+            return ""
+        gd = [g for g in GIAI_DOAN if t["giai_doan"] <= g <= self._dich(t["giai_doan"], t["muc_duyet"])]
+        gd = ["G0", *gd] if gd[0] == "G1" else gd  # xác nhận hồ sơ xong là vào thẳng G1, phần chuẩn bị làm chung
+        return khotang.ghep(self.cd["skill"], QUY_UOC, du_an, self.brief(du_an), gd, t["nhac"] in ("goi_y", "nghe")) + "\n\n# Việc được giao\n\n"
 
     def _loi_nhan(self, du_an: Path, t: dict, nhan: str, phien: str | None, cau_hoi: str | None) -> str:
         """Phiên nối tiếp thì gửi nguyên lời nhắn; phiên mới thì phải kể lại bối cảnh."""
@@ -410,13 +425,13 @@ class DieuPhoi:
         a = next((x for x in nhac.doc(du_an)["phuong_an"] if x["id"] == id and x["video"]), None)
         if not a or t["trang_thai"] != "cho_duyet":
             raise LoiDieuPhoi("Không thấy phương án này")
-        t["nhac"] = "da_chon"
+        t.update(nhac="da_chon", session_id=None)  # dựng ở phiên mới: hàng chục kết quả tìm nhạc không cần theo cùng
         self._giao_moi(du_an, t, f"Người dùng đã nghe và chọn phương án nhạc {a['id']} ({a['ten']}) trong phuong-an.json. "
                        "Đặt nhạc theo phương án đó, chỉnh điểm cắt hình theo nhạc, chạy nhac.py soi và sửa lỗi nó báo. "
                        "Nếu dự án đã có bản dựng thì giữ những cảnh đã duyệt và ra phiên bản mới, không ghi đè. " + self._giao(t))
 
     def khong_nhac(self, du_an: Path) -> None:
-        t = {**self._o_buoc_nhac(du_an, "goi_y"), "nhac": "da_chon"}
+        t = {**self._o_buoc_nhac(du_an, "goi_y"), "nhac": "da_chon", "session_id": None}
         self._giao_moi(du_an, t, "Người dùng chọn phim này không dùng nhạc, chỉ dùng tiếng thật. Nếu dự án đã có bản dựng thì ra phiên bản mới, không ghi đè. " + self._giao(t))
 
     def lam_lai_nhac(self, du_an: Path) -> None:
@@ -644,8 +659,12 @@ class DieuPhoi:
         """Mỗi giai đoạn một phiên: ngữ cảnh ngắn thì rẻ, và cache cũng đã hết hạn sau khi chờ duyệt."""
         cung = t["phien_giai_doan"] == t["giai_doan"] and (t["phien_may"] or "claude") == bo_may.ma(self.cd)
         phien = t["session_id"] if cung else None
+        if phien and cau_hoi is None and self._nen_phien_moi(du_an, t):
+            phien = None
         model = phien and t["phien_model"] or self.bm.model(self.cd, t["giai_doan"], self._dich(t["giai_doan"], t["muc_duyet"]))
         loi = self._loi_nhan(du_an, t, nhan, phien, cau_hoi)
+        if not phien and cau_hoi is None:
+            loi = self._huong_dan(du_an, t) + loi
         dem = token_dem.Dem()
         dem.model = model
 
@@ -699,6 +718,8 @@ class DieuPhoi:
                 k = self.ro_loi(self._luot.cho())
             token_dem.ghi(du_an, muc, k.session_id, dem.model, dem.tong())
             hong = bool(k.loi)
+            if k.session_id and k.session_id == t["session_id"]:
+                t.update(phien_luc=time.time(), phien_dai=dem.ngu_canh() or t["phien_dai"])
             try:
                 if sua and k.loi:  # trả lời dở: dàn ý sửa nửa chừng thì bỏ
                     self._chep_dan_y(du_an / CHAT, du_an)
