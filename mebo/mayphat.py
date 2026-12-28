@@ -60,7 +60,7 @@ def mo(api, ui: Path):
                 f = (ui / "/".join(p[1:])).resolve()
             elif p[0] == "font" and (f := api.tep_font(p[1])):
                 goc, duoi = f.parent, (".ttf", ".otf")
-            elif p[0] == "du-an" and (goc := api.folder(p[1])):
+            elif p[0] == "du-an" and (goc := api.folder(p[1], True)):
                 duoi, f = CUA_DU_AN, (goc / "/".join(p[2:])).resolve()
             else:
                 return self._tra(404)

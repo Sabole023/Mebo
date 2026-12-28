@@ -7,6 +7,7 @@ from urllib.parse import urlsplit
 
 from .tep import doc_json, ghi_json
 
+DUOI_XOA = ".dang-xoa"  # folder đang xóa dở, không còn là dự án
 GIAI_DOAN = ["G0", "G1", "G2", "G3", "G4", "G5"]
 APP = "Project/Docs/app"
 MOI = {"giai_doan": "G0", "trang_thai": "moi", "session_id": None, "phien_giai_doan": None, "phien_model": None, "phien_may": None, "phien_luc": 0, "phien_dai": 0, "muc_duyet": 6, "luot_bat_dau": 0,

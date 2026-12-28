@@ -55,7 +55,7 @@ const VE = { phat: "M7 4.5v15l12.5-7.5z", dung: "M8.5 5v14M15.5 5v14", loa: "M4 
   to: "M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5", nho: "M9 4v5H4M20 9h-5V4M15 20v-5h5M4 15h5v5", ghi: "M4 5h16v11H10l-5 4v-4H4z", luu: "M5 4h11l3 3v13H5zM8 4v5h7V4M8 20v-6h8v6", vao: "M3 6h6l2 2h10v11H3zM12 11v5M9.500 13.500L12 16l2.500-2.500",
   lop: "M12 3l9 5l-9 5l-9-5zM4 12.500l8 4.500l8-4.500M4 16.500l8 4.500l8-4.500", nhac: "M9 18V6l10-2v12M9 18a2.500 2.500 0 1 1-5 0a2.500 2.500 0 0 1 5 0zM19 16a2.500 2.500 0 1 1-5 0a2.500 2.500 0 0 1 5 0z", ai: "M12 3l2.200 6.800L21 12l-6.800 2.200L12 21l-2.200-6.800L3 12l6.800-2.200z",
   mo: "M13 4h7v7M20 4l-9 9M18 14v6H4V6h6", folder: "M3 6h6l2 2h10v11H3z", but: "M4 20l1-4L16.500 4.500l3 3L8 19zM14 7l3 3", ve: "M9 14l-5-5l5-5M4 9h10a6 6 0 0 1 0 12h-3",
-  xuat: "M12 15V4M7.5 8.5L12 4l4.500 4.500M5 13v7h14v-7", copy: "M9 9h11v11H9zM5 15H4V4h11v1", lui: "M15 5l-7 7l7 7", moi: "M20 11a8 8 0 0 0-14.300-4L3.500 9.500M3.500 4.500v5h5M4 13a8 8 0 0 0 14.300 4l2.200-2.500M20.500 19.500v-5h-5" };
+  xuat: "M12 15V4M7.5 8.5L12 4l4.500 4.500M5 13v7h14v-7", rac: "M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13M10 11v5M14 11v5", copy: "M9 9h11v11H9zM5 15H4V4h11v1", lui: "M15 5l-7 7l7 7", moi: "M20 11a8 8 0 0 0-14.300-4L3.500 9.500M3.500 4.500v5h5M4 13a8 8 0 0 0 14.300 4l2.200-2.500M20.500 19.500v-5h-5" };
 const THICH = "M7 10v11H3V10zM9 21h8.5a2 2 0 0 0 2-1.6l1.4-7A2 2 0 0 0 18.9 10H14l.8-4.2A2.3 2.3 0 0 0 12.6 3L9 10z";
 const DANG = { G0: "Đang đọc brief", G1: "Đang phân loại source", G2: "Đang phân tích cảnh", G3: "Đang dựng", G4: "Đang chỉnh màu", G5: "Đang xuất video" };
 const XEM = { G0: "Xem lại kế hoạch", G1: "Xem lại phân loại", G2: "Xem phân tích", G3: "Xem bản dựng", G4: "Xem màu", G5: "Xem bản cuối" };
@@ -211,12 +211,37 @@ async function veDanhSach(moi = false) {
   if (!moi && xem.khoa === k) return;
   xem.khoa = k;
   const cho = d => ["cho_duyet", "loi", "tam_dung"].includes(d.trang_thai);
+  const so_ = k => ds.filter(LOC_DA[k][1]).length, hien = ds.filter(LOC_DA[locDa][1]), rac = locDa === "rac";
   thay($("#chinh"), h("div", { class: "giua" }, h("div", { class: "rong" },
     h("div", { class: "dau" }, h("h1", {}, "Dự án"), h("button", { type: "button", class: "chinh", onclick: trangMoi }, "Dự án mới")),
     loi && h("p", { class: "loi" }, loi),
     !loi && !ds.length && h("p", { class: "mo" }, "Chưa có dự án nào."),
-    h("div", { class: "bia-luoi" }, [...ds].sort((a, b) => (b.trong_app && cho(b)) - (a.trong_app && cho(a))).map(d => h("button", { type: "button", class: "bia", title: d.duong, onclick: () => moDuAn(d.ten) }, nen(h("div", { class: "anh" }, !d.anh && hinh(HINH.G3)), d.ten, d.anh),
-      h("span", { class: "nhan-tt" + (d.trong_app && cho(d) ? " cho" : "") }, d.trong_app ? TT[d.trang_thai] : "Tạo ngoài app"), h("b", {}, d.ten_goi), d.noi && h("small", {}, d.noi)))))));
+    ds.length > 0 && h("div", { class: "da-loc", role: "group", "aria-label": "Phân loại dự án" }, Object.entries(LOC_DA).map(([k, [chu]]) =>
+      h("button", { type: "button", "aria-pressed": String(k === locDa), onclick: () => { locDa = k; veDanhSach(true); } }, k === "rac" && hinh(VE.rac), h("span", {}, chu), h("b", { class: "so" }, String(so_(k)))))),
+    rac && hien.length > 0 && h("p", { class: "mo" }, "Dự án nằm đây 7 ngày rồi tự xóa.", hoi("Trước khi xóa, Mebo trả video gốc về chỗ cũ, trừ khi bạn đã chọn xóa cả video gốc. Không trả được thì Mebo giữ dự án lại và báo ở đây.", "Thùng rác")),
+    !loi && ds.length > 0 && !hien.length && h("p", { class: "mo" }, rac ? "Thùng rác trống." : "Không có dự án nào ở mục này."),
+    h("div", { class: "bia-luoi" }, [...hien].sort((a, b) => (b.trong_app && cho(b)) - (a.trong_app && cho(a))).map(rac ? theRac : d => h("div", { class: "bia-o" }, h("button", { type: "button", class: "bia", title: d.duong, onclick: () => moDuAn(d.ten) }, anhBia(d),
+      h("span", { class: "nhan-tt" + (d.trong_app && cho(d) ? " cho" : "") }, d.trong_app ? TT[d.trang_thai] : "Tạo ngoài app"), h("b", {}, d.ten_goi), d.noi && h("small", {}, d.noi)),
+      d.trong_app && d.trang_thai !== "dang_chay" && Object.assign(nut(hinh(VE.rac), () => xoaDuAn(d), "bia-xoa"), { title: "Xóa dự án", ariaLabel: `Xóa dự án ${d.ten_goi}` })))))));
+}
+let locDa = "tat";
+const LOC_DA = { tat: ["Tất cả", d => !d.rac], moi: ["Mới", d => !d.rac && d.trong_app && ["nhap", "moi"].includes(d.trang_thai)],
+  dang: ["Đang làm", d => !d.rac && d.trong_app && !["nhap", "moi", "xong"].includes(d.trang_thai)], xong: ["Đã xong", d => !d.rac && d.trong_app && d.trang_thai === "xong"], rac: ["Thùng rác", d => !!d.rac] };
+// Có ảnh bìa nét thì dùng, chưa có thì tạm lấy ảnh quét; dự án chưa có hình thì hiện logo
+const anhBia = d => nen(h("div", { class: "anh" + (d.bia ? " net" : "") }, !d.bia && !d.anh && h("img", { class: "bia-logo", src: "logo-toi.png", alt: "" })), d.ten, d.bia || d.anh);
+function theRac(d) {
+  return h("div", { class: "bia-o" }, h("div", { class: "bia rac", title: d.duong }, anhBia(d), h("span", { class: "nhan-tt" }, d.rac.loi ? "Chưa xóa được" : d.rac.con ? `Còn ${d.rac.con} ngày` : "Sắp xóa"), h("b", {}, d.ten_goi), d.rac.loi && h("small", { class: "loi", title: d.rac.loi }, d.rac.loi)),
+    h("div", { class: "hang-nut" }, nut("Khôi phục", async () => { if (await goi("lay_lai_du_an", { ten: d.ten }) !== undefined) { bao(`Đã khôi phục ${d.ten_goi}`); veDanhSach(true); } }), nut("Xóa ngay", () => xoaDuAn(d, true), "phang")));
+}
+async function xoaDuAn(d, han = false) {
+  const x = await goi("do_xoa", { ten: d.ten }); if (!x) return;
+  const ca = h("input", { type: "checkbox", checked: han && d.rac.ca_source });
+  const v = await hop(han ? `Xóa hẳn “${d.ten_goi}”?` : `Xóa “${d.ten_goi}”?`, h("div", { class: "luu-moc" },
+    h("p", {}, han ? "Bản dựng, video đã xuất và nhạc trong dự án sẽ mất hẳn, không lấy lại được." : "Dự án vào Thùng rác, lấy lại được trong 7 ngày. Sau đó bản dựng, video đã xuất và nhạc trong dự án sẽ mất hẳn."),
+    x.so > 0 && h("p", { class: "mo" }, `Có ${x.so} file gốc (${gb(x.dung_luong)}) trong dự án. Mebo sẽ trả về chỗ cũ trước khi xóa.`),
+    x.so > 0 && h("label", { class: "lc" }, ca, h("span", {}, "Xóa luôn cả video gốc"))), ["Hủy", null], [han ? "Xóa hẳn" : "Xóa", true, "chinh"]);
+  if (!v || await goi(han ? "xoa_han_du_an" : "xoa_du_an", { ten: d.ten, ca_source: ca.checked }) === undefined) return;
+  bao(han ? "Đã xóa hẳn" : "Đã chuyển vào Thùng rác"); veDanhSach(true);
 }
 
 // Nút Dự án trên thanh đầu: sang dự án khác mà không phải về danh sách
@@ -227,9 +252,9 @@ async function moChuyen() {
   const e = $("#chuyen"), n = $("#nut-du-an"); if (!e.hidden) return dongChuyen();
   const ds = await goi("danh_sach"); if (n.hidden) return;
   const di = f => () => { dongChuyen(); f(); }, nay = xem.trang === "du_an" ? xem.ten : null;
-  const gan = (ds || []).filter(d => d.trong_app && d.ten !== nay).sort((a, b) => b.luc - a.luc).slice(0, 5);
+  const gan = (ds || []).filter(d => d.trong_app && !d.rac && d.ten !== nay).sort((a, b) => b.luc - a.luc).slice(0, 5);
   thay(e, gan.length > 0 && h("small", { class: "mo" }, "Gần đây"),
-    gan.map(d => h("button", { type: "button", class: "cd-da", title: d.duong, onclick: di(() => moDuAn(d.ten)) }, nen(h("i", { class: "anh" }, !d.anh && hinh(HINH.G3)), d.ten, d.anh), h("span", {}, h("b", {}, d.ten_goi), h("small", { class: ["cho_duyet", "loi"].includes(d.trang_thai) ? "loi" : "mo" }, TT[d.trang_thai])))),
+    gan.map(d => h("button", { type: "button", class: "cd-da", title: d.duong, onclick: di(() => moDuAn(d.ten)) }, nen(h("i", { class: "anh" + (d.bia ? " net" : "") }, !d.bia && !d.anh && hinh(HINH.G3)), d.ten, d.bia || d.anh), h("span", {}, h("b", {}, d.ten_goi), h("small", { class: ["cho_duyet", "loi"].includes(d.trang_thai) ? "loi" : "mo" }, TT[d.trang_thai])))),
     h("div", { class: "cd-duoi" }, h("button", { type: "button", class: "chinh", onclick: di(trangMoi) }, "Dự án mới"), h("button", { type: "button", onclick: di(trangDau) }, "Tất cả dự án")));
   e.style.left = n.getBoundingClientRect().left + "px"; e.hidden = false; n.ariaExpanded = "true"; $("button", e).focus();
 }

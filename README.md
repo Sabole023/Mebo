@@ -49,6 +49,7 @@ Khi mở và mỗi 3 giờ, Mebo hỏi GitHub xem có bản phát hành mới kh
 
 - **Mỗi máy là riêng.** Dự án, source, cài đặt và hồ sơ nằm trên máy bạn. Mebo không có máy chủ, không tài khoản, không đồng bộ giữa các máy. Bản thân app chỉ ra mạng để hỏi số phiên bản, tải mã mới từ GitHub, tải phần bổ sung khi bạn đồng ý (GitHub, PyPI, Hugging Face), và hỏi xem link nghe nhạc được gợi ý dẫn tới đâu, còn mở được không; không gửi kèm gì về bạn. Đặt folder dự án trong OneDrive hay Google Drive thì chính dịch vụ đó sẽ đồng bộ.
 - **Sao lưu source trước.** Mebo di chuyển source vào dự án sau khi bạn duyệt bảng phân loại, và so dấu vân tay của source trước và sau mỗi lượt AI chạy.
+- **Xóa dự án có 7 ngày để đổi ý.** Trong Thùng rác, mọi file nằm yên tại chỗ. Hết hạn, Mebo trả video gốc về chỗ cũ rồi mới xóa; không trả được thì giữ dự án lại.
 - Ảnh trích từ video, kịch bản, lời chép từ clip và nội dung brief được gửi tới hãng AI bạn chọn.
 - Dùng Gemini: theo [điều khoản Antigravity](https://antigravity.google/terms/), Google có thể dùng nội dung bạn gửi để cải thiện sản phẩm, trừ khi bạn tắt chia sẻ dữ liệu trong Antigravity. Gemini API key loại miễn phí: có thể có người đọc. Đừng dùng với hình người thật.
 - Mebo không nhận, không đọc, không lưu mật khẩu hay API key. Bạn đăng nhập trong CLI của hãng, và đăng xuất bằng một nút trong **Cài đặt**.

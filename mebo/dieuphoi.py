@@ -200,6 +200,28 @@ class DieuPhoi:
                 "Làm phần chuẩn bị của Giai đoạn 0 (đọc file bắt buộc, ghi kho-tang-ap-dung.md, chạy kiem_kho_tang.py G0) mà không dừng lại." + nhanh + " " + self._giao(t))
         self._giao_moi(du_an, t, nhan)
 
+    def chon_lai_duoc(self, du_an: Path, t: dict) -> bool:
+        return t["trang_thai"] not in ("nhap", "dang_chay") and t["giai_doan"] <= "G2" and not any((Path(du_an) / "Export/Preview").glob("*.mp4"))
+
+    def chon_lai_source(self, du_an: Path) -> None:
+        """Đã xác nhận mà muốn đổi source: trả file về chỗ cũ, rồi dự án trở lại lúc đang soạn. Bài AI làm trên source cũ được cất riêng."""
+        du_an = Path(du_an)
+        with self._mot_minh():
+            t = trangthai.doc(du_an)
+            if not self.chon_lai_duoc(du_an, t):
+                raise LoiDieuPhoi("Chỉ đổi được source khi AI đang nghỉ và phim chưa dựng. Phim đã dựng thì tạo dự án mới")
+            self._thoi_quet(du_an)
+            if any(Path(den).exists() for _, den in source._nhat_ky(du_an)):
+                source.dua_ve(du_an, self.cd["skill"])
+            docs = du_an / "Project/Docs"
+            cat = du_an / APP / f"truoc-doi-source-{datetime.now():%Y%m%d-%H%M%S}"
+            for f in ("bang.csv", "dan-y.md", "cau-chuyen.md", "kiem-source.md", "app/cho-duyet.json", "app/tiep-noi.md", "app/canh-phim.json", "app/canh-phim-cu.json", "app/ho-so-da-gui.json"):
+                if (docs / f).exists():
+                    cat.mkdir(exist_ok=True)
+                    os.replace(docs / f, cat / Path(f).name)
+            trangthai.ghi(du_an, {**trangthai.MOI, "muc_duyet": t["muc_duyet"], "trang_thai": "nhap"})
+        self._khi_doi()
+
     def _phan_vua_sua(self, du_an: Path) -> str:
         f, b = Path(du_an) / DA_GUI, self.brief(du_an)
         try:

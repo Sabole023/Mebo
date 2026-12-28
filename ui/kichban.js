@@ -171,13 +171,13 @@ function veKbGiua() {
 function veTabSource() {
   const n = nhanhKb(), g = $("#kb-giua"), src = HS.b.source, d = HS.dem, soan = dangSoan(), loi = loiSource(), nhom = !coKb() && n.kq?.nhom;
   if (!src.length) return thay(g, h("div", { class: "kb-tha", id: "tha" }, hinh(VE.vao), h("h1", {}, "Thả source vào đây"), h("p", { class: "mo" }, "Video và âm thanh. Phải có source mới dựng được phim"), soan && h("div", { class: "hang" }, nutThemSource("chinh"))));
-  const tin = !soan ? "Source đã chốt khi xác nhận." : !d ? "Đang đếm file..." : d.khong_thay.length ? "Không thấy: " + d.khong_thay.join(", ") : !d.du_cho ? `Ổ chứa dự án chỉ còn ${gb(d.trong)}` : loi || `${d.so_file} file, ${gb(d.dung_luong)}` + (d.anh ? `. Có ${d.anh} ảnh, Mebo chưa dùng được ảnh` : "");
+  const tin = !soan ? "Source đã chốt khi xác nhận." + (D.chon_lai_duoc ? "" : D.trang_thai === "dang_chay" ? " Tạm dừng AI để chọn lại." : " Phim đã dựng thì tạo dự án mới để đổi source.") : !d ? "Đang đếm file..." : d.khong_thay.length ? "Không thấy: " + d.khong_thay.join(", ") : !d.du_cho ? `Ổ chứa dự án chỉ còn ${gb(d.trong)}` : loi || `${d.so_file} file, ${gb(d.dung_luong)}` + (d.anh ? `. Có ${d.anh} ảnh, Mebo chưa dùng được ảnh` : "");
   const luu = h("label", { class: "lc" }, h("input", { type: "checkbox", checked: !!HS.b.da_sao_luu, disabled: !soan, onchange: e => { luu.classList.toggle("can", !e.target.checked); datHS({ da_sao_luu: e.target.checked }); } }), h("span", {}, "Tôi đã sao lưu source"),
     hoi("Mebo di chuyển source vào folder dự án sau khi bạn duyệt Phân loại. Nên có một bản sao ở ổ khác.", "Vì sao cần sao lưu"));
   luu.classList.toggle("can", soan && !HS.b.da_sao_luu);
   thay(g, h("div", { class: "kb-giay" }, h("div", { class: "kb-nguon" }, soan && h("div", { class: "tha", id: "tha" }, h("span", {}, "Thả thêm vào đây"), nutThemSource("")),
-    h("ul", { class: "ds-file" }, src.map(p => h("li", {}, h("span", {}, p), soan && (src.length > 1 || !D) && nut("Bỏ", () => { datHS({ source: src.filter(x => x !== p) }); demSource(); }, "phang")))),
-    h("p", { class: loi ? "loi" : "mo" }, tin, soan && d && !loi && hoi(d.cung_o ? "Source cùng ổ với dự án nên di chuyển ngay, không tốn thêm chỗ." : `Source ở ổ khác: Mebo chép sang, so khớp từng file rồi mới xóa bản cũ. Ổ đích còn ${gb(d.trong)}.`, "Cách di chuyển")), luu,
+    h("ul", { class: "ds-file" }, src.map(p => h("li", {}, h("span", {}, p), soan && nut("Đổi", () => doiSource(p), "phang"), soan && (src.length > 1 || !D) && nut("Bỏ", () => { datHS({ source: src.filter(x => x !== p) }); demSource(); }, "phang")))),
+    h("p", { class: loi ? "loi" : "mo" }, tin, soan && d && !loi && hoi(d.cung_o ? "Source cùng ổ với dự án nên di chuyển ngay, không tốn thêm chỗ." : `Source ở ổ khác: Mebo chép sang, so khớp từng file rồi mới xóa bản cũ. Ổ đích còn ${gb(d.trong)}.`, "Cách di chuyển")), !soan && D.chon_lai_duoc && h("div", { class: "hang-nut" }, nut("Chọn lại source", chonLaiSource)), luu,
     nhom?.length > 0 && h("ol", { class: "kb-ds kb-nhom" }, nhom.map(c => h("li", {}, h("span", {}), h("div", {}, h("b", {}, c.ten), h("small", { class: "mo" }, `${c.clip.length} clip`)), anhClip(c.clip))))),
   h("div", { class: "kb-chan" }, n.tt !== "dang" && h("span", { class: "mo" }, coKb() ? "" : n.cu && nhom?.length ? "Kết quả cũ, nên xem lại" : "Chưa có kịch bản nên AI tự nghĩ phim, bạn duyệt dàn ý ở tab Phân tích"), h("span", { class: "kb-day" }), n.tt !== "dang" && soan && hoi(GUI_AI, "AI xem gì"),
     coKb() && n.tt !== "dang" && !n.loi ? soan && nut("So với kịch bản", () => docNhanh(true), "kb-so") : nutDoc(nhom?.length ? "Xem lại" : "Xem nhanh source"))));
@@ -201,6 +201,16 @@ async function napKichBan(files) {
   if (y.length) hop(`Đã mở ${so} file`, h("ul", { class: "luu-moc" }, y.map(x => h("li", {}, x))), ["Đã hiểu", null, "chinh"]); else bao(so > 1 ? `Đã mở ${so} file` : `Đã mở ${tenFile(ds[0])}`);
 }
 const nutThemSource = lop => [nut("Chọn folder", async () => { const f = await goi("chon_folder"); if (f?.length) themSource(f); }, lop), nut("Chọn file", async () => { const f = await goi("chon_file"); if (f?.length) themSource(f); })];
+async function doiSource(cu) { // giữ đúng chỗ trong danh sách, chọn được folder hoặc file
+  const v = await hop("Đổi source", h("p", { class: "mo" }, tenFile(cu)), ["Hủy", null], ["Chọn file", "chon_file"], ["Chọn folder", "chon_folder", "chinh"]);
+  const f = v && await goi(v); if (!f?.length || !dangSoan()) return;
+  datHS({ source: [...new Set(HS.b.source.flatMap(x => x === cu ? f : [x]))], da_sao_luu: null }); demSource();
+}
+async function chonLaiSource() {
+  const ten = D.ten;
+  if (!await hop("Chọn lại source?", h("p", {}, (D.da_di_chuyen ? "Video gốc trở về chỗ cũ, rồi dự án quay lại bước soạn. " : "Dự án quay lại bước soạn. ") + "Kịch bản và brief vẫn còn. AI sẽ phân loại lại từ đầu với source mới."), ["Hủy", null], ["Chọn lại", true, "chinh"])) return;
+  if (await goi("chon_lai_source", { ten }) !== undefined) { await moDuAn(ten); sangTab("source"); }
+}
 function themSource(f) { if (!dangSoan()) return bao("Source đã chốt khi xác nhận", true); datHS({ source: [...new Set([...HS.b.source, ...f])] }); demSource(); }
 async function demSource() {
   const src = JSON.stringify(HS.b.source); HS.dem = null; if (!HS.b.source.length) return;

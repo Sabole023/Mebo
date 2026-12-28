@@ -113,6 +113,8 @@ def di_chuyen(du_an: Path, skill: Path, khai: list[str]) -> int:
 def dua_ve(du_an: Path, skill: Path) -> int:
     T, du_an, viec = nap(skill), Path(du_an).resolve(), []
     for tu, den in ((Path(a), Path(b)) for a, b in _nhat_ky(du_an)):
+        if not den.resolve().is_relative_to(du_an):  # folder dự án được chép hay đổi tên bằng tay
+            raise LoiSource(f"Sổ di chuyển trỏ tới dự án khác, không đụng vào: {den}")
         if den.exists() and tu.exists():
             raise LoiSource(f"Chỗ cũ đã có file khác, không ghi đè: {tu}")
         if den.exists():

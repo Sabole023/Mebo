@@ -1,5 +1,10 @@
 # Có gì mới
 
+## 0.18.0
+- Màn Dự án có mục Mới, Đang làm, Đã xong và Thùng rác. Ảnh bìa nét hơn, dự án chưa có hình thì hiện logo Mebo
+- Xóa dự án: vào Thùng rác 7 ngày, khôi phục được. Trước khi xóa hẳn, Mebo trả video gốc về chỗ cũ, trừ khi bạn chọn xóa luôn
+- Đổi được source sau khi đã chọn, kể cả khi đã xác nhận mà phim chưa dựng
+
 ## 0.17.0
 - Có nút Đăng xuất cho Claude và Gemini trong Cài đặt, để đổi sang tài khoản khác
 - Gemini nhận sẵn phần kho tàng hợp với kịch bản của từng phim, không phải tự đọc hết. Có 15 preset thể loại làm nền
