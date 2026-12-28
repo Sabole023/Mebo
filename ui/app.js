@@ -408,8 +408,11 @@ async function trangCaiDat() {
   const veTk = d => { const x = d.filter(x => x.viec).at(-1), [cc, ten] = TEN_AI[CH.cd.bo_may]; o_tk.hidden = !x; if (!x) return;
     const doi = !x.dat && x.viec === "dang_nhap" && Date.now() < cho;
     thay(tk, h("div", { class: "bs-hang" }, h("div", {}, h("b", {}, x.viec === "tai" ? cc : ten), h("small", { class: "mo", role: "status" }, x.dat ? "Đã đăng nhập" : x.viec === "tai" ? `Cần cài để dùng ${ten}` : doi ? "Đăng nhập trong cửa sổ vừa mở" : "Chưa đăng nhập")),
-      h("div", { class: "hang-nut" }, !x.dat && (x.viec === "tai" ? nut("Mở trang tải", () => { cho = Date.now() + 900000; henKiem(); goi("mo_link", { url: x.link }); })
+      h("div", { class: "hang-nut" }, x.dat && x.viec === "dang_nhap" && nut("Đăng xuất", dangXuat), !x.dat && (x.viec === "tai" ? nut("Mở trang tải", () => { cho = Date.now() + 900000; henKiem(); goi("mo_link", { url: x.link }); })
         : nut(doi ? "Mở lại" : "Đăng nhập", async () => { if (await goi("dang_nhap_ai") === undefined) return; cho = Date.now() + 300000; kiem(); }, "chinh")), nutTimAI(daTim))), x.viec === "tai" && !x.dat && nhacApp(thay_), chiCach(x), x.viec === "tai" && !x.dat && tinTim(thay_, daTim)); };
+  const dangXuat = async () => { const [cc, ten] = TEN_AI[CH.cd.bo_may];
+    if (!await hop(`Đăng xuất ${ten}?`, h("p", {}, `${cc} trên cả máy này sẽ đăng xuất, kể cả khi bạn dùng nó ngoài Mebo. Dự án vẫn còn nguyên. Muốn dựng tiếp thì đăng nhập lại, tài khoản khác cũng được.`), ["Hủy", null], ["Đăng xuất", true, "chinh"])) return;
+    cho = 0; lan++; if (await goi("dang_xuat_ai") !== undefined) bao(`Đã đăng xuất ${ten}`); await kiem(); };
   let dem = 0;
   const henKiem = () => { clearTimeout(dem); if (Date.now() < cho && kq.isConnected) dem = setTimeout(kiem, 3000); };
   const kiem = async () => { const n = ++lan, d = await goi("kiem_tra_may"); if (n !== lan) return; if (!d) return thay(kq);

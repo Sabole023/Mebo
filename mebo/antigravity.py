@@ -236,6 +236,11 @@ def lenh_dang_nhap(cd: dict) -> list[str] | None:
     return [p, "login"] if p else None
 
 
+def lenh_dang_xuat(cd: dict) -> list[str] | None:
+    p = duong(cd)
+    return [p, "logout"] if p else None
+
+
 def da_dang_nhap(cd: dict) -> bool:
     try:
         r = subprocess.run([duong(cd) or "agy", "login", "--status"], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,

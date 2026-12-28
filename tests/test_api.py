@@ -82,6 +82,37 @@ class TestCaiDat(Nen):
         self.assertEqual(mo.call_args.args[0], ["C:/a b/claude.exe"])
         self.assertEqual(mo.call_args.kwargs["cwd"], Path.home())  # không mở Claude Code trong folder của app
 
+    @mock.patch("mebo.antigravity._hoi", return_value="")
+    def test_dang_xuat(self, _):
+        for ai, ham, lenh in (("claude", "mebo.claude_code.duong_claude", ["C:/a b/x.exe", "auth", "logout"]), ("antigravity", "mebo.antigravity.duong", ["C:/a b/x.exe", "logout"])):
+            self.api.goi("dat_ai", {"v": ai})
+            mo_dun = ham.rsplit(".", 1)[0]
+            with mock.patch(ham, return_value=None):
+                self.assertIn("Chưa cài", self.api.goi("dang_xuat_ai", {})["loi"])
+            for con, ma, chu in ((False, 0, None), (False, 1, None), (True, 0, "API key"), (True, 1, "chưa đăng xuất được")):
+                self.api.dp.han_muc, self.api._dn_ai = {"a": {"utilization": .5}}, mock.Mock()
+                with mock.patch(ham, return_value="C:/a b/x.exe"), mock.patch("mebo.api.subprocess.run") as chay, \
+                        mock.patch(f"{mo_dun}.kiem", return_value=[{"dat": True, "viec": "tai"}, {"dat": con, "viec": "dang_nhap"}]):
+                    chay.return_value.returncode = ma
+                    r = self.api.goi("dang_xuat_ai", {})
+                self.assertEqual((chay.call_args.args[0], chay.call_args.kwargs["cwd"]), (lenh, Path.home()))
+                self.assertEqual(r["ok"], not con, (ai, con, ma))
+                if chu:
+                    self.assertIn(chu.lower(), r["loi"].lower())
+                else:
+                    self.assertEqual((self.api.dp.han_muc, self.api._dn_ai), ({}, None))  # đăng nhập lại phải mở được cửa sổ mới
+
+    def test_ai_dang_chay_thi_khong_dang_xuat(self):
+        with mock.patch("mebo.claude_code.duong_claude", return_value="x"), mock.patch("mebo.api.subprocess.run") as chay:
+            self.api.dp.dang_chay = self.t
+            r = self.api.goi("dang_xuat_ai", {})
+            self.api.dp.dang_chay = None
+        self.assertFalse(r["ok"] or chay.called)
+
+    def test_dang_xuat_bi_treo(self):
+        with mock.patch("mebo.claude_code.duong_claude", return_value="x"), mock.patch("mebo.api.subprocess.run", side_effect=subprocess.TimeoutExpired("x", 1)):
+            self.assertIn("Không đăng xuất được", self.api.goi("dang_xuat_ai", {})["loi"])
+
     def test_kiem_ai(self):
         self.api.dp._gia = False
         for kiem, mong in (([{"ten": "Claude Code", "dat": False, "viec": "tai", "link": "L", "lenh": "C"}], {"san": False, "viec": "tai", "link": "L", "lenh": "C"}),

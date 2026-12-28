@@ -51,7 +51,7 @@ Khi mở và mỗi 3 giờ, Mebo hỏi GitHub xem có bản phát hành mới kh
 - **Sao lưu source trước.** Mebo di chuyển source vào dự án sau khi bạn duyệt bảng phân loại, và so dấu vân tay của source trước và sau mỗi lượt AI chạy.
 - Ảnh trích từ video, kịch bản, lời chép từ clip và nội dung brief được gửi tới hãng AI bạn chọn.
 - Dùng Gemini: theo [điều khoản Antigravity](https://antigravity.google/terms/), Google có thể dùng nội dung bạn gửi để cải thiện sản phẩm, trừ khi bạn tắt chia sẻ dữ liệu trong Antigravity. Gemini API key loại miễn phí: có thể có người đọc. Đừng dùng với hình người thật.
-- Mebo không nhận, không đọc, không lưu mật khẩu hay API key. Bạn đăng nhập trong CLI của hãng.
+- Mebo không nhận, không đọc, không lưu mật khẩu hay API key. Bạn đăng nhập trong CLI của hãng, và đăng xuất bằng một nút trong **Cài đặt**.
 
 ## Tốn bao nhiêu
 

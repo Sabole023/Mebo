@@ -14,7 +14,7 @@ from .tep import doc_json, ghi_json
 HAM = {"cau_hinh", "danh_sach", "du_an", "kiem_brief", "dem_source", "tao", "chay", "tam_dung", "tra_loi", "hoi",
        "them_nhac", "dung_nhac", "goi_y_lai", "chua_hop", "chon_phuong_an", "khong_nhac", "lam_lai_nhac",
        "duyet_source", "dua_ve", "them_ghi_chu", "xoa_ghi_chu", "gui_ghi_chu", "doc_chu", "hien_file",
-       "chon_file", "chon_folder", "kiem_tra_may", "tim_ai", "chi_cho_ai", "ban_moi", "cap_nhat", "tin_ban", "da_xem_ban", "mo_lai", "mo_link", "luu", "cac_moc", "ve_moc", "do_chep", "chep", "huy_chep", "do_xuat", "xuat", "mo_xuat", "luu_cai_dat", "dat_ai", "dang_nhap_ai", "kiem_ai", "dat_bo_cuc", "dat_xem_kho", "chon", "xem_clip", "anh_lon", "song_kho", "tien_do", "mau_canh", "song", "cho_doi", "toan_man_hinh", "dong_app"}
+       "chon_file", "chon_folder", "kiem_tra_may", "dang_xuat_ai", "tim_ai", "chi_cho_ai", "ban_moi", "cap_nhat", "tin_ban", "da_xem_ban", "mo_lai", "mo_link", "luu", "cac_moc", "ve_moc", "do_chep", "chep", "huy_chep", "do_xuat", "xuat", "mo_xuat", "luu_cai_dat", "dat_ai", "dang_nhap_ai", "kiem_ai", "dat_bo_cuc", "dat_xem_kho", "chon", "xem_clip", "anh_lon", "song_kho", "tien_do", "mau_canh", "song", "cho_doi", "toan_man_hinh", "dong_app"}
 HAM |= {"nhap", "luu_nhap", "tao_nhap", "sua_ho_so", "mo_kich_ban", "doc_nhanh", "huy_doc_nhanh", "xac_nhan", "cac_font", "huy_tin", "sua_tin", "xep_canh", "luu_phu_de",
         "bo_sung", "tai_bo_sung", "huy_bo_sung", "go_bo_sung"}
 GOC = Path(__file__).resolve().parent.parent
@@ -471,6 +471,23 @@ class Api:
             self._dn_ai = subprocess.Popen(lenh, creationflags=subprocess.CREATE_NEW_CONSOLE, cwd=Path.home())
         except OSError as e:
             raise LoiApi(f"Không mở được {bm.TEN}: {e}") from None
+
+    def dang_xuat_ai(self):
+        """Gọi lệnh đăng xuất của chính hãng rồi hỏi lại, để không báo xong khi tài khoản vẫn còn."""
+        self._ranh()
+        bm = bo_may.chon(self.cd)
+        lenh = bm.lenh_dang_xuat(self.cd)
+        if not lenh:
+            raise LoiApi(f"Chưa cài {bm.TEN}")
+        with self.dp._mot_minh():
+            try:
+                r = subprocess.run(lenh, stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=60, creationflags=subprocess.CREATE_NO_WINDOW, cwd=Path.home())
+            except (OSError, subprocess.TimeoutExpired) as e:
+                raise LoiApi(f"Không đăng xuất được {bm.TEN}: {e}") from None
+            if bm.kiem(self.cd)[-1]["dat"]:
+                raise LoiApi(f"{bm.TEN} chưa đăng xuất được. Thử lại sau ít phút" if r.returncode else f"{bm.TEN} vẫn dùng được vì máy này có API key. Muốn ngắt hẳn thì gỡ API key khỏi biến môi trường của Windows")
+        self.dp.han_muc, self._dn_ai = {}, None
+        self._doi()
 
     def ban_moi(self) -> str | None:
         return capnhat.ban_moi(GOC)

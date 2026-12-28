@@ -117,6 +117,11 @@ def lenh_dang_nhap(cd: dict) -> list[str] | None:
     return [p] if p else None
 
 
+def lenh_dang_xuat(cd: dict) -> list[str] | None:
+    p = duong_claude(cd)
+    return [p, "auth", "logout"] if p else None
+
+
 def tim(cd: dict) -> dict:
     p = duong_claude(cd)
     return {"co": p if chay_duoc(p) else None, "app": False, "noi": [str(Path.home() / ".local/bin/claude.exe"), "PATH của Windows"]}
