@@ -90,6 +90,19 @@ class TestCaiDat(Nen):
             with mock.patch("mebo.claude_code.kiem", return_value=kiem), mock.patch.object(self.api.dp, "xem_han"):
                 self.assertEqual(self.api.goi("kiem_ai", {})["du_lieu"], mong)
 
+    def test_tim_va_chi_cho_ai(self):
+        self.api.goi("dat_ai", {"v": "antigravity"})
+        with mock.patch("mebo.antigravity.tim", return_value={"co": None, "app": True, "noi": ["A"]}):
+            self.assertEqual(self.api.goi("tim_ai", {})["du_lieu"], {"co": None, "app": True, "noi": ["A"]})
+        with tempfile.TemporaryDirectory() as t:
+            sai, dung = Path(t) / "Antigravity.exe", Path(t) / "agy.exe"
+            sai.write_bytes(b"x")
+            dung.write_bytes(b"x")
+            self.assertIn("agy.exe", self.api.goi("chi_cho_ai", {"duong": str(sai)})["loi"])
+            self.assertFalse(self.api.goi("chi_cho_ai", {"duong": str(Path(t) / "mat/agy.exe")})["ok"])
+            self.assertTrue(self.api.goi("chi_cho_ai", {"duong": str(dung)})["ok"])
+            self.assertEqual(self.api.cd["agy"], str(dung))
+
     def test_claude_co_viec_can_lam(self):
         from mebo import claude_code
         with mock.patch("mebo.claude_code.duong_claude", return_value=None):

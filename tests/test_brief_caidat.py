@@ -1,3 +1,4 @@
+import sys
 import json
 import tempfile
 import unittest
@@ -96,8 +97,11 @@ class CaiDat(unittest.TestCase):
         self.assertEqual(json.loads(self.f.read_text(encoding="utf-8")), {"goc": "D:/Phim Huế"})
 
     def test_kiem_tra_bao_thieu(self):
-        kq = claude_code.kiem({**caidat.doc(self.f), "claude": str(self.d / "khong-co.exe")})
-        self.assertFalse(next(x for x in kq if x["ten"] == "Claude Code")["dat"])
+        cd = {**caidat.doc(self.f), "claude": str(self.d / "khong-co.exe")}
+        with mock.patch("mebo.caidat.tim_claude", return_value=None):
+            self.assertFalse(claude_code.kiem(cd)[0]["dat"])
+        with mock.patch("mebo.caidat.tim_claude", return_value=sys.executable):  # đường dẫn cũ đã hỏng thì dùng bản tìm thấy
+            self.assertEqual(caidat.duong_claude(cd), sys.executable)
 
     def test_tim_claude_chon_ban_moi_nhat(self):
         for b in ("2.1.99", "2.1.358"):

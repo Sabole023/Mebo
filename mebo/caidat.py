@@ -101,9 +101,18 @@ def ghi(path: Path, d: dict) -> None:
     ghi_json(path, d)
 
 
+def tim_lenh(ten: str) -> str | None:
+    """Trong PATH lúc Mebo mở, rồi PATH Windows đang lưu: phần mềm cài khi Mebo đang mở chỉ có ở chỗ sau."""
+    return shutil.which(ten) or shutil.which(ten, path=os.path.expandvars(_duong_windows()) or os.devnull)
+
+
+def chay_duoc(p: str | None) -> bool:
+    return bool(p and shutil.which(p))
+
+
 def tim_claude(local: Path | None = None) -> str | None:
     """Bản cài riêng trong PATH, nếu không thì bản mới nhất đi kèm app Claude desktop."""
-    if local is None and (p := shutil.which("claude")):
+    if local is None and (p := tim_lenh("claude")):
         return p
     if local is None and (moi := Path.home() / ".local/bin/claude.exe").is_file():  # vừa cài, app chưa thấy PATH mới
         return str(moi)
@@ -114,7 +123,8 @@ def tim_claude(local: Path | None = None) -> str | None:
 
 
 def duong_claude(d: dict) -> str | None:
-    return d.get("claude") or tim_claude()
+    p = d.get("claude")
+    return p if chay_duoc(p) else tim_claude() or p  # đường dẫn cũ không được che mất bản vừa cài
 
 
 def kiem_tra(d: dict) -> list[dict]:

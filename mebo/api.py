@@ -14,7 +14,7 @@ from .tep import doc_json, ghi_json
 HAM = {"cau_hinh", "danh_sach", "du_an", "kiem_brief", "dem_source", "tao", "chay", "tam_dung", "tra_loi", "hoi",
        "them_nhac", "dung_nhac", "goi_y_lai", "chua_hop", "chon_phuong_an", "khong_nhac", "lam_lai_nhac",
        "duyet_source", "dua_ve", "them_ghi_chu", "xoa_ghi_chu", "gui_ghi_chu", "doc_chu", "hien_file",
-       "chon_file", "chon_folder", "kiem_tra_may", "ban_moi", "cap_nhat", "tin_ban", "da_xem_ban", "mo_lai", "mo_link", "luu", "cac_moc", "ve_moc", "do_chep", "chep", "huy_chep", "do_xuat", "xuat", "mo_xuat", "luu_cai_dat", "dat_ai", "dang_nhap_ai", "kiem_ai", "dat_bo_cuc", "dat_xem_kho", "chon", "xem_clip", "anh_lon", "song_kho", "tien_do", "mau_canh", "song", "cho_doi", "toan_man_hinh", "dong_app"}
+       "chon_file", "chon_folder", "kiem_tra_may", "tim_ai", "chi_cho_ai", "ban_moi", "cap_nhat", "tin_ban", "da_xem_ban", "mo_lai", "mo_link", "luu", "cac_moc", "ve_moc", "do_chep", "chep", "huy_chep", "do_xuat", "xuat", "mo_xuat", "luu_cai_dat", "dat_ai", "dang_nhap_ai", "kiem_ai", "dat_bo_cuc", "dat_xem_kho", "chon", "xem_clip", "anh_lon", "song_kho", "tien_do", "mau_canh", "song", "cho_doi", "toan_man_hinh", "dong_app"}
 HAM |= {"nhap", "luu_nhap", "tao_nhap", "sua_ho_so", "mo_kich_ban", "doc_nhanh", "huy_doc_nhanh", "xac_nhan", "cac_font", "huy_tin", "sua_tin", "xep_canh", "luu_phu_de",
         "bo_sung", "tai_bo_sung", "huy_bo_sung", "go_bo_sung"}
 GOC = Path(__file__).resolve().parent.parent
@@ -444,6 +444,20 @@ class Api:
         if not x and not self.dp.han_muc:
             self.dp.xem_han()
         return {"san": not x, "viec": x["viec"] if x else "", "link": x.get("link", "") if x else "", "lenh": x.get("lenh", "") if x else ""}
+
+    def tim_ai(self) -> dict:
+        return bo_may.chon(self.cd).tim(self.cd)
+
+    def chi_cho_ai(self, duong: str):
+        """Người dùng tự chỉ file CLI khi Mebo tìm không ra."""
+        self._ranh()
+        bm = bo_may.chon(self.cd)
+        if Path(duong).name.lower() != bm.LENH or not Path(duong).is_file():
+            raise LoiApi(f"Hãy chọn đúng file {bm.LENH}")
+        moi = {**self.cd, bm.O: str(duong)}
+        caidat.ghi(self._f, moi)
+        self.cd = moi
+        self._noi_dp()
 
     def dang_nhap_ai(self):
         """Mở trình đăng nhập của hãng trong cửa sổ riêng, chỉ khi người dùng bấm."""

@@ -686,6 +686,9 @@ dialog .tep { width: min(700px, 80vw); margin-top: 0; }
 #bo-sung { display: grid; gap: 8px; }
 .bs-hang { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 58px; padding: 7px 8px 7px 14px; background: var(--mat); border-radius: 10px; }
 .bs-hang :is(b, small) { display: block; }
+.hang-nut { display: flex; align-items: center; gap: 8px; flex: none; }
+.ai-nhac { margin: 10px 0 0; padding: 10px 14px; border-radius: 10px; background: var(--do-toi); font-size: 14px; line-height: 1.5; overflow-wrap: anywhere; }
+.ai-cho { display: grid; gap: 6px; justify-items: start; background: var(--mat); }
 ol.cach { list-style: decimal; margin: 0; padding: 0 8px 0 34px; display: grid; gap: 7px; font-size: 14px; line-height: 1.45; color: var(--mo); }
 ol.cach > li { display: list-item; margin: 0; padding: 0; background: none; border-radius: 0; box-shadow: none; }
 .cach b { color: var(--chu); }

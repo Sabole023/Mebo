@@ -10,11 +10,11 @@ from pathlib import Path
 from typing import Callable
 
 from . import nhom
-from .caidat import duong_claude
+from .caidat import chay_duoc, duong_claude
 
 # Đủ cho quy trình, chốt sau lượt thử ngày 27/12/2026. Cho chạy python là quyền rộng,
 # nên source còn được kiểm dấu vân tay trước và sau mỗi lượt (dieuphoi.py).
-TEN, GOI = "Claude Code", "Claude"
+TEN, GOI, LENH, O = "Claude Code", "Claude", "claude.exe", "claude"
 TAI = "https://code.claude.com/docs/en/setup"
 LENH_CAI = "irm https://claude.ai/install.ps1 | iex"  # chép nguyên từ trang trên, tab Windows PowerShell
 CONG_CU = "Skill,Read,Glob,Grep,Edit,Write,PowerShell,WebSearch"
@@ -112,6 +112,11 @@ def lenh_dang_nhap(cd: dict) -> list[str] | None:
     """Mở chính Claude Code: người dùng tự chọn loại tài khoản trong đó, Mebo không thấy và không giữ gì."""
     p = duong_claude(cd)
     return [p] if p else None
+
+
+def tim(cd: dict) -> dict:
+    p = duong_claude(cd)
+    return {"co": p if chay_duoc(p) else None, "app": False, "noi": [str(Path.home() / ".local/bin/claude.exe"), "PATH của Windows"]}
 
 
 def kiem(cd: dict) -> list[dict]:

@@ -10,9 +10,10 @@ import subprocess
 import time
 from pathlib import Path
 
+from .caidat import chay_duoc, tim_lenh
 from .claude_code import _AN, NANG
 
-TEN, GOI = "Antigravity CLI", "Antigravity"
+TEN, GOI, LENH, O = "Antigravity CLI", "Antigravity", "agy.exe", "agy"
 TAI = "https://antigravity.google/docs/getting-started/?tab=cli"
 LENH_CAI = "irm https://antigravity.google/cli/install.ps1 | iex"  # chép nguyên từ trang trên, tab Windows (PowerShell)
 CAI_DAT = Path.home() / ".gemini/antigravity-cli/settings.json"
@@ -24,10 +25,27 @@ LAM_TIEP_KHI_CHAN = 3  # chạy ngầm mà bị chặn một lệnh thì agy k�
 
 
 def duong(cd: dict) -> str | None:
-    if p := cd.get("agy") or shutil.which("agy"):
+    p = cd.get("agy")
+    if chay_duoc(p) and not _la_app(p):  # đường dẫn cũ, hoặc chỉ nhầm vào app, không được che mất bản vừa cài
         return p
-    mac_dinh = Path(os.environ.get("LOCALAPPDATA", "")) / "agy/bin/agy.exe"  # trình cài không phải lúc nào cũng thêm vào PATH
-    return str(mac_dinh) if mac_dinh.is_file() else None
+    if x := tim_lenh("agy"):
+        return x
+    return str(_mac_dinh()) if _mac_dinh().is_file() else None if _la_app(p or "") else p or None
+
+
+def _mac_dinh() -> Path:
+    """Chỗ trình cài của Google đặt file; nó không phải lúc nào cũng thêm vào PATH."""
+    return Path(os.environ.get("LOCALAPPDATA", "")) / "agy/bin/agy.exe"
+
+
+def _la_app(p: str) -> bool:
+    return Path(p).stem.lower() == "antigravity"
+
+
+def tim(cd: dict) -> dict:
+    """Chỉ nhìn file nên trả lời ngay. app: máy có app Antigravity, thứ hay bị nhầm với CLI."""
+    p, goc = duong(cd), os.environ.get("LOCALAPPDATA", "")
+    return {"co": p if chay_duoc(p) else None, "app": (Path(goc) / "Programs/antigravity/Antigravity.exe").is_file(), "noi": [str(_mac_dinh()), "PATH của Windows"]}
 
 
 def _hoi(cd: dict, *ts: str) -> str:
@@ -211,14 +229,14 @@ def lenh_dang_nhap(cd: dict) -> list[str] | None:
 def da_dang_nhap(cd: dict) -> bool:
     try:
         r = subprocess.run([duong(cd) or "agy", "login", "--status"], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
-                           timeout=20, stdin=subprocess.DEVNULL, creationflags=_AN)
-    except (OSError, subprocess.TimeoutExpired):
+                           timeout=60, stdin=subprocess.DEVNULL, creationflags=_AN)
+    except (OSError, subprocess.TimeoutExpired):  # lần chạy đầu Windows quét file mới nên có thể rất lâu; lần hỏi sau sẽ nhanh
         return False
     return r.returncode == 0 or bool(han_muc(cd))  # dùng API key thì không có phiên Google
 
 
 def kiem(cd: dict) -> list[dict]:
-    p = shutil.which(duong(cd) or "agy")
+    p = tim(cd)["co"]
     kq = [{"ten": TEN, "dat": bool(p), "viec": "tai", "link": TAI, "lenh": LENH_CAI, "chi_tiet": p or "Chưa cài trên máy này"}]
     if p:
         co = da_dang_nhap(cd)

@@ -16,6 +16,9 @@ SKILL = Path(__file__).parent.parent / "quy-trinh/skills/dung-video"
 
 
 class Lenh(unittest.TestCase):
+    def setUp(self):  # máy chạy thử có cài agy thật cũng không được đụng tới
+        self.enterContext(mock.patch.object(agy, "cac_model", return_value=[]))
+
     def test_khong_bo_may_nao_bo_qua_quyen(self):
         for cd in ({"bo_may": "claude", "claude": "x", "skill": "C:/s"}, {"bo_may": "antigravity", "agy": "x", "skill": "C:/s"}):
             l = " ".join(bo_may.chon(cd).lenh(cd, "p", Path("q.md"), None))
@@ -33,6 +36,23 @@ class Lenh(unittest.TestCase):
             self.assertEqual([(x["dat"], x["viec"]) for x in agy.kiem({})], [(False, "tai")])
             x = agy.kiem({})[0]  # trang cài mở thẳng phần CLI; lệnh là bản cho Windows
             self.assertEqual((x["link"], x["lenh"]), ("https://antigravity.google/docs/getting-started/?tab=cli", "irm https://antigravity.google/cli/install.ps1 | iex"))
+
+    def test_tim_agy_vua_cai(self):
+        with tempfile.TemporaryDirectory() as t, mock.patch.dict(agy.os.environ, {"LOCALAPPDATA": t, "PATH": ""}), mock.patch("mebo.caidat._duong_windows", return_value=t + "/rieng"):
+            t = Path(t)
+            app, cli, rieng = t / "Programs/antigravity/Antigravity.exe", t / "agy/bin/agy.exe", t / "rieng/agy.exe"
+            for p in (app, cli, rieng):
+                p.parent.mkdir(parents=True)
+            self.assertEqual((agy.tim({})["co"], agy.tim({})["app"]), (None, False))
+            app.write_bytes(b"x")
+            self.assertEqual((agy.tim({"agy": str(app)})["co"], agy.tim({})["app"]), (None, True))  # app không phải CLI
+            self.assertIn(str(cli), agy.tim({})["noi"])
+            rieng.write_bytes(b"x")  # cài vào folder riêng: PATH mới của Windows có, Mebo đang mở thì chưa
+            self.assertEqual(Path(agy.tim({})["co"]), rieng)
+            rieng.unlink()
+            cli.write_bytes(b"x")
+            for cu in ("", str(t / "cu/agy.exe"), str(app)):  # đường dẫn cũ trong Cài đặt không được che mất bản vừa cài
+                self.assertEqual(Path(agy.duong({"agy": cu})), cli)
 
     def test_bo_may_la(self):
         self.assertIs(bo_may.chon({"bo_may": "khong_co"}), claude_code)
