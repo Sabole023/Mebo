@@ -1,6 +1,7 @@
 """Gọi Antigravity CLI (agy) nguyên bản ở chế độ headless. Viết theo tài liệu
 https://antigravity.google/docs/cli/headless/ và đã chạy thật
-G0, G1 với clip giả trên bản 1.6.4 ngày 27/12/2026. CHƯA chạy G2 đến G5, CHƯA thử với Gemini API key."""
+trên bản 1.6.4 ngày 28/12/2026 với sáu clip giả: đọc nhanh, G1, G2, chat. G3 mới chạy dở vì hết hạn mức thử.
+CHƯA chạy trọn G3 đến G5, CHƯA thử với Gemini API key."""
 import json
 import os
 import re

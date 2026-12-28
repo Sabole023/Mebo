@@ -2,6 +2,7 @@
 import hashlib
 import json
 import os
+import re
 import shutil
 import subprocess
 import threading
@@ -728,7 +729,7 @@ class DieuPhoi:
                 ghi_json(du_an / CHAT / "sau.json", self._dau_dan_y(du_an))
             if k.loi:
                 tin["hong"] = self.loi_ai(k)
-            ghi_json(du_an / APP / "hoi-dap.json", [*self.hoi_dap(du_an), tin, *([] if k.loi else [{"ai": "claude", "chu": k.van_ban, **ma}])])
+            ghi_json(du_an / APP / "hoi-dap.json", [*self.hoi_dap(du_an), tin, *([] if k.loi else [{"ai": "claude", "chu": re.sub(r"\[([^\]\n]+)\]\(file:[^)\n]*\)", r"\1", k.van_ban).strip(), **ma}])])
             return {**t, "trang_thai": t["truoc"], "thong_bao": "" if k.loi == "bi_dung" else loi}
         if k.loi:
             return {**t, "trang_thai": "tam_dung", "thong_bao": loi}

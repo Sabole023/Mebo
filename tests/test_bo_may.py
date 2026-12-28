@@ -191,6 +191,13 @@ class Vong(unittest.TestCase):
         self.dp._hoi_han = lambda: {"seven_day": {"utilization": 0.0}}
         self.assertEqual(self.chay(self.dp.chay)["trang_thai"], "cho_duyet")
 
+    def test_chat_khong_kem_duong_dan_file(self):
+        """Gemini hay viết tên file thành link file:///, trong khung chat chỉ còn là chữ dài."""
+        self.chay(self.dp.chay)
+        with mock.patch.dict(os.environ, GIA="link_file"):
+            self.chay(self.dp.hoi, "đổi gì rồi?")
+        self.assertEqual(self.dp.hoi_dap(self.da)[-1]["chu"], "Đã sửa dan-y.md, xem https://a.example/x")
+
     def test_xong_luot_thi_hoi_lai_han_muc(self):
         self.dp._hoi_han = lambda: {"seven_day": {"utilization": 0.25}}
         self.chay(self.dp.chay)

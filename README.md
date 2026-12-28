@@ -12,7 +12,7 @@ App Windows nhẹ để dựng video cùng AI. Bạn viết hoặc thả kịch 
 
 | Bạn có | Cài gì | Tình trạng |
 |---|---|---|
-| Tài khoản Google (miễn phí, AI Pro hoặc Ultra) | [Antigravity CLI](https://antigravity.google/docs/install/), mở một lần và đăng nhập | **Thử nghiệm.** Đã chạy thật bước đọc brief và phân loại với 3 clip giả ngắn (Antigravity CLI 1.6.4). Bước dựng, màu và xuất chưa thử |
+| Tài khoản Google (miễn phí, AI Pro hoặc Ultra) | [Antigravity CLI](https://antigravity.google/docs/install/), mở một lần và đăng nhập | **Thử nghiệm.** Đã chạy thật với 6 clip giả (Antigravity CLI 1.6.4): đọc nhanh kịch bản, phân loại, phân tích và chat đều đúng. Bước dựng mới chạy dở; màu và xuất chưa thử |
 | Gemini API key | Antigravity CLI, làm theo mục [Using a Gemini API key](https://antigravity.google/docs/install/) | Thử nghiệm, chưa chạy thật |
 | Claude API key | [Claude Code](https://code.claude.com/docs) và biến môi trường `ANTHROPIC_API_KEY` | Đang dùng thật |
 
@@ -62,7 +62,7 @@ Khi mở và mỗi 3 giờ, Mebo hỏi GitHub xem có bản phát hành mới kh
 | **Tiết kiệm token** (mặc định) | khoảng 1,2 USD | 4 phút |
 | Chất lượng cao nhất | khoảng 2,4 USD | 5 phút |
 
-Mỗi chế độ mới đo một, hai lượt nên con số chỉ để ước lượng. Bước dựng và màu tốn hơn và chưa đo; ở đó hai chế độ dùng cùng một model mạnh. Antigravity tính theo hạn mức tuần, không theo USD; Google không công bố con số. Xem phần còn lại bằng lệnh `agy usage --json`. Trong buổi thử của chúng tôi, khoảng 30 lượt hỏi ngắn cùng hai lượt chạy 3 clip giả đã dùng gần nửa hạn mức tuần, nên một dự án thật có thể không vừa.
+Mỗi chế độ mới đo một, hai lượt nên con số chỉ để ước lượng. Bước dựng và màu tốn hơn và chưa đo; ở đó hai chế độ dùng cùng một model mạnh. Antigravity tính theo hạn mức tuần, không theo USD; Google không công bố con số. Xem phần còn lại bằng lệnh `agy usage --json`. Đo với gói AI Pro dùng thử, sáu clip giả tổng cộng 48 giây: đọc nhanh tốn 1,7% hạn mức tuần, phân loại 9,4%, phân tích 7,5%, mỗi lần chat khoảng 2%, bước dựng hơn 10% khi còn chưa xong. Vậy với gói miễn phí hoặc dùng thử, một dự án thật có thể phải chia qua nhiều tuần. AI Pro trả tiền có hạn mức cao hơn, chúng tôi chưa đo.
 
 Rê chuột vào dấu **?** ở góc trên bên phải để xem dự án đã dùng bao nhiêu token.
 

@@ -44,4 +44,4 @@ if "TRẢ LỜI NHANH" not in nhan:
     cong = re.findall(r"cổng (G\d)", nhan)[-1]
     Path("Project/Docs/app/cho-duyet.json").write_text(
         json.dumps({"cong": cong, "trang_thai": "cho_duyet", "tom_tat": f"Xong {cong}", "xem": [], "cau_hoi": []}), encoding="utf-8")
-ra("result", status="SUCCESS", response="Xong", num_turns=1, usage={"input_tokens": 99999, "output_tokens": 9, "total_tokens": 1})
+ra("result", status="SUCCESS", response="Đã sửa [dan-y.md](file:///C:/a%20b/dan-y.md), xem https://a.example/x" if gia == "link_file" else "Xong", num_turns=1, usage={"input_tokens": 99999, "output_tokens": 9, "total_tokens": 1})
