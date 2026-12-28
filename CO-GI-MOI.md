@@ -1,5 +1,10 @@
 # Có gì mới
 
+## 0.17.0
+- Có nút Đăng xuất cho Claude và Gemini trong Cài đặt, để đổi sang tài khoản khác
+- Gemini nhận sẵn phần kho tàng hợp với kịch bản của từng phim, không phải tự đọc hết. Có 15 preset thể loại làm nền
+- Claude mở phiên mới khi dự án nghỉ quá lâu và sau bước chọn nhạc, để khỏi nạp lại hội thoại cũ
+
 ## 0.16.1
 - Nhận đúng Antigravity CLI và Claude Code vừa cài, kể cả khi Cài đặt còn lưu đường dẫn cũ
 - Nút kiểm tra lại AI. Không thấy thì Mebo nói đã tìm ở đâu và cho bạn tự chỉ file
