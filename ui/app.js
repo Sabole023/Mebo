@@ -345,7 +345,18 @@ async function trangCaiDat() {
   const ve = xem.trang === "cai_dat" ? xem.ve : xem.trang === "du_an" ? moDuAn.bind(null, xem.ten) : xem.trang === "moi" ? trangMoi : trangDau;
   xem = { trang: "cai_dat", ve }; D = null; veTren();
   const o = {}, kq = h("div", {}, h("p", { class: "mo" }, "Đang kiểm tra máy..."));
-  const kiem = async () => { const d = await goi("kiem_tra_may"); if (!d) return thay(kq);
+  const tk = h("div", { id: "ai-tk" }), o_tk = h("div", { class: "o", hidden: true }, h("div", { class: "nhan" }, "Tài khoản", hoi("Mebo mở trình đăng nhập của Google. Bạn đăng nhập trên trang của họ, Mebo không thấy mật khẩu.", "Tài khoản")), tk);
+  let lan = 0, cho = 0; // lan: bỏ câu trả lời cũ; cho: đang đợi đăng nhập tới lúc nào
+  const veTk = d => { const x = CH.cd.bo_may === "antigravity" && d.filter(x => x.viec).at(-1); o_tk.hidden = !x; if (!x) return;
+    const doi = !x.dat && x.viec === "dang_nhap" && Date.now() < cho;
+    thay(tk, h("div", { class: "bs-hang" }, h("div", {}, h("b", {}, x.viec === "tai" ? "Antigravity CLI" : "Google"), h("small", { class: "mo", role: "status" }, x.dat ? "Đã đăng nhập" : x.viec === "tai" ? "Cần cài để dùng Gemini" : doi ? "Đăng nhập trong trình duyệt vừa mở" : "Chưa đăng nhập")),
+      !x.dat && (x.viec === "tai" ? nut("Mở trang tải", () => { cho = Date.now() + 900000; henKiem(); goi("mo_link", { url: x.link }); })
+        : nut(doi ? "Mở lại" : "Đăng nhập", async () => { if (await goi("dang_nhap_ai") === undefined) return; cho = Date.now() + 300000; kiem(); }, "chinh")))); };
+  let dem = 0;
+  const henKiem = () => { clearTimeout(dem); if (Date.now() < cho && kq.isConnected) dem = setTimeout(kiem, 3000); };
+  const kiem = async () => { const n = ++lan, d = await goi("kiem_tra_may"); if (n !== lan) return; if (!d) return thay(kq);
+    if (cho && d.filter(x => x.viec).every(x => x.dat)) { cho = 0; bao("Đã đăng nhập Google"); }
+    veTk(d); henKiem();
     const hong = d.filter(x => !x.dat);
     thay(kq, h("p", { class: hong.length ? "loi" : "mo" }, hong.length ? `Thiếu ${hong.length} thứ` : "Máy đã sẵn sàng", !hong.length && hoi(d.map(x => `${x.ten}: ${x.chi_tiet}`).join("\n"), "Chi tiết")),
       hong.length > 0 && h("ul", { class: "may" }, hong.map(x => h("li", {}, h("span", { class: "loi", "aria-hidden": "true" }, "×"), h("span", {}, x.ten), h("small", { class: "mo" }, x.chi_tiet))))); };
@@ -356,7 +367,8 @@ async function trangCaiDat() {
   thay($("#chinh"), h("div", { class: "giua" }, h("div", { class: "form" }, dauTrang("Cài đặt", ve), kq,
     h("div", { class: "o" }, h("div", { class: "nhan" }, "Bố cục", hoi("Cách bày màn xem phim ở Dựng phim, Chỉnh màu và Xuất file. Đổi lúc nào cũng được.", "Bố cục")), h("div", { class: "hai-mau" }, mau("rap_phim", "Rạp phim", "Phim lớn ở giữa", "t", "p", "q", "d"), mau("ban_dung", "Bàn dựng", "Luôn thấy các layer", "p", "t", "q", "l", "l", "l"))),
     CHON_AI.map(([k, n, ds, ghi]) => { o[k] = h("select", { id: "cd-" + k }, ds.map(([v, c]) => h("option", { value: v }, c))); o[k].value = CH.cd[k];
-      return h("div", { class: "o" }, h("div", { class: "nhan" }, h("label", { for: "cd-" + k }, n), hoi(ghi, n)), o[k]); }),
+      if (k === "bo_may") o[k].onchange = async () => { cho = 0; lan++; const moi = o[k].value; if (await goi("dat_ai", { v: moi }) === undefined) { o[k].value = CH.cd[k]; return kiem(); } CH = await goi("cau_hinh"); thay(kq, h("p", { class: "mo" }, "Đang kiểm tra máy...")); o_tk.hidden = true; kiem(); };
+      return [h("div", { class: "o" }, h("div", { class: "nhan" }, h("label", { for: "cd-" + k }, n), hoi(ghi, n)), o[k]), k === "bo_may" && o_tk]; }),
     dong(["goc", "Folder dự án", true, "Nơi Mebo tạo folder cho từng dự án."]),
     h("div", { class: "o" }, h("div", { class: "nhan" }, "Phần bổ sung", hoi("Hai công cụ miễn phí chạy trên máy này. Thiếu thì Mebo vẫn dựng được.", "Phần bổ sung")), h("div", { id: "bo-sung" })),
     h("details", {}, h("summary", {}, "Đường dẫn khác"), h("div", {}, DUONG.map(dong))),

@@ -13,6 +13,7 @@ from pathlib import Path
 from .claude_code import _AN, NANG
 
 TEN, GOI = "Antigravity CLI", "Antigravity"
+TAI = "https://antigravity.google/docs/install/"
 CAI_DAT = Path.home() / ".gemini/antigravity-cli/settings.json"
 # Trên Windows agy so khớp cả dòng lệnh. Mẫu này nhận mọi tham số nhưng không nhận ; | & > $ ` ngoài dấu nháy, nên không nối thêm được lệnh khác.
 _THAM_SO = r"""( ([^;|&$`"'<>\r\n]|"[^"`$\r\n]*"|'[^'\r\n]*')*)?"""
@@ -200,11 +201,26 @@ class Dich:
 dich = Dich
 
 
+def lenh_dang_nhap(cd: dict) -> list[str] | None:
+    """Trình đăng nhập của chính Google: agy tự mở trình duyệt và tự giữ phiên, Mebo không thấy tài khoản hay mật khẩu."""
+    p = duong(cd)
+    return [p, "login"] if p else None
+
+
+def da_dang_nhap(cd: dict) -> bool:
+    try:
+        r = subprocess.run([duong(cd) or "agy", "login", "--status"], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
+                           timeout=20, stdin=subprocess.DEVNULL, creationflags=_AN)
+    except (OSError, subprocess.TimeoutExpired):
+        return False
+    return r.returncode == 0 or bool(han_muc(cd))  # dùng API key thì không có phiên Google
+
+
 def kiem(cd: dict) -> list[dict]:
     p = shutil.which(duong(cd) or "agy")
-    kq = [{"ten": TEN, "dat": bool(p), "chi_tiet": p or "Chưa cài. Tải tại antigravity.google, mở một lần rồi đăng nhập Google"}]
+    kq = [{"ten": TEN, "dat": bool(p), "viec": "tai", "link": TAI, "chi_tiet": p or "Chưa cài trên máy này"}]
     if p:
-        co = bool(han_muc(cd))
-        kq.append({"ten": "Đăng nhập Google", "dat": co, "chi_tiet": "Đã sẵn sàng. Mebo tự cho phép python, ffmpeg, ffprobe theo từng lần chạy" if co
-                   else "Chưa hỏi được tài khoản. Mở agy trong terminal để đăng nhập, rồi kiểm tra mạng"})
+        co = da_dang_nhap(cd)
+        kq.append({"ten": "Đăng nhập Google", "dat": co, "viec": "dang_nhap",
+                   "chi_tiet": "Đã sẵn sàng. Mebo tự cho phép python, ffmpeg, ffprobe theo từng lần chạy" if co else "Chưa đăng nhập"})
     return kq

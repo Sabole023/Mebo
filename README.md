@@ -39,7 +39,7 @@ Cần [Python](https://www.python.org/downloads/) 3.11 trở lên (tích "Add py
 
 </details>
 
-**Dùng Antigravity (từ bản 1.6.4):** đăng nhập một lần là đủ, không phải sửa file cài đặt nào. Mỗi lần gọi Gemini, Mebo cho phép đúng ba lệnh mà quy trình cần: `python`, `ffmpeg`, `ffprobe`. Quyền này chỉ có trong lần chạy đó, không lưu lại, và không nối thêm được lệnh khác. Điều bạn đã cấm trong Antigravity vẫn bị cấm. Dù vậy, cho chạy `python` là quyền rộng: AI có thể chạy mọi đoạn mã Python, kể cả đọc và sửa file ngoài dự án. Chỉ chọn Gemini khi bạn chấp nhận điều đó.
+**Dùng Antigravity (từ bản 1.6.4):** vào **Cài đặt**, chọn Gemini rồi bấm **Đăng nhập**. Một lần là đủ, không phải sửa file cài đặt nào. Mỗi lần gọi Gemini, Mebo cho phép đúng ba lệnh mà quy trình cần: `python`, `ffmpeg`, `ffprobe`. Quyền này chỉ có trong lần chạy đó, không lưu lại, và không nối thêm được lệnh khác. Điều bạn đã cấm trong Antigravity vẫn bị cấm. Dù vậy, cho chạy `python` là quyền rộng: AI có thể chạy mọi đoạn mã Python, kể cả đọc và sửa file ngoài dự án. Chỉ chọn Gemini khi bạn chấp nhận điều đó.
 
 ## Cập nhật
 

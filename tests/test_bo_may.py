@@ -22,6 +22,16 @@ class Lenh(unittest.TestCase):
             for cam in ("dangerously", "bypass", "yolo", "full-access", "always-proceed"):
                 self.assertNotIn(cam, l)
 
+    def test_kiem_dang_nhap_gemini(self):
+        cd = {"agy": sys.executable}
+        for ma, han, dat in ((0, {}, True), (1, {}, False), (1, {"seven_day": {"utilization": .1}}, True)):
+            with mock.patch.object(agy.subprocess, "run", return_value=mock.Mock(returncode=ma)) as chay, mock.patch.object(agy, "han_muc", return_value=han):
+                kq = agy.kiem(cd)
+            self.assertEqual(chay.call_args.args[0][1:], ["login", "--status"])
+            self.assertEqual((kq[1]["dat"], kq[1]["viec"]), (dat, "dang_nhap"))
+        with mock.patch.object(agy, "duong", return_value=None), mock.patch.object(agy.shutil, "which", return_value=None):
+            self.assertEqual([(x["dat"], x["viec"]) for x in agy.kiem({})], [(False, "tai")])
+
     def test_bo_may_la(self):
         self.assertIs(bo_may.chon({"bo_may": "khong_co"}), claude_code)
         self.assertIs(bo_may.chon({}), claude_code)

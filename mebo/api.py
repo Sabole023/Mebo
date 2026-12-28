@@ -14,7 +14,7 @@ from .tep import doc_json, ghi_json
 HAM = {"cau_hinh", "danh_sach", "du_an", "kiem_brief", "dem_source", "tao", "chay", "tam_dung", "tra_loi", "hoi",
        "them_nhac", "dung_nhac", "goi_y_lai", "chua_hop", "chon_phuong_an", "khong_nhac", "lam_lai_nhac",
        "duyet_source", "dua_ve", "them_ghi_chu", "xoa_ghi_chu", "gui_ghi_chu", "doc_chu", "hien_file",
-       "chon_file", "chon_folder", "kiem_tra_may", "ban_moi", "cap_nhat", "tin_ban", "da_xem_ban", "mo_lai", "mo_link", "luu", "cac_moc", "ve_moc", "do_chep", "chep", "huy_chep", "do_xuat", "xuat", "mo_xuat", "luu_cai_dat", "dat_bo_cuc", "dat_xem_kho", "chon", "xem_clip", "anh_lon", "song_kho", "tien_do", "mau_canh", "song", "cho_doi", "toan_man_hinh", "dong_app"}
+       "chon_file", "chon_folder", "kiem_tra_may", "ban_moi", "cap_nhat", "tin_ban", "da_xem_ban", "mo_lai", "mo_link", "luu", "cac_moc", "ve_moc", "do_chep", "chep", "huy_chep", "do_xuat", "xuat", "mo_xuat", "luu_cai_dat", "dat_ai", "dang_nhap_ai", "dat_bo_cuc", "dat_xem_kho", "chon", "xem_clip", "anh_lon", "song_kho", "tien_do", "mau_canh", "song", "cho_doi", "toan_man_hinh", "dong_app"}
 HAM |= {"nhap", "luu_nhap", "tao_nhap", "sua_ho_so", "mo_kich_ban", "doc_nhanh", "huy_doc_nhanh", "xac_nhan", "cac_font", "huy_tin", "sua_tin", "xep_canh", "luu_phu_de",
         "bo_sung", "tai_bo_sung", "huy_bo_sung", "go_bo_sung"}
 GOC = Path(__file__).resolve().parent.parent
@@ -28,6 +28,7 @@ class LoiApi(Exception):
 class Api:
     def __init__(self, f_cai_dat: Path, tao_lenh=None):
         self._f, self._tao_lenh = Path(f_cai_dat), tao_lenh
+        self._dn_ai = None  # cửa sổ đăng nhập AI đang mở
         self._da_xem, self._nhap = self._f.with_name("ban-da-xem.txt"), self._f.with_name("nhap.json")
         self.phien = (GOC / "PHIEN-BAN").read_text(encoding="utf-8").strip()  # bản đang chạy; file trên đĩa có thể đã mới hơn
         self.cd = caidat.doc(self._f)
@@ -431,7 +432,25 @@ class Api:
 
     # --- Máy ---
     def kiem_tra_may(self) -> list[dict]:
-        return bo_may.chon(self.cd).kiem(self.cd) + caidat.kiem_tra(self.cd)
+        ai = bo_may.chon(self.cd).kiem(self.cd)
+        if all(x["dat"] for x in ai) and not self.dp.han_muc:  # vừa đăng nhập xong thì hiện luôn hạn mức
+            self.dp.xem_han()
+        return ai + caidat.kiem_tra(self.cd)
+
+    def dang_nhap_ai(self):
+        """Mở trình đăng nhập của hãng trong cửa sổ riêng, chỉ khi người dùng bấm."""
+        bm = bo_may.chon(self.cd)
+        if not hasattr(bm, "lenh_dang_nhap"):
+            raise LoiApi("Chỉ đăng nhập được từ đây khi chọn Gemini")
+        if self._dn_ai and self._dn_ai.poll() is None:
+            return
+        lenh = bm.lenh_dang_nhap(self.cd)
+        if not lenh:
+            raise LoiApi(f"Chưa cài {bm.TEN}")
+        try:
+            self._dn_ai = subprocess.Popen(lenh, creationflags=subprocess.CREATE_NEW_CONSOLE)
+        except OSError as e:
+            raise LoiApi(f"Không mở được {bm.TEN}: {e}") from None
 
     def ban_moi(self) -> str | None:
         return capnhat.ban_moi(GOC)
@@ -470,9 +489,23 @@ class Api:
         self.cd["bo_cuc"] = v
         caidat.ghi(self._f, self.cd)
 
-    def luu_cai_dat(self, cd: dict):
+    def _ranh(self):
         if self.dp.dang_chay or self.dang_chep or self.dn.dang:
-            raise LoiApi("Chờ Claude làm xong hoặc tạm dừng rồi mới đổi cài đặt")
+            raise LoiApi("Chờ AI làm xong hoặc tạm dừng rồi mới đổi cài đặt")
+
+    def dat_ai(self, v: str):
+        """Chọn AI có tác dụng ngay, để phần kiểm tra và đăng nhập luôn đúng AI đang chọn."""
+        self._ranh()
+        if v not in bo_may.BO_MAY:
+            raise LoiApi("AI này chưa được hỗ trợ")
+        moi = {**self.cd, "bo_may": v}
+        caidat.ghi(self._f, moi)
+        self.cd = moi
+        self._noi_dp()
+        self._doi()
+
+    def luu_cai_dat(self, cd: dict):
+        self._ranh()
         moi = {**self.cd, **{k: str(v).strip() for k, v in cd.items() if k in caidat.MAC_DINH and k not in ("ngoai", "bo_cuc", "kho")}}
         if moi["bo_may"] not in bo_may.BO_MAY:
             raise LoiApi("AI này chưa được hỗ trợ")

@@ -46,6 +46,36 @@ class TestCaiDat(Nen):
         ten = [x["ten"] for x in self.api.goi("kiem_tra_may", {})["du_lieu"]]
         self.assertTrue("Antigravity CLI" in ten and "Claude Code" not in ten)
 
+    @mock.patch("mebo.antigravity._hoi", return_value="")
+    def test_chon_ai_co_tac_dung_ngay(self, _):
+        self.assertFalse(self.api.goi("dat_ai", {"v": "la"})["ok"])
+        self.assertTrue(self.api.goi("dat_ai", {"v": "antigravity"})["ok"])
+        ten = [x["ten"] for x in self.api.goi("kiem_tra_may", {})["du_lieu"]]
+        self.assertTrue("Antigravity CLI" in ten and "Claude Code" not in ten)
+        self.assertEqual(json.loads((self.t / "caidat.json").read_text(encoding="utf-8"))["bo_may"], "antigravity")
+
+    @mock.patch("mebo.antigravity._hoi", return_value="")
+    def test_ai_dang_chay_thi_khong_doi_ai(self, _):
+        self.api.dp.dang_chay = self.t
+        r = self.api.goi("dat_ai", {"v": "antigravity"})
+        self.api.dp.dang_chay = None
+        self.assertFalse(r["ok"])
+        self.assertEqual(self.api.cd["bo_may"], "claude")
+
+    @mock.patch("mebo.antigravity._hoi", return_value="")
+    def test_dang_nhap_gemini(self, _):
+        self.assertIn("Gemini", self.api.goi("dang_nhap_ai", {})["loi"])
+        self.api.goi("dat_ai", {"v": "antigravity"})
+        with mock.patch("mebo.antigravity.duong", return_value=None):
+            self.assertIn("Chưa cài", self.api.goi("dang_nhap_ai", {})["loi"])
+        with mock.patch("mebo.antigravity.duong", return_value="C:/a b/agy.exe"), mock.patch("mebo.api.subprocess.Popen") as mo:
+            mo.return_value.poll.return_value = None
+            for _i in range(2):  # bấm hai lần không mở hai cửa sổ
+                self.assertTrue(self.api.goi("dang_nhap_ai", {})["ok"])
+            self.assertEqual(mo.call_count, 1)
+            self.assertEqual(mo.call_args.args[0], ["C:/a b/agy.exe", "login"])
+            self.assertEqual(mo.call_args.kwargs["creationflags"], subprocess.CREATE_NEW_CONSOLE)
+
 
 class TestKichBan(Nen):
     def test_tu_nhap_toi_du_an(self):
