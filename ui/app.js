@@ -343,6 +343,19 @@ const dauTrang = (chu, ve) => h("div", { class: "dau-trang" }, h("button", { typ
 document.addEventListener("keydown", e => { if (e.key === "Escape" && !$("dialog[open]")) $("#lui")?.click(); });
 const TEN_AI = { claude: ["Claude Code", "Claude"], antigravity: ["Antigravity CLI", "Gemini"] };
 const CHO_AI = { tai: "Cài xong rồi quay lại đây, Mebo tự nhận ra", dang_nhap: "Đăng nhập trong cửa sổ vừa mở, Mebo tự nhận ra" };
+// Ba bước ngắn cho người chưa từng cài. Lệnh lấy từ trang chính thức của từng hãng, người dùng tự chạy
+function chiCach(x) {
+  if (!x || x.dat) return null;
+  const buoc = x.viec === "tai" ? [["Nhấn phím Windows, gõ ", h("b", {}, "PowerShell"), ", nhấn Enter"],
+    ["Bấm Chép lệnh, dán vào cửa sổ vừa mở bằng Ctrl+V, nhấn Enter", h("div", { class: "cach-lenh" }, h("code", {}, x.lenh), nut("Chép lệnh", () => chepChu(x.lenh), "chinh"))],
+    ["Đợi chạy xong rồi quay lại đây. Mebo tự nhận ra và hiện nút Đăng nhập"]]
+    : CH.cd.bo_may === "claude" ? [["Bấm Đăng nhập, một cửa sổ chữ hiện ra"], ["Nhấn Enter để qua phần chọn màu, rồi chọn loại tài khoản của bạn"], ["Đăng nhập trên trình duyệt, xong thì đóng cửa sổ chữ và quay lại đây"]]
+    : [["Bấm Đăng nhập, trình duyệt tự mở"], ["Chọn tài khoản Google và bấm đồng ý"], ["Quay lại đây, Mebo tự nhận ra"]];
+  return h("ol", { class: "cach" }, buoc.map(b => h("li", {}, b)));
+}
+async function chepChu(chu) {
+  try { await navigator.clipboard.writeText(chu); bao("Đã chép lệnh"); } catch { bao("Không chép được. Bôi đen dòng lệnh rồi nhấn Ctrl+C", true); }
+}
 // Gọi trước mọi việc cần AI: máy sẵn sàng thì đi tiếp luôn, chưa thì mời cài hoặc đăng nhập rồi đi tiếp
 async function canAI(viec) {
   const dau = await goi("kiem_ai"); if (dau === undefined) return false; if (dau.san) return true;
@@ -350,9 +363,9 @@ async function canAI(viec) {
   const than = h("div", { class: "luu-moc", id: "can-ai" });
   const v = await hop(`Cần AI để ${viec}`, dong => {
     const ve = () => { const ma = CH.cd.bo_may, [cc, ten] = TEN_AI[ma], tai = x?.viec === "tai", o = document.activeElement?.dataset?.ai;
-      thay(than, h("div", { class: "kb-luoi" }, ["antigravity", "claude"].map(k => h("button", { type: "button", "data-ai": k, "aria-pressed": String(k === ma), onclick: () => chon(k) }, h("b", {}, TEN_AI[k][1]), h("small", {}, k === "claude" ? "Gói Claude hoặc API key" : "Tài khoản Google, thử nghiệm")))),
+      thay(than, h("div", { class: "kb-luoi" }, ["antigravity", "claude"].map(k => h("button", { type: "button", "data-ai": k, "aria-pressed": String(k === ma), onclick: () => chon(k) }, h("b", {}, TEN_AI[k][1]), h("small", {}, k === "claude" ? "Gói Pro trở lên hoặc API key" : "Tài khoản Google, thử nghiệm")))),
         h("div", { class: "bs-hang" }, h("div", {}, h("b", {}, tai ? cc : ten), h("small", { class: "mo", role: "status" }, !x ? "Đang kiểm tra" : bam === x.viec ? CHO_AI[bam] : tai ? "Chưa cài trên máy này" : "Chưa đăng nhập")),
-          x && nut(tai ? "Mở trang tải" : bam === "dang_nhap" ? "Mở lại" : "Đăng nhập", async () => { if (await (tai ? goi("mo_link", { url: x.link }) : goi("dang_nhap_ai")) !== undefined) { bam = x.viec; ve(); } }, "chinh")));
+          x && nut(tai ? "Mở trang tải" : bam === "dang_nhap" ? "Mở lại" : "Đăng nhập", async () => { if (await (tai ? goi("mo_link", { url: x.link }) : goi("dang_nhap_ai")) !== undefined) { bam = x.viec; ve(); } }, tai ? "" : "chinh")), chiCach(x));
       if (o) $(`[data-ai="${o}"]`, than)?.focus(); };
     const kiem = async () => { if (!mo) return; const n = ++lan; let d; try { d = await goiThang("kiem_ai"); } catch { /* lần sau kiểm lại */ }
       if (!mo || n !== lan) return; if (d?.san) return dong(true);
@@ -372,7 +385,7 @@ async function trangCaiDat() {
     const doi = !x.dat && x.viec === "dang_nhap" && Date.now() < cho;
     thay(tk, h("div", { class: "bs-hang" }, h("div", {}, h("b", {}, x.viec === "tai" ? cc : ten), h("small", { class: "mo", role: "status" }, x.dat ? "Đã đăng nhập" : x.viec === "tai" ? `Cần cài để dùng ${ten}` : doi ? "Đăng nhập trong cửa sổ vừa mở" : "Chưa đăng nhập")),
       !x.dat && (x.viec === "tai" ? nut("Mở trang tải", () => { cho = Date.now() + 900000; henKiem(); goi("mo_link", { url: x.link }); })
-        : nut(doi ? "Mở lại" : "Đăng nhập", async () => { if (await goi("dang_nhap_ai") === undefined) return; cho = Date.now() + 300000; kiem(); }, "chinh")))); };
+        : nut(doi ? "Mở lại" : "Đăng nhập", async () => { if (await goi("dang_nhap_ai") === undefined) return; cho = Date.now() + 300000; kiem(); }, "chinh"))), chiCach(x)); };
   let dem = 0;
   const henKiem = () => { clearTimeout(dem); if (Date.now() < cho && kq.isConnected) dem = setTimeout(kiem, 3000); };
   const kiem = async () => { const n = ++lan, d = await goi("kiem_tra_may"); if (n !== lan) return; if (!d) return thay(kq);

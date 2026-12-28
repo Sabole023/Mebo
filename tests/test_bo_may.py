@@ -31,6 +31,8 @@ class Lenh(unittest.TestCase):
             self.assertEqual((kq[1]["dat"], kq[1]["viec"]), (dat, "dang_nhap"))
         with mock.patch.object(agy, "duong", return_value=None), mock.patch.object(agy.shutil, "which", return_value=None):
             self.assertEqual([(x["dat"], x["viec"]) for x in agy.kiem({})], [(False, "tai")])
+            x = agy.kiem({})[0]  # trang cài mở thẳng phần CLI; lệnh là bản cho Windows
+            self.assertEqual((x["link"], x["lenh"]), ("https://antigravity.google/docs/getting-started/?tab=cli", "irm https://antigravity.google/cli/install.ps1 | iex"))
 
     def test_bo_may_la(self):
         self.assertIs(bo_may.chon({"bo_may": "khong_co"}), claude_code)

@@ -16,6 +16,7 @@ from .caidat import duong_claude
 # nên source còn được kiểm dấu vân tay trước và sau mỗi lượt (dieuphoi.py).
 TEN, GOI = "Claude Code", "Claude"
 TAI = "https://code.claude.com/docs/en/setup"
+LENH_CAI = "irm https://claude.ai/install.ps1 | iex"  # chép nguyên từ trang trên, tab Windows PowerShell
 CONG_CU = "Skill,Read,Glob,Grep,Edit,Write,PowerShell,WebSearch"
 QUYEN = ["Skill", "Read", "Glob", "Grep", "WebSearch", "Edit(./**)", "PowerShell(python *)",
          "PowerShell(ffmpeg *)", "PowerShell(ffprobe *)", "PowerShell(Get-ChildItem *)"]
@@ -116,7 +117,7 @@ def lenh_dang_nhap(cd: dict) -> list[str] | None:
 def kiem(cd: dict) -> list[dict]:
     c = duong_claude(cd)
     p = shutil.which(c) if c else None
-    kq = [{"ten": TEN, "dat": bool(p), "viec": "tai", "link": TAI, "chi_tiet": p or "Chưa cài. Xem code.claude.com/docs"}]
+    kq = [{"ten": TEN, "dat": bool(p), "viec": "tai", "link": TAI, "lenh": LENH_CAI, "chi_tiet": p or "Chưa cài. Xem code.claude.com/docs"}]
     if p:
         try:
             ra = subprocess.run([p, "auth", "status"], capture_output=True, timeout=30, creationflags=_AN).stdout

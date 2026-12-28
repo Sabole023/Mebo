@@ -13,7 +13,8 @@ from pathlib import Path
 from .claude_code import _AN, NANG
 
 TEN, GOI = "Antigravity CLI", "Antigravity"
-TAI = "https://antigravity.google/docs/install/"
+TAI = "https://antigravity.google/docs/getting-started/?tab=cli"
+LENH_CAI = "irm https://antigravity.google/cli/install.ps1 | iex"  # chép nguyên từ trang trên, tab Windows (PowerShell)
 CAI_DAT = Path.home() / ".gemini/antigravity-cli/settings.json"
 # Trên Windows agy so khớp cả dòng lệnh. Mẫu này nhận mọi tham số nhưng không nhận ; | & > $ ` ngoài dấu nháy, nên không nối thêm được lệnh khác.
 _THAM_SO = r"""( ([^;|&$`"'<>\r\n]|"[^"`$\r\n]*"|'[^'\r\n]*')*)?"""
@@ -218,7 +219,7 @@ def da_dang_nhap(cd: dict) -> bool:
 
 def kiem(cd: dict) -> list[dict]:
     p = shutil.which(duong(cd) or "agy")
-    kq = [{"ten": TEN, "dat": bool(p), "viec": "tai", "link": TAI, "chi_tiet": p or "Chưa cài trên máy này"}]
+    kq = [{"ten": TEN, "dat": bool(p), "viec": "tai", "link": TAI, "lenh": LENH_CAI, "chi_tiet": p or "Chưa cài trên máy này"}]
     if p:
         co = da_dang_nhap(cd)
         kq.append({"ten": "Đăng nhập Google", "dat": co, "viec": "dang_nhap",

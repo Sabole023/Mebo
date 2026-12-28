@@ -84,9 +84,9 @@ class TestCaiDat(Nen):
 
     def test_kiem_ai(self):
         self.api.dp._gia = False
-        for kiem, mong in (([{"ten": "Claude Code", "dat": False, "viec": "tai", "link": "L"}], {"san": False, "viec": "tai", "link": "L"}),
-                           ([{"ten": "Claude Code", "dat": True, "viec": "tai"}, {"ten": "Đăng nhập", "dat": False, "viec": "dang_nhap"}], {"san": False, "viec": "dang_nhap", "link": ""}),
-                           ([{"ten": "Claude Code", "dat": True, "viec": "tai"}, {"ten": "Đăng nhập", "dat": True, "viec": "dang_nhap"}], {"san": True, "viec": "", "link": ""})):
+        for kiem, mong in (([{"ten": "Claude Code", "dat": False, "viec": "tai", "link": "L", "lenh": "C"}], {"san": False, "viec": "tai", "link": "L", "lenh": "C"}),
+                           ([{"ten": "Claude Code", "dat": True, "viec": "tai"}, {"ten": "Đăng nhập", "dat": False, "viec": "dang_nhap"}], {"san": False, "viec": "dang_nhap", "link": "", "lenh": ""}),
+                           ([{"ten": "Claude Code", "dat": True, "viec": "tai"}, {"ten": "Đăng nhập", "dat": True, "viec": "dang_nhap"}], {"san": True, "viec": "", "link": "", "lenh": ""})):
             with mock.patch("mebo.claude_code.kiem", return_value=kiem), mock.patch.object(self.api.dp, "xem_han"):
                 self.assertEqual(self.api.goi("kiem_ai", {})["du_lieu"], mong)
 
@@ -95,6 +95,7 @@ class TestCaiDat(Nen):
         with mock.patch("mebo.claude_code.duong_claude", return_value=None):
             x = claude_code.kiem({})
         self.assertEqual((x[0]["viec"], x[0]["link"].split("/")[2]), ("tai", "code.claude.com"))
+        self.assertEqual(x[0]["lenh"], "irm https://claude.ai/install.ps1 | iex")
         with mock.patch("mebo.claude_code.duong_claude", return_value=sys.executable), mock.patch("mebo.claude_code.subprocess.run", side_effect=subprocess.TimeoutExpired("x", 1)):
             x = claude_code.kiem({})
         self.assertEqual([(y["viec"], y["dat"]) for y in x], [("tai", True), ("dang_nhap", False)])

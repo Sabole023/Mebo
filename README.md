@@ -12,7 +12,7 @@ App Windows nhẹ để dựng video cùng AI. Bạn viết hoặc thả kịch 
 
 | Bạn có | Cài gì | Tình trạng |
 |---|---|---|
-| Tài khoản Google (miễn phí, AI Pro hoặc Ultra) | [Antigravity CLI](https://antigravity.google/docs/install/), mở một lần và đăng nhập | **Thử nghiệm.** Đã chạy thật với 6 clip giả (Antigravity CLI 1.6.4): đọc nhanh kịch bản, phân loại, phân tích và chat đều đúng. Bước dựng mới chạy dở; màu và xuất chưa thử |
+| Tài khoản Google (miễn phí, AI Pro hoặc Ultra) | [Antigravity CLI](https://antigravity.google/docs/getting-started/?tab=cli). Mebo có sẵn hướng dẫn cài và nút đăng nhập | **Thử nghiệm.** Đã chạy thật với 6 clip giả (Antigravity CLI 1.6.4): đọc nhanh kịch bản, phân loại, phân tích và chat đều đúng. Bước dựng mới chạy dở; màu và xuất chưa thử |
 | Gemini API key | Antigravity CLI, làm theo mục [Using a Gemini API key](https://antigravity.google/docs/install/) | Thử nghiệm, chưa chạy thật |
 | Claude API key | [Claude Code](https://code.claude.com/docs) và biến môi trường `ANTHROPIC_API_KEY` | Đang dùng thật |
 

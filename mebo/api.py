@@ -443,7 +443,7 @@ class Api:
         x = next((x for x in ds if not x["dat"]), None)
         if not x and not self.dp.han_muc:
             self.dp.xem_han()
-        return {"san": not x, "viec": x["viec"] if x else "", "link": x.get("link", "") if x else ""}
+        return {"san": not x, "viec": x["viec"] if x else "", "link": x.get("link", "") if x else "", "lenh": x.get("lenh", "") if x else ""}
 
     def dang_nhap_ai(self):
         """Mở trình đăng nhập của hãng trong cửa sổ riêng, chỉ khi người dùng bấm."""
