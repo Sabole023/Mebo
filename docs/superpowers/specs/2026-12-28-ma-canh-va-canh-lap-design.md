@@ -1,6 +1,8 @@
 # Thiết kế: mã cảnh theo kịch bản và cảnh quay lặp
 
-Ngày 28/12/2026. Chờ duyệt.
+Ngày 28/12/2026. Người dùng đồng ý từng phần khi trao đổi và cho làm tiếp cùng ngày.
+
+**Khác với bản thiết kế khi làm:** không thêm cột `nen_dung` và `nhom_may`, vì `verdict` và `scan/nhom.csv` đã đủ. Nhãn A/B/C đọc từ `bang.csv`, đổi ở thanh Đặt mã. Chép lời nói là việc AI làm khi cần, không tự chạy. Kịch bản không có mã thì đánh S1, S2...
 
 ## Vì sao làm
 

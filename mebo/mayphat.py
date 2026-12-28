@@ -102,6 +102,8 @@ def mo(api, ui: Path):
             n = int(self.headers.get("Content-Length") or 0)
             if not p or len(p) != 2 or p[0] != "api" or self.headers.get("X-Mebo") != "1" or n > 5_000_000:
                 self.close_connection = True
+                if 0 < n <= 65536:
+                    self.rfile.read(n)  # bỏ dở phần gửi lên thì Windows cắt kết nối trước khi bên kia đọc được 403
                 return self._tra(403)
             try:
                 ts = json.loads(self.rfile.read(n) or b"{}")

@@ -1,5 +1,11 @@
 # Có gì mới
 
+## 0.19.0
+- Phân loại: clip mang mã cảnh theo kịch bản và xếp theo thứ tự đó. Cảnh quay nhiều lần có thêm đuôi, ví dụ A5, A5.1, A5.2. Cảnh nào chưa có clip cũng hiện ra
+- Tự nhập mã được: bấm vào tên clip, gõ mã, Mebo xếp lại ngay. Khi vào dự án, video được đổi tên theo mã; đưa về chỗ cũ thì tên cũ trở lại
+- Nhãn màu A-roll, B-roll, C-roll ở góc dưới hình, lọc theo từng loại
+- Mebo tự gom các clip quay cùng góc trước khi AI xem, để AI khỏi xem lại từng bản giống nhau
+
 ## 0.18.0
 - Màn Dự án có mục Mới, Đang làm, Đã xong và Thùng rác. Ảnh bìa nét hơn, dự án chưa có hình thì hiện logo Mebo
 - Xóa dự án: vào Thùng rác 7 ngày, khôi phục được. Trước khi xóa hẳn, Mebo trả video gốc về chỗ cũ, trừ khi bạn chọn xóa luôn
