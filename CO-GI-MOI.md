@@ -1,5 +1,9 @@
 # Có gì mới
 
+## 0.12.0
+- AI đọc nhanh nhận xét kịch bản: điểm nên giữ, chỗ nên sửa và sửa ra sao
+- Nút AI đề xuất phần chuẩn bị: font, máy quay, phụ đề, khoảng lặng, nhạc, khung hình. Bạn tích mục muốn dùng
+
 ## 0.11.0
 - Kịch bản: chọn hoặc thả nhiều file một lần, gồm Word, PDF, Excel, CSV, PowerPoint, TXT. Tự xếp thứ tự, nối vào hoặc thay phần đang có
 - Đọc file ngay trên máy. PDF scan và file có mật khẩu thì báo rõ
