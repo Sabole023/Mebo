@@ -1,5 +1,10 @@
 # Có gì mới
 
+## 0.13.0
+- AI đọc kịch bản ngay cả khi chưa quay: góp ý, chia cảnh và cho biết mỗi cảnh cần quay gì. Chưa cần source
+- Có source thì bấm So với source để biết cảnh nào đủ, chưa chắc hay thiếu
+- Máy chưa có AI thì Mebo hiện bảng cài và đăng nhập Gemini hoặc Claude, xong là chạy tiếp
+
 ## 0.12.0
 - AI đọc nhanh nhận xét kịch bản: điểm nên giữ, chỗ nên sửa và sửa ra sao
 - Nút AI đề xuất phần chuẩn bị: font, máy quay, phụ đề, khoảng lặng, nhạc, khung hình. Bạn tích mục muốn dùng
