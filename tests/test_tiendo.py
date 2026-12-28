@@ -1,4 +1,5 @@
 import json
+import os
 import random
 import tempfile
 import time
@@ -104,6 +105,15 @@ class TienDoTest(unittest.TestCase):
         self.file("Project/Docs/scan/inventory.csv", dong(10))
         td.nhip()
         self.assertEqual((self.tt(td)["xem"], self.tt(td)["nhom"], self.tt(td)["bang"]), ("xong", "xong", "dang"))
+
+    def test_bang_ghi_hai_lan_trung_gio(self):
+        f = self.da / "Project/Docs/scan/inventory.csv"
+        self.file("Project/Docs/scan/inventory.csv", "file,verdict\na.mp4,\n")
+        gio, o = f.stat().st_mtime_ns, tiendo.Nhin(self.da, self.tu)
+        self.assertEqual(o.bang()[0]["verdict"], "")
+        self.file("Project/Docs/scan/inventory.csv", "file,verdict\na.mp4,chon\n")
+        os.utime(f, ns=(gio, gio))  # hai lần ghi sát nhau, đồng hồ của ổ đĩa chưa kịp nhảy
+        self.assertEqual(o.bang()[0]["verdict"], "chon")
 
     def test_mau_theo_so_canh(self):
         self.file("Project/Docs/a.cube")

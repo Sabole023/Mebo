@@ -47,7 +47,8 @@ class Nhin:
     def bang(self) -> list[dict]:
         f = self.da / DOCS / "scan/inventory.csv"
         try:
-            luc = f.stat().st_mtime_ns
+            s = f.stat()
+            luc = s.st_mtime_ns, s.st_size  # ghi hai lần sát nhau thì giờ có thể trùng
             if luc != self._bang[0]:
                 with open(f, encoding="utf-8-sig", newline="") as h:
                     self._bang = (luc, list(csv.DictReader(h)))
