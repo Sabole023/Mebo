@@ -38,8 +38,8 @@ const thieuKb = ds => dangSoan() && ds.some(k => HS.thieu.includes(k));
 
 function nhanHS(b, da) { Object.assign(HS, { b: { source: [], ...b, kb: { kieu: "co", chu: "", ...b.kb } }, da, doi: {}, thieu: [], sua: false, dem: null, lan: HS.lan + 1 }); }
 async function trangMoi() {
+  await luuHS(); // chữ vừa gõ phải kịp vào bản nháp trước khi đọc lại
   const b = await goi("nhap"); if (!b) return;
-  if (Object.keys(HS.doi).length) luuHS();
   xem = { trang: "moi" }; D = null; khoa = {}; nhanHS({ da_sao_luu: false, ...b }, null);
   veTren(); veKichBan(); vaoKb();
   const t = await goi("kiem_brief", { b: HS.b }); if (t && xem.trang === "moi") { HS.thieu = t; veKichBan(); }
@@ -96,7 +96,7 @@ function veKichBan() {
   const b = HS.b, n = nhanhKb(), s = suaKb();
   neuDoi("man", ["kb", da], () => { const m = khoa.man; khoa = { man: m }; thay($("#chinh"), h("div", { class: "kb" }, h("div", { class: "kb-cot" }, h("div", { id: "kb-dau" }), h("div", { id: "kb-giua" })), h("div", { class: "kb-cot", id: "kb-phai" }))); });
   neuDoi("kbd", [HS.lan, b.kb.kieu, s], veKbDau);
-  neuDoi("kbg", [HS.lan, b.kb.kieu, HS.sua, s, dangSoan(), n.tt, n.buoc, n.loi, n.kq, n.cu, b.source.length > 0, D?.canh.length, !HS.thieu.length], veKbGiua);
+  neuDoi("kbg", [HS.lan, b.kb.kieu, HS.sua, s, dangSoan(), n.tt, n.buoc, n.loi, n.kq, n.cu, b.source.length > 0, D?.canh.length, !HS.thieu.length], () => giuCho($("#kb-giua"), veKbGiua));
   neuDoi("kbp", [{ ...b, kb: 0 }, HS.thieu, HS.dem, HS.bs, s, D?.trang_thai, D?.canh.length, n.tt], veKbPhai);
 }
 function veKbDau() {
@@ -116,6 +116,10 @@ function anhClip(ids) {
   return h("div", { class: "kb-anhs" }, ids.map(i => D.canh.find(c => c.id === i)).filter(Boolean).slice(0, 3).map(c => Object.assign(nen(h("i", { class: "kb-anh" }, !c.anh && hinh(c.loai === "tieng" ? VE.nhac : HINH.G3)), D.ten, c.anh), { title: c.file })));
 }
 const CAN_CO = { du: "Đủ", nghi: "Chưa chắc", thieu: "Thiếu" };
+function giuCho(e, ve) { // vẽ lại khi đang gõ thì con trỏ ở nguyên chỗ
+  const a = document.activeElement, o = a?.tagName === "TEXTAREA" && e.contains(a) && [a.selectionStart, a.selectionEnd, a.scrollTop];
+  ve(); const m = o && $("textarea", e); if (m) { m.focus({ preventScroll: true }); m.setSelectionRange(o[0], o[1]); m.scrollTop = o[2]; }
+}
 function veKbGiua() {
   const n = nhanhKb(), co = HS.b.kb.kieu === "co", s = suaKb(), g = $("#kb-giua"), q = n.kq, ds = q && (co ? q.canh : q.nhom);
   const lai = n.cu && !n.loi ? h("span", { class: "mo" }, co ? "Kịch bản hoặc source đã đổi" : "Source đã đổi") : null;

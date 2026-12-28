@@ -64,7 +64,7 @@ function oNhan() {
 const suaTinCu = chu => $($("#chat").open ? "#chat .ct-nhan" : ".ct-nhan").sua(chu);
 function doTin(e, ds) { // giữ chỗ đang đọc; đang ở cuối thì theo tin mới
   const cuoi = !e.firstChild || e.scrollTop + e.clientHeight >= e.scrollHeight - 60, cu = e.scrollTop;
-  thay(e, h("div", { class: "ct-day" }), ds); e.scrollTop = cuoi ? e.scrollHeight : cu;
+  giuCho(e, () => thay(e, h("div", { class: "ct-day" }), ds)); e.scrollTop = cuoi ? e.scrollHeight : cu;
   for (const a of e.querySelectorAll("img")) a.onload = () => { if (cuoi) e.scrollTop = e.scrollHeight; };
 }
 const khoaTin = () => [D.hoi_dap, D.dang_hoi, D.dang_nhan, D.tin_cho, D.trang_thai, D.ket_qua, D.kq_ma];
