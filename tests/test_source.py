@@ -34,6 +34,13 @@ class Source(unittest.TestCase):
         d = s.dem([str(self.src), str(self.f[0])], self.t)
         self.assertEqual((d["so_file"], d["dung_luong"]), (3, 3000))
 
+    def test_dem_rieng_anh_chup(self):
+        d = self.t / "chi-anh"
+        d.mkdir()
+        for ten in ("a.JPG", "b.heic"):
+            (d / ten).write_bytes(b"x")
+        self.assertEqual([s.dem([str(x)], self.t)["anh"] for x in (self.src, d)], [0, 2])
+
     def test_cung_o_khong_can_them_cho(self):
         d = s.dem([str(self.src)], self.t)
         self.assertTrue(d["cung_o"] and d["du_cho"])

@@ -91,6 +91,8 @@ class DieuPhoi:
             raise LoiDieuPhoi("Không thấy source: " + ", ".join(d["khong_thay"]))
         if not d["so_file"]:
             raise LoiDieuPhoi("Source chưa có file nào")
+        if d["anh"] == d["so_file"]:
+            raise LoiDieuPhoi("Source chỉ có ảnh. Mebo chưa dùng được ảnh, hãy thêm video")
 
     def quet_san(self, du_an: Path, src: list[str]) -> None:
         """Máy quét source ngay, để AI vào là có sẵn ảnh và bảng. Chỉ đọc source; hỏng thì AI tự quét như cũ."""

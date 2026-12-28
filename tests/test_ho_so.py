@@ -176,8 +176,9 @@ class HoSo(unittest.TestCase):
 
     def test_thieu_ho_so(self):
         self.assertEqual(brief.thieu_ho_so({**self.b, **DU}), [])
-        self.assertEqual(brief.thieu_ho_so({**self.b, **DU, "kb": {"kieu": "co", "chu": " "}, "may_quay": "lut", "phu_de": "file", "font": ""}), ["kb", "font", "lut", "file_phu_de"])
+        self.assertEqual(brief.thieu_ho_so({**self.b, **DU, "kb": {"kieu": "co", "chu": " "}, "may_quay": "lut", "phu_de": "file", "font": ""}), ["font", "lut", "file_phu_de"])  # kịch bản không bắt buộc
         self.assertEqual(brief.thieu_ho_so({**self.b, **DU, "kb": {"kieu": "khong"}}), [])
+        self.assertEqual(brief.thieu_ho_so({**self.b, **DU, "kb": {}, "source": []}), ["source"])
 
 
 del _Vong  # để bộ test này không chạy lại cả vòng kia

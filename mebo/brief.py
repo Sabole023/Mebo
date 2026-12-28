@@ -52,9 +52,7 @@ def thieu(b: dict) -> list[str]:
 
 def thieu_ho_so(b: dict) -> list[str]:
     """Còn gì phải chọn trước khi xác nhận ở tab Kịch bản."""
-    kb, ra = b.get("kb") or {}, thieu(b)
-    if kb.get("kieu") not in ("co", "khong") or (kb["kieu"] == "co" and not str(kb.get("chu") or "").strip()):
-        ra.append("kb")
+    ra = thieu(b)  # kịch bản có hay không cũng được, source thì bắt buộc
     ra += [k for k in CHUAN_BI if _trong(k, b.get(k))]
     if b.get("may_quay") == "lut" and _trong("lut", b.get("lut")):
         ra.append("lut")

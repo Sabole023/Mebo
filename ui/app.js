@@ -407,18 +407,19 @@ async function trangCaiDat() {
     h("div", { class: "o" }, h("div", { class: "nhan" }, "Phần bổ sung", hoi("Hai công cụ miễn phí chạy trên máy này. Thiếu thì Mebo vẫn dựng được.", "Phần bổ sung")), h("div", { id: "bo-sung" })),
     h("details", {}, h("summary", {}, "Đường dẫn khác"), h("div", {}, DUONG.map(dong))),
     nut("Lưu", async () => { if (await goi("luu_cai_dat", { cd: Object.fromEntries(Object.entries(o).map(([k, e]) => [k, e.value])) }) !== undefined) { CH = await goi("cau_hinh"); bao("Đã lưu"); kiem(); } }, "chinh"),
-    h("div", { class: "phien mo" }, `Mebo ${CH.phien}`, hoi("Mebo tự cập nhật khi mở, và chỉ tải mã của app. Dự án, source, cài đặt và hồ sơ nằm trên máy này; Mebo không đồng bộ chúng với máy nào khác.", "Cập nhật và dữ liệu"),
-      Object.assign(nut(hinh(VE.moi), async e => { const n = e.currentTarget; n.classList.add("quay"); try { if (!(await Promise.all([capNhat(), new Promise(r => setTimeout(r, 700))]))[0]) bao("Không thấy bản nào mới hơn"); } finally { n.classList.remove("quay"); } }, "tron"), { title: "Kiểm tra bản mới", ariaLabel: "Kiểm tra bản mới" })))));
+    h("div", { class: "phien mo" }, `Mebo ${CH.phien}`, hoi("Mebo tự tìm bản mới khi mở và mỗi 15 phút, chỉ tải mã của app. Dự án, source, cài đặt và hồ sơ nằm trên máy này; Mebo không đồng bộ chúng với máy nào khác.", "Cập nhật và dữ liệu"),
+      Object.assign(nut(hinh(VE.moi), async e => { const n = e.currentTarget; n.classList.add("quay"); try { if (!(await Promise.all([capNhat(), new Promise(r => setTimeout(r, 700))]))[0]) bao("Không thấy bản nào mới hơn"); else if (daTai && !$("dialog[open]")) moiMoLai(); } finally { n.classList.remove("quay"); } }, "tron"), { title: "Kiểm tra bản mới", ariaLabel: "Kiểm tra bản mới" })))));
   kiem(); taiBoSung();
 }
 
 // ---------- Cập nhật ----------
-let daTai = null;
-async function capNhat() { // tải sẵn bản mới rồi mời mở lại; trả về true nếu có bản mới
-  const n = $("#nut-ban-moi");
-  if (!daTai) {
-    const moi = await goiThang("ban_moi").catch(() => null);
-    if (!moi) return false;
+let daTai = null, daMoi = null, dangCapNhat = null, lucHoi = 0; // daMoi: bản đã mời mở lại, mỗi bản chỉ mời một lần
+const capNhat = () => dangCapNhat ??= timBan().finally(() => { dangCapNhat = null; });
+async function timBan() { // tải sẵn bản mới rồi mời mở lại; trả về true nếu có bản mới
+  const n = $("#nut-ban-moi"); lucHoi = Date.now();
+  const moi = await goiThang("ban_moi").catch(() => null); // đã tải một bản rồi vẫn hỏi: có thể vừa ra bản mới hơn nữa
+  if (!moi && !daTai) return false;
+  if (moi) {
     n.hidden = false; n.disabled = true; n.textContent = `Đang tải bản ${moi}`;
     try { daTai = await goiThang("cap_nhat"); } catch (e) {
       n.disabled = false; n.textContent = `Có bản mới ${moi}`; n.title = e.message;
@@ -427,8 +428,10 @@ async function capNhat() { // tải sẵn bản mới rồi mời mở lại; tr
     }
     n.disabled = false; n.title = ""; n.textContent = `Mở lại để dùng bản ${daTai}`; n.onclick = moiMoLai;
   }
-  if (!$("dialog[open]") && !["INPUT", "TEXTAREA"].includes(document.activeElement?.tagName)) moiMoLai(); // không chen ngang khi đang gõ
-  return true;
+  moiNeuRanh(); return true;
+}
+function moiNeuRanh() { // không chen ngang khi đang gõ hay đang mở hộp khác; rảnh tay thì mời
+  if (daTai && daMoi !== daTai && !$("dialog[open]") && !["INPUT", "TEXTAREA"].includes(document.activeElement?.tagName)) { daMoi = daTai; moiMoLai(); }
 }
 async function moiMoLai() {
   if (await hop(`Đã tải xong Mebo ${daTai}`, h("p", {}, `Máy bạn đang chạy bản ${CH.phien}. Mở lại để dùng bản mới. Dự án và cài đặt giữ nguyên.`), ["Để sau", null], ["Mở lại ngay", true, "chinh"])) goi("mo_lai");
@@ -462,5 +465,6 @@ async function nghe() {
     await hop(`Mebo ${t.phien}`, h("div", { class: "moi" }, h("p", { class: "mo" }, t.tu ? `Đã cập nhật từ bản ${t.tu}` : "Có gì mới"), h("ul", {}, t.moi.map(x => h("li", {}, x)))), ["Bắt đầu dùng", null, "chinh"]);
     goiThang("da_xem_ban").catch(() => {});
   }
-  capNhat(); setInterval(capNhat, 3 * 3600e3);
+  capNhat(); setInterval(capNhat, 15 * 60e3); setInterval(moiNeuRanh, 20e3);
+  addEventListener("focus", () => { if (Date.now() - lucHoi > 5 * 60e3) capNhat(); });
 })();

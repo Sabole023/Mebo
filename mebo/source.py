@@ -37,11 +37,14 @@ def liet_ke(duong_dan: list[str]) -> list[Path]:
     return list(ra.values())
 
 
+ANH = {".jpg", ".jpeg", ".png", ".heic", ".heif", ".webp", ".tif", ".tiff", ".bmp", ".dng", ".arw", ".cr2", ".cr3", ".nef"}  # máy quét chưa đọc được
+
+
 def dem(duong_dan: list[str], goc: Path) -> dict:
     files, o = liet_ke(duong_dan), Path(goc).stat().st_dev
     co = [(p.stat().st_size, p.stat().st_dev == o) for p in files]
     can, trong = sum(c for c, cung in co if not cung), shutil.disk_usage(goc).free
-    return {"so_file": len(files), "dung_luong": sum(c for c, _ in co), "trong": trong, "du_cho": can <= trong,
+    return {"so_file": len(files), "anh": sum(p.suffix.lower() in ANH for p in files), "dung_luong": sum(c for c, _ in co), "trong": trong, "du_cho": can <= trong,
             "cung_o": all(c for _, c in co), "khong_thay": [x for x in duong_dan if not Path(x).exists()]}
 
 
