@@ -50,6 +50,28 @@ class Kiem(unittest.TestCase):
         self.assertEqual(kq["font"], ["Baloo 2"])
         self.assertEqual([(c["can"], c["clip"]) for c in kq["canh"]], [("du", ["a"]), ("nghi", []), ("thieu", [])])
 
+    def test_nhan_xet_va_de_xuat(self):
+        d = {"canh": [{"ten": "Cầu", "can": "nghi"}], "nhan_xet": {"tom": " Rõ  ý ", "tot": ["a", 3, "b", "c"], "can_sua": ["1", "", "2", "3", "4"]},
+             "chuan_bi": {"ty_le": {"chon": "9:16", "ly_do": "TikTok"}, "phu_de": {"chon": "kich_ban", "ly_do": 5}, "khoang_lang": "vua", "may_quay": {"chon": "slog3"}, "nhac": {"chon": "co"}, "thuong_mai": {"chon": True}}}
+        kq = K.kiem(json.dumps(d), MA, [], True)
+        self.assertEqual(kq["nhan_xet"], {"tom": "Rõ ý", "tot": ["a", "b"], "can_sua": ["1", "2", "3"]})
+        self.assertEqual(kq["chuan_bi"], {"ty_le": {"chon": "9:16", "ly_do": "TikTok"}, "phu_de": {"chon": "kich_ban", "ly_do": ""}})
+        kq = K.kiem(json.dumps({**d, "nhom": []}), MA, [], False)
+        self.assertEqual((kq["nhan_xet"], list(kq["chuan_bi"])), (None, ["ty_le"]))  # không có kịch bản thì không nhận xét, không lấy lời từ kịch bản
+
+    def test_thieu_nhan_xet_van_dung_duoc(self):
+        for them in ({}, {"nhan_xet": "hay", "chuan_bi": [1]}, {"nhan_xet": {"tot": "x"}, "chuan_bi": {"nhac": {"chon": ["khong"]}}}):
+            kq = K.kiem(json.dumps({"canh": [{"ten": "Cầu"}], **them}), MA, [], True)
+            self.assertEqual((kq["nhan_xet"], kq["chuan_bi"]), (None, {}))
+
+    def test_xin_nhan_xet_khi_co_kich_ban(self):
+        nhan = lambda kieu, da="": K._loi_nhan({"kieu": kieu, "chu": "Cầu"}, [], [], {}, [], set(), 0, da)
+        self.assertIn('"nhan_xet"', nhan("co"))
+        self.assertNotIn('"nhan_xet"', nhan("khong"))
+        self.assertNotIn("kich_ban", nhan("khong"))
+        self.assertIn('"chuan_bi"', nhan("khong"))
+        self.assertIn("Đăng ở: YouTube", nhan("co", "Đăng ở: YouTube"))
+
     def test_khong_kich_ban_thi_lay_nhom(self):
         kq = K.kiem('{"nhom": [{"ten": "Phố", "clip": [1, 3]}, {"ten": "Rỗng", "clip": []}], "canh": 5, "font": 3}', MA, [], False)
         self.assertEqual(kq["nhom"], [{"ten": "Phố", "clip": ["a", "c"]}])

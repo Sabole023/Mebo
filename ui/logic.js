@@ -56,6 +56,13 @@ function nenHoiHan(han, boMay, ham, ts, D) {
   const con = Math.min(...Object.values(han || {}).map(x => 100 - x.utilization * 100));
   return con < 15 ? Math.max(0, Math.round(con)) : null;
 }
+// Đề xuất của AI cho bảng Chuẩn bị. Mục người dùng đã tự chọn khác thì vẫn hiện nhưng không tích sẵn
+function deXuat(kq, font, b) {
+  const cb = kq?.chuan_bi || {}, ds = [], them = (k, gia, ly_do) => { if (gia && b[k] !== gia) ds.push({ k, gia, ly_do, tich: !b[k] || ["de_xuat", "khong_ro"].includes(b[k]) || (b.ai_the || []).includes(k) }); };
+  if (kq?.chuan_bi) them("font", font, kq.the?.cam_xuc ? `Hợp phim ${kq.the.cam_xuc}` : "");
+  for (const k of ["may_quay", "phu_de", "khoang_lang", "nhac", "ty_le"]) them(k, cb[k]?.chon, cb[k]?.ly_do || "");
+  return ds;
+}
 // Kịch bản: nhận ra tài liệu theo đuôi, xếp theo tên và bỏ file trùng, nối vào phần đang có
 const laKichBan = t => /[^\\/]\.(docx?|pdf|xlsx?|xlsm|csv|tsv|pptx?|txt|md)$/i.test(t);
 const xepFile = ds => {
@@ -63,4 +70,4 @@ const xepFile = ds => {
   return [...new Set(ds)].sort((a, b) => ten(a).localeCompare(ten(b), "vi", { numeric: true }));
 };
 const noiKichBan = (cu, moi) => cu?.trim() ? cu.trimEnd() + "\n\n" + moi : moi;
-if (typeof module !== "undefined") module.exports = { chuPhut, conHan, conHoi, chonHet, laKichBan, locKho, nenHoiHan, noiKichBan, nutChinh, tenTrack, xepFile, xepKho };
+if (typeof module !== "undefined") module.exports = { chuPhut, conHan, conHoi, chonHet, deXuat, laKichBan, locKho, nenHoiHan, noiKichBan, nutChinh, tenTrack, xepFile, xepKho };

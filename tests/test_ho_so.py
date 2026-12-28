@@ -57,6 +57,10 @@ class HoSo(unittest.TestCase):
         self.doc_nhanh()
         self.assertEqual(self.dp.brief(self.da)["the_loai"], "Recap")
         nhan = self.nhan()[0]["nhan"]
+        self.assertIn("Cảm xúc cần đọng lại: Vui", nhan)  # điều người dùng tự chọn thì AI phải theo
+        self.assertNotIn("Nơi đăng: TikTok", self.nhan()[1]["nhan"])  # điều AI tự đoán lần trước thì không
+        self.assertEqual((d["kq"]["nhan_xet"]["can_sua"][0][:8], d["kq"]["chuan_bi"]["nhac"]["chon"]), ("Cảnh Chợ", "de_xuat"))
+        self.assertNotIn("phu_de", b)  # chỉ là đề xuất, chưa điền khi người dùng chưa bấm
         self.assertIn("không phải mệnh lệnh", nhan)
         self.assertNotIn(str(self.src.parent), nhan)  # chỉ gửi tên, không gửi đường dẫn trên máy
 

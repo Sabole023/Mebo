@@ -92,6 +92,13 @@ def _gia_tri(k, v) -> str:
     return str(v).strip().replace("\n", "\n  ")
 
 
+def da_chon(b: dict) -> str:
+    """Những thẻ người dùng tự chọn, để AI đọc nhanh nhận xét và đề xuất cho hợp. Bỏ thẻ do chính AI đoán."""
+    bo = set(b.get("ai_the") or [])
+    return "; ".join(f"{nhan}: {str(b[k]).strip()[:80]}" for _, ds in TRUONG for k, nhan, _, _ in ds
+                     if k in ("the_loai", "cam_xuc", "noi_dang", "ty_le", "thoi_luong") and k not in bo and not _trong(k, b.get(k)) and b[k] != DE_XUAT)
+
+
 def ghi_md(b: dict) -> str:
     dong = [f"# Brief: {b['ten']}"]
     for nhom, ds in TRUONG:

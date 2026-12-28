@@ -71,6 +71,9 @@ if "cổng G2" in nhan and not cp.exists():
 if nhan.startswith("ĐỌC NHANH"):
     ket(usage=DUNG, total_cost_usd=0.01, result="Mình không chắc" if gia == "nhanh_sai" else json.dumps({
         "the_loai": "Vlog", "cam_xuc": "Hoài niệm", "noi_dang": "TikTok", "thoi_luong": "1 phút", "font": [],
+        "nhan_xet": {"tom": "Kịch bản rõ, hơi dài so với 1 phút", "tot": ["Mở đầu có hình đẹp"], "can_sua": ["Cảnh Chợ chưa nói quay gì, thêm một hành động"]},
+        "chuan_bi": {"ty_le": {"chon": "9:16", "ly_do": "đăng TikTok"}, "phu_de": {"chon": "khong", "ly_do": "không có lời"}, "khoang_lang": {"chon": "khong", "ly_do": "không có lời"},
+                     "may_quay": {"chon": "thuong", "ly_do": "màu đã đủ tươi"}, "nhac": {"chon": "de_xuat", "ly_do": "piano chậm"}},
         "canh": [{"ten": "Cầu", "can": "du", "clip": [1], "ly_do": "rõ"}, {"ten": "Chợ", "can": "thieu", "clip": [], "ly_do": "không có"}],
         "nhom": [{"ten": "Phố", "clip": [1]}]}, ensure_ascii=False))
     sys.exit(0)

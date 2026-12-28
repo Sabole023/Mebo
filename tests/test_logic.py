@@ -17,6 +17,13 @@ class Logic(unittest.TestCase):
 
     HOI = [{"id": "a", "lua_chon": ["1", "2"], "de_xuat": 1}, {"id": "b", "lua_chon": ["1"], "de_xuat": None}, {"id": "c", "lua_chon": [], "de_xuat": None}]
 
+    def test_de_xuat_chuan_bi(self):
+        kq = {"the": {"cam_xuc": "Vui"}, "chuan_bi": {"nhac": {"chon": "de_xuat", "ly_do": "piano"}, "phu_de": {"chon": "nghe", "ly_do": "có lời"}, "may_quay": {"chon": "thuong", "ly_do": ""}, "ty_le": {"chon": "9:16", "ly_do": "TikTok"}, "khoang_lang": {"chon": "vua", "ly_do": ""}}}
+        ra = self.js("deXuat", kq, "Baloo 2", {"phu_de": "khong", "may_quay": "khong_ro", "ty_le": "16:9", "ai_the": ["ty_le"], "khoang_lang": "vua"})
+        self.assertEqual([(x["k"], x["gia"], x["tich"]) for x in ra], [("font", "Baloo 2", True), ("may_quay", "thuong", True), ("phu_de", "nghe", False), ("nhac", "de_xuat", True), ("ty_le", "9:16", True)])
+        self.assertEqual((ra[0]["ly_do"], ra[2]["ly_do"]), ("Hợp phim Vui", "có lời"))
+        self.assertEqual(self.js("deXuat", {"the": {}, "canh": []}, None, {}), [])  # kết quả đọc nhanh của bản cũ
+
     def test_file_kich_ban(self):
         self.assertEqual([self.js("laKichBan", t) for t in ("C:\\a\\Lời.DOCX", "b.pdf", "c.xls", "d.mp4", "pdf", "e.srt")], [True, True, True, False, False, False])
         self.assertEqual(self.js("xepFile", ["D:/b/Cảnh 10.pdf", "D:/a/Cảnh 2.pdf", "D:/c/an.txt", "D:/a/Cảnh 2.pdf"]), ["D:/c/an.txt", "D:/a/Cảnh 2.pdf", "D:/b/Cảnh 10.pdf"])

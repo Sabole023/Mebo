@@ -8,7 +8,7 @@ import threading
 import traceback
 from pathlib import Path
 
-from . import claude_code, phanloai, tai_lieu, token_dem
+from . import brief, claude_code, phanloai, tai_lieu, token_dem
 from .canh import DOCS, _doc, _so
 from .tep import doc_json, ghi_chu, ghi_json
 from .trangthai import APP
@@ -18,6 +18,8 @@ DAI_NHAT, NHIEU_NHAT = 200_000, 20  # chữ, file mỗi lần mở
 _GUI_NHAT = 40_000  # phần kịch bản gửi cho AI đọc nhanh
 _MOI_BANG, _CLIP_NHAT = 24, 240
 CAN = ("du", "nghi", "thieu")
+DE_XUAT = {"ty_le": ("9:16", "16:9", "1:1", "4:5"), "may_quay": ("thuong", "khong_ro"), "phu_de": ("nghe", "kich_ban", "khong"),
+           "khoang_lang": ("khong", "vua", "gat"), "nhac": ("de_xuat", "khong")}  # những mục AI được đề xuất ở bảng Chuẩn bị
 THE = ("the_loai", "cam_xuc", "noi_dang", "thoi_luong")
 # font có sẵn trong Windows và đủ dấu tiếng Việt, cho máy chưa có thư viện font
 _WINDOWS = (("Segoe UI", "segoeuib.ttf"), ("Georgia", "georgiab.ttf"), ("Times New Roman", "timesbd.ttf"), ("Arial", "arialbd.ttf"), ("Tahoma", "tahomabd.ttf"), ("Verdana", "verdanab.ttf"))
@@ -111,7 +113,7 @@ def _bang_anh(du_an: Path, ds: list[dict]) -> list[str]:
     return ten
 
 
-def _loi_nhan(kb: dict, ds: list[dict], bang: list[str], loi: dict[str, str], font: list[str], khong_tieng: set, bot: int) -> str:
+def _loi_nhan(kb: dict, ds: list[dict], bang: list[str], loi: dict[str, str], font: list[str], khong_tieng: set, bot: int, da_chon: str = "") -> str:
     def dong(i, c):
         return (f"{i}. {c['noi']}/{c['file']} | {c['giay']:.0f}s | " + ("âm thanh rời" if c["loai"] == "tieng" else "không tiếng" if c["id"] in khong_tieng else "có tiếng")
                 + (f" | nghe được: {loi[c['id']][:300]}" if loi.get(c["id"]) else ""))
@@ -125,11 +127,21 @@ def _loi_nhan(kb: dict, ds: list[dict], bang: list[str], loi: dict[str, str], fo
             p.append("\nDòng dạng === ... === là tên file nguồn, không phải cảnh. Các file bổ sung cho nhau: cùng một cảnh thì gộp làm một.")
         p.append('\nChia kịch bản thành cảnh, đúng thứ tự trong kịch bản, không thêm và không bỏ cảnh nào, rồi tìm clip hợp cho từng cảnh. `can`: "du" khi thấy rõ clip đúng nội dung; "nghi" khi có clip gần đúng hoặc không chắc; "thieu" khi không có clip nào. '
                  "Thà báo nghi còn hơn báo đủ sai." + (" Cảnh có lời thoại thì so với phần nghe được." if loi else ""))
-        mau = '"canh": [{"ten": "tối đa 5 chữ", "can": "du", "clip": [3, 4], "ly_do": "tối đa 8 chữ"}]'
+        p.append("\nTrước đó, đọc kịch bản như một biên tập viên khó tính rồi ghi vào `nhan_xet`: `tom` nói kịch bản này thế nào; `tot` là điểm nên giữ; `can_sua` là chỗ nên sửa, nói rõ cảnh nào và sửa ra sao. "
+                 "Xét ý chính, mở đầu, thứ tự, nhịp, độ dài so với thời lượng, lời thoại và chỗ khó quay. Không khen chung chung. Không có gì thì để mảng rỗng.")
+        mau = '"nhan_xet": {"tom": "một câu, tối đa 20 chữ", "tot": ["tối đa 2 ý, mỗi ý 15 chữ"], "can_sua": ["tối đa 3 ý, mỗi ý 25 chữ"]}, "canh": [{"ten": "tối đa 5 chữ", "can": "du", "clip": [3, 4], "ly_do": "tối đa 8 chữ"}]'
     else:
         p.append("\nNgười dùng không có kịch bản. Xếp clip thành 2 đến 6 nhóm theo nội dung.")
         mau = '"nhom": [{"ten": "tối đa 4 chữ", "clip": [1, 2]}]'
     p.append("\nFont có sẵn, chọn 3 tên hợp cảm xúc của video, khác kiểu nhau, chép đúng tên: " + ", ".join(font[:90]))
+    if da_chon:
+        p.append("\nNgười dùng đã chọn, phải theo: " + da_chon)
+    p.append("\nĐề xuất phần chuẩn bị vào `chuan_bi`, mỗi mục một giá trị trong danh sách và một lý do lấy từ " + ("kịch bản hoặc clip" if co else "clip") + ':\n- `ty_le`: khung hình "9:16", "16:9", "1:1" hoặc "4:5"\n'
+             '- `may_quay`: "thuong" khi màu trên ảnh đã bình thường; "khong_ro" khi hình xám, nhạt như quay log, hoặc không chắc\n'
+             '- `phu_de`: "nghe" khi clip có lời nói cần chép; ' + ('"kich_ban" khi lời nói đúng nguyên văn kịch bản; ' if co else "") + '"khong" khi phim không cần chữ\n'
+             '- `khoang_lang`: "khong" giữ nguyên nhịp hoặc không có lời nói; "vua" bỏ chỗ ngừng dài; "gat" cắt sát cho video nhanh\n'
+             '- `nhac`: "de_xuat" khi nên có nhạc, lý do ghi loại nhạc hợp; "khong" khi chỉ nên dùng tiếng thật')
+    mau += ', "chuan_bi": {' + ", ".join(f'"{k}": {{"chon": "", "ly_do": "tối đa 8 chữ"}}' for k in DE_XUAT) + "}"
     p.append("\nTrả lời đúng một khối JSON, không thêm chữ nào khác, chữ tiếng Việt:\n"
              '{"the_loai": "Vlog | MV | Recap | Quảng cáo | Phỏng vấn | Phim ngắn, hoặc loại khác", "cam_xuc": "tối đa 3 chữ", "noi_dang": "TikTok | YouTube | Facebook", "thoi_luong": "ví dụ 30 giây, 1 phút, 3 phút", "font": ["", "", ""], ' + mau + "}")
     return "\n".join(p)
@@ -161,6 +173,14 @@ def kiem(chu: str, ma: list[str], font: list[str], co_kich_ban: bool) -> dict:
     for c in d.get("nhom") if isinstance(d.get("nhom"), list) else []:
         if isinstance(c, dict) and (t := ngan(c.get("ten"), 60)) and (ds := clip(c.get("clip"))):
             ra["nhom"].append({"ten": t, "clip": ds})
+    def y(x, nhieu):
+        return [t for i in (x if isinstance(x, list) else []) if (t := ngan(i, 220))][:nhieu]
+    nx = d.get("nhan_xet") if co_kich_ban and isinstance(d.get("nhan_xet"), dict) else {}
+    nx = {"tom": ngan(nx.get("tom"), 200), "tot": y(nx.get("tot"), 2), "can_sua": y(nx.get("can_sua"), 3)}
+    ra["nhan_xet"] = nx if any(nx.values()) else None
+    cb = d.get("chuan_bi") if isinstance(d.get("chuan_bi"), dict) else {}
+    ra["chuan_bi"] = {k: {"chon": v["chon"], "ly_do": ngan(v.get("ly_do"), 100)} for k, duoc in DE_XUAT.items()
+                      if isinstance(v := cb.get(k), dict) and v.get("chon") in duoc and (co_kich_ban or v["chon"] != "kich_ban")}
     ra["canh"], ra["nhom"] = ra["canh"][:300], ra["nhom"][:12]
     if co_kich_ban and not ra["canh"]:
         raise LoiKichBan("AI chưa chia được cảnh từ kịch bản này. Bấm thử lại")
@@ -268,7 +288,7 @@ class DocNhanh:
         loi = {c["id"]: x for c in ds if (x := co.get(str(hang[c["id"]]["file"]).lower()))}
         self._ghi(du_an, buoc="doc")
         font = [f["ten"] for f in cac_font(self.dp.cd["thu_vien"], b.get("thuong_mai"))]
-        nhan = _loi_nhan(kb, ds, _bang_anh(du_an, ds), loi, font, khong, len(tat) - len(ds))
+        nhan = _loi_nhan(kb, ds, _bang_anh(du_an, ds), loi, font, khong, len(tat) - len(ds), brief.da_chon(b))
         k, dem = self._goi(du_an, nhan)
         token_dem.ghi(du_an, "doc_nhanh", k.session_id, dem.model, dem.tong())
         self._con()

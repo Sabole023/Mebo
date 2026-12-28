@@ -97,7 +97,7 @@ function veKichBan() {
   neuDoi("man", ["kb", da], () => { const m = khoa.man; khoa = { man: m }; thay($("#chinh"), h("div", { class: "kb" }, h("div", { class: "kb-cot" }, h("div", { id: "kb-dau" }), h("div", { id: "kb-giua" })), h("div", { class: "kb-cot", id: "kb-phai" }))); });
   neuDoi("kbd", [HS.lan, b.kb.kieu, s], veKbDau);
   neuDoi("kbg", [HS.lan, b.kb.kieu, HS.sua, s, dangSoan(), n.tt, n.buoc, n.loi, n.kq, n.cu, b.source.length > 0, D?.canh.length, !HS.thieu.length], () => giuCho($("#kb-giua"), veKbGiua));
-  neuDoi("kbp", [{ ...b, kb: 0 }, HS.thieu, HS.dem, HS.bs, s, D?.trang_thai, D?.canh.length, n.tt], veKbPhai);
+  neuDoi("kbp", [{ ...b, kb: 0 }, HS.thieu, HS.dem, HS.bs, s, D?.trang_thai, D?.canh.length, n.tt, n.cu, n.kq?.chuan_bi], veKbPhai);
 }
 function veKbDau() {
   const o = h("input", { type: "text", id: "kb-ten", "aria-label": "Tên phim", placeholder: "Đặt tên cho phim", autocomplete: "off", maxlength: "80", disabled: !suaKb(), oninput: () => datHS({ ten: o.value }, true) });
@@ -115,6 +115,21 @@ const GUI_AI = "Mebo gửi kịch bản và ảnh nhỏ của từng clip tới 
 function anhClip(ids) {
   return h("div", { class: "kb-anhs" }, ids.map(i => D.canh.find(c => c.id === i)).filter(Boolean).slice(0, 3).map(c => Object.assign(nen(h("i", { class: "kb-anh" }, !c.anh && hinh(c.loai === "tieng" ? VE.nhac : HINH.G3)), D.ten, c.anh), { title: c.file })));
 }
+const khungNhanXet = x => h("div", { class: "kb-nx" }, h("b", {}, x.tom || "AI nhận xét kịch bản"), h("ul", {}, [["Giữ", x.tot], ["Nên sửa", x.can_sua]].map(([chu, ds]) => ds.map(y => h("li", { class: chu === "Giữ" ? "mo" : "" }, h("strong", {}, chu), h("span", {}, y))))));
+const coDeXuat = () => { const n = nhanhKb(); return dangSoan() && n.tt === "xong" && !n.cu && n.kq?.chuan_bi && Object.keys(n.kq.chuan_bi).length > 0; };
+async function moDeXuat() {
+  const kq = nhanhKb().kq, kho = kq.font.length ? await goi("cac_font", { thuong_mai: !!HS.b.thuong_mai }) || [] : []; // phim kiếm tiền thì bỏ font chỉ cho cá nhân
+  const ds = deXuat(kq, kq.font.find(t => kho.some(f => f.ten === t)), HS.b); if (!ds.length) return bao("Bảng Chuẩn bị đã đúng như AI đề xuất");
+  const TEN = { font: "Font chữ", may_quay: "Máy quay", phu_de: "Phụ đề", khoang_lang: "Khoảng lặng", nhac: "Nhạc", ty_le: "Khung hình" };
+  const chu = (k, v) => v === AI && k !== "nhac" ? "AI chọn" : CHON_CB[k]?.find(([m]) => m === v)?.[1] ?? (k === "nhac" ? "Nhạc của bạn" : tenFile(String(v)));
+  const o = ds.map(x => h("input", { type: "checkbox", checked: x.tich }));
+  const v = await hop("AI đề xuất", h("div", { class: "luu-moc kb-dx" }, ds.map((x, i) => h("label", { class: "lc" }, o[i], h("span", {}, h("b", {}, `${TEN[x.k]}: ${chu(x.k, x.gia)}`), h("small", {}, [x.ly_do, HS.b[x.k] && !x.tich && `bạn đang chọn ${chu(x.k, HS.b[x.k])}`].filter(Boolean).join(", ")))))), ["Để sau", null], ["Dùng mục đã tích", true, "chinh"]);
+  if (!v) return;
+  const doi = Object.fromEntries(ds.filter((x, i) => o[i].checked).map(x => [x.k, x.gia])); if (!Object.keys(doi).length) return;
+  await datHS({ ...doi, ...(doi.may_quay ? { lut: "" } : {}) });
+  if (doi.phu_de === "nghe") await moiTai("whisper");
+  if (["vua", "gat"].includes(doi.khoang_lang)) await moiTai("auto_editor");
+}
 const CAN_CO = { du: "Đủ", nghi: "Chưa chắc", thieu: "Thiếu" };
 function giuCho(e, ve) { // vẽ lại khi đang gõ thì con trỏ ở nguyên chỗ
   const a = document.activeElement, o = a?.tagName === "TEXTAREA" && e.contains(a) && [a.selectionStart, a.selectionEnd, a.scrollTop];
@@ -127,7 +142,7 @@ function veKbGiua() {
     hoi("Chọn được nhiều file một lần, hoặc thả vào đây. Mebo lấy chữ ngay trên máy, không sửa file gốc. PDF scan và file có mật khẩu thì chưa đọc được.", "Chọn file kịch bản"));
   if (ds?.length && !HS.sua) {
     const dem = k => ds.filter(c => c.can === k).length;
-    return thay(g, h("div", { class: "kb-giay" }, dauFile, h("ol", { class: "kb-ds" + (co ? "" : " kb-nhom") }, ds.map((c, i) => h("li", {}, h("span", { class: "so mo" }, co ? String(i + 1) : ""), h("div", {}, h("b", {}, c.ten), h("small", { class: "mo" }, co ? c.ly_do : `${c.clip.length} clip`)), anhClip(c.clip), co && h("strong", { class: "kb-" + c.can }, CAN_CO[c.can])))),
+    return thay(g, h("div", { class: "kb-giay" }, dauFile, co && q.nhan_xet && khungNhanXet(q.nhan_xet), h("ol", { class: "kb-ds" + (co ? "" : " kb-nhom") }, ds.map((c, i) => h("li", {}, h("span", { class: "so mo" }, co ? String(i + 1) : ""), h("div", {}, h("b", {}, c.ten), h("small", { class: "mo" }, co ? c.ly_do : `${c.clip.length} clip`)), anhClip(c.clip), co && h("strong", { class: "kb-" + c.can }, CAN_CO[c.can])))),
       h("div", { class: "kb-chan" }, co && s && n.tt !== "dang" && h("button", { type: "button", onclick: () => { HS.sua = true; veKichBan(); $("#kb-chu").focus(); } }, "Sửa kịch bản"),
         lai || (n.tt !== "dang" && h("span", { class: "mo" }, co ? [dem("du") + " cảnh đủ", dem("nghi") && dem("nghi") + " chưa chắc", dem("thieu") && dem("thieu") + " thiếu"].filter(Boolean).join(", ") : "AI sẽ viết dàn ý ở tab Phân tích để bạn duyệt")), h("span", { class: "kb-day" }), (n.cu || n.loi || n.tt === "dang") && nutDoc("Đọc lại"))));
   }
@@ -199,7 +214,7 @@ function veKbPhai() {
   const con = Object.keys(THE_PHIM).filter(k => thieuKb([k])).length + Object.values(O_CB).filter(x => thieuKb(x[2])).length + thieuKb(["ten"]) + thieuKb(["kb"]), dien = Object.keys(TU_DIEN).filter(k => HS.thieu.includes(k));
   const san = !con && !HS.thieu.length && !loiSource();
   const thieuGi = [thieuKb(["ten"]) && "tên phim", thieuKb(["kb"]) && "kịch bản"].filter(Boolean);
-  thay(e, h("div", { class: "kb-cuon" }, h("h2", {}, "Video này là"), h("div", { class: "kb-the" }, the), h("h2", {}, "Chuẩn bị"), h("div", { class: "kb-luoi-o" }, cb)),
+  thay(e, h("div", { class: "kb-cuon" }, h("h2", {}, "Video này là"), h("div", { class: "kb-the" }, the), h("h2", {}, "Chuẩn bị"), coDeXuat() && nut("AI đề xuất phần chuẩn bị", moDeXuat, "kb-nut-dx"), h("div", { class: "kb-luoi-o" }, cb)),
     h("div", { class: "nut" }, soan ? [
       con > 0 && h("p", { class: "mo" }, thieuGi.length === con ? `Còn thiếu ${thieuGi.join(" và ")}` : `Còn ${con} mục` + (thieuGi.length ? `, có cả ${thieuGi.join(" và ")}` : " viền đỏ")),
       dien.length > 0 && nut("Để AI chọn phần còn lại", () => datHS(Object.fromEntries(dien.map(k => [k, k === "ty_le" ? khung(b.noi_dang) || AI : TU_DIEN[k]])))),
