@@ -74,4 +74,13 @@ const xepFile = ds => {
   return [...new Set(ds)].sort((a, b) => ten(a).localeCompare(ten(b), "vi", { numeric: true }));
 };
 const noiKichBan = (cu, moi) => cu?.trim() ? cu.trimEnd() + "\n\n" + moi : moi;
-if (typeof module !== "undefined") module.exports = { chuPhut, conHan, conHoi, chonHet, deXuat, laKichBan, locKho, nenHoiHan, noiKichBan, nutChinh, tenTrack, xepFile, xepKho };
+// Timecode giờ:phút:giây.mili.
+function tcMs(s) { const t = Math.max(0, Math.round((s || 0) * 1000)), p = (n, d = 2) => String(n).padStart(d, "0"); return `${p(Math.floor(t / 3600000))}:${p(Math.floor(t / 60000) % 60)}:${p(Math.floor(t / 1000) % 60)}.${p(t % 1000, 3)}`; }
+function docTc(chu) { // "83.5", "1:23,5" hay "00:01:23.500" đều được; sai thì null
+  const m = /^(?:(?:(\d+):)?(\d{1,2}):)?(\d+)(?:[.,](\d{1,3}))?$/.exec(String(chu).trim());
+  return m && !(m[2] !== undefined && +m[3] > 59) && !(m[1] !== undefined && +m[2] > 59) ? +(m[1] || 0) * 3600 + +(m[2] || 0) * 60 + +m[3] + +`0.${m[4] || 0}` : null;
+}
+// Khoảng cách hai vạch thước sao cho nhãn không chen nhau.
+const buocThuoc = (dai, rong, nhan = 84) => [.1, .2, .5, 1, 2, 5, 10, 15, 30, 60, 120, 300, 600, 900, 1800, 3600].find(b => b / dai * rong >= nhan) || 7200;
+const doanTai = (v1, t) => v1.findIndex(c => t >= c.dau - .01 && t < c.dau + c.dai - .01);
+if (typeof module !== "undefined") module.exports = { buocThuoc, chuPhut, conHan, conHoi, chonHet, deXuat, doanTai, docTc, laKichBan, locKho, nenHoiHan, noiKichBan, nutChinh, tcMs, tenTrack, xepFile, xepKho };

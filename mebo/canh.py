@@ -83,13 +83,13 @@ def cac_ban(du_an: Path, video: list[str]) -> dict:
 
 def lop(du_an: Path, plan: str = "plan.csv") -> dict:
     """Các lớp của kế hoạch theo giây, tính chỗ đặt như vedit.py build. `tep` là đường dẫn AI viết, chỉ dùng trong máy."""
-    ra, anh = {}, {PureWindowsPath(c["file"]).stem.lower(): c["anh"] for c in kho(du_an) if c["anh"]}
+    ra, co = {}, {PureWindowsPath(c["file"]).stem.lower(): c for c in kho(du_an)}
     for d in _doc(Path(du_an) / DOCS / plan):
         a, b = _so(d.get("in") or 0, -1), _so(d.get("out"), -1)
         if a < 0 or b <= a or not d.get("track") or not d.get("file"):
             continue
         ten = PureWindowsPath(d["file"]).stem
-        hinh = next((anh[k] for k in sorted(anh, key=len, reverse=True) if ten.lower() == k or ten.lower().startswith(k + "_")), None)
+        goc = next((co[k] for k in sorted(co, key=len, reverse=True) if ten.lower() == k or ten.lower().startswith(k + "_")), None)
         dau = None
         for t in d["track"].upper().split("+"):
             if not re.fullmatch(r"[VA]\d+", t):
@@ -97,7 +97,7 @@ def lop(du_an: Path, plan: str = "plan.csv") -> dict:
             truoc = ra.setdefault(t, [])
             if dau is None:
                 dau = _so(d["start"], 0) if d.get("start") else truoc[-1]["dau"] + truoc[-1]["dai"] if truoc else 0
-            truoc.append({"dau": round(dau, 3), "dai": round(b - a, 3), "ten": _ten(d.get("note") or "") or _ten(ten) or ten, "anh": hinh if t[0] == "V" else None,
+            truoc.append({"dau": round(dau, 3), "dai": round(b - a, 3), "ten": _ten(d.get("note") or "") or _ten(ten) or ten, "anh": goc["anh"] if goc and t[0] == "V" else None, "goc": goc["file"] if goc else None,
                           "file": PureWindowsPath(d["file"]).name, "vao": round(a, 3), "gain": _so(d.get("gain")), "muc": _muc(d.get("muc") or ""), "tep": d["file"]})
     return ra
 

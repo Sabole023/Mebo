@@ -62,6 +62,15 @@ class Logic(unittest.TestCase):
         self.assertEqual(x(False), ["B1", "A5", "A5.2", "A5.10", ""])
         self.assertEqual(x(True), ["A5", "A5.2", "A5.10", "B1", ""])
 
+    def test_timecode(self):
+        self.assertEqual([self.js("tcMs", s) for s in (0, 83.5, 3725.0406, 59.9996)], ["00:00:00.000", "00:01:23.500", "01:02:05.041", "00:01:00.000"])
+        self.assertEqual([self.js("docTc", c) for c in ("83.5", "1:23,5", "00:01:23.500", "90", "1:75", "1:75:00", "abc", "")], [83.5, 83.5, 83.5, 90, None, None, None, None])
+
+    def test_thuoc_va_doan(self):
+        self.assertEqual([self.js("buocThuoc", d, 1000) for d in (5, 60, 600, 7200)], [.5, 10, 60, 900])
+        v1 = [{"dau": 0, "dai": 2}, {"dau": 2, "dai": 3}]
+        self.assertEqual([self.js("doanTai", v1, t) for t in (0, 1.995, 4, 5)], [0, 1, 1, -1])
+
     def test_loc_kho(self):
         def loc(k, giu=()):
             return [c["ten"] for c in self.js("locKho", self.KHO, k, list(giu))]

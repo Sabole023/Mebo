@@ -487,9 +487,9 @@ class Api:
         subprocess.Popen(f'explorer "{self._da_xuat}"')
 
     # --- Ghi chú ---
-    def them_ghi_chu(self, ten: str, video: str, giay: float, loi: str) -> dict:
+    def them_ghi_chu(self, ten: str, video: str, giay: float, loi: str, den: float | None = None) -> dict:
         try:
-            g = ghichu.them(self._du_an(ten), video, giay, loi)
+            g = ghichu.them(self._du_an(ten), video, giay, loi, den)
         except ValueError as e:
             raise LoiApi(str(e)) from None
         self._doi()

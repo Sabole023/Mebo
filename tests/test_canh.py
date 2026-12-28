@@ -47,6 +47,7 @@ class Canh(unittest.TestCase):
         self.assertEqual(d["dai"], 4.5)
         self.assertEqual([(c["dau"], c["dai"], c["ten"]) for c in d["lop"]["V1"]], [(0, 2.5, "cầu"), (2.5, 2, "C010")])
         self.assertEqual([bool(c["anh"]) for c in d["lop"]["V1"]], [True, False])  # C010 không phải C01
+        self.assertEqual(d["lop"]["V1"][0]["goc"], "C01.MP4")  # để biết đoạn này là bản quay nào
         self.assertEqual((d["lop"]["V2"][0]["ten"], d["lop"]["A1"][0]["dai"]), ("Tieu De", 2.5))
 
     def test_doan_co_du_thong_tin_de_ve_layer(self):

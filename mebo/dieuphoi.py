@@ -15,7 +15,7 @@ from pathlib import Path
 from typing import Callable
 
 from . import brief as B
-from . import bo_may, canhphim, claude_code, ghichu, khotang, kichban, luu, macanh, nhac, nhom, phanloai, phude, source, tiendo, token_dem, trangthai
+from . import bo_may, canh, canhphim, claude_code, ghichu, khotang, kichban, luu, macanh, nhac, nhom, phanloai, phude, source, tiendo, token_dem, trangthai
 from .tep import doc_json, ghi_chu, ghi_json
 from .trangthai import APP, GIAI_DOAN
 
@@ -476,7 +476,7 @@ class DieuPhoi:
             raise LoiDieuPhoi("Chờ Claude làm xong lượt này rồi gửi ghi chú")
         if t["nhac"] in ("goi_y", "nghe"):
             raise LoiDieuPhoi("Chọn nhạc trước, ghi chú vẫn được giữ")
-        nhan = ("Người dùng xem bản xem thử và ghi chú theo mốc thời gian:\n" + ghichu.thanh_loi_nhan(ds) +
+        nhan = ("Người dùng xem bản xem thử và ghi chú theo mốc thời gian:\n" + ghichu.thanh_loi_nhan(ds, lambda v: canh.lop(du_an, p).get("V1", []) if (p := canh.plan_cua(du_an, v)) else []) +
                 "".join(f"\n- {h['hoi']} → {tra_loi[h['id']]}" for h in (t["ket_qua"] or {}).get("cau_hoi") or [] if (tra_loi or {}).get(h["id"])) +
                 (f"\nLời nhắn thêm: {them.strip()}" if them.strip() else "") +
                 "\nSửa theo ghi chú, xuất phiên bản mới (không ghi đè bản cũ). " + self._giao(t))

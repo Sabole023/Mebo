@@ -425,7 +425,7 @@ class Vong(unittest.TestCase):
         self.gia("ok")
         self.chay()
         self.assertEqual(ghichu.chua_gui(self.da), [])
-        self.assertIn("0:42.5", self.nhan()[-1]["nhan"])
+        self.assertIn("00:00:42.500", self.nhan()[-1]["nhan"])
 
 
 class Nhac(Vong):
@@ -547,7 +547,20 @@ class Nhac(Vong):
 
 class GhiChu(unittest.TestCase):
     def test_moc_giay(self):
-        self.assertEqual([ghichu.moc(x) for x in (0, 42.5, 59.96, 125.04, 3725)], ["0:00.0", "0:42.5", "1:00.0", "2:05.0", "1:02:05.0"])
+        self.assertEqual([ghichu.moc(x) for x in (0, 42.5, 59.96, 125.04, 3725)], ["00:00:00.000", "00:00:42.500", "00:00:59.960", "00:02:05.040", "01:02:05.000"])
+
+    def test_ghi_chu_ca_doan(self):
+        with tempfile.TemporaryDirectory() as t:
+            ghichu.them(Path(t), "a.mp4", 1, "bỏ đoạn", 3.5)
+            ghichu.them(Path(t), "a.mp4", 9, "sáng hơn")
+            v1 = [{"file": f"A{i}.mp4", "dau": i * 2.0, "dai": 2.0} for i in range(5)]
+            x = ghichu.thanh_loi_nhan(ghichu.chua_gui(Path(t)), lambda v: v1).split("\n")
+            self.assertEqual(x[0], "- a.mp4 từ 00:00:01.000 đến 00:00:03.500: bỏ đoạn [trên V1: đoạn 1 A0.mp4 (00:00:00.000 tới 00:00:02.000), đoạn 2 A1.mp4 (00:00:02.000 tới 00:00:04.000)]")
+            self.assertEqual(x[1], "- a.mp4 tại 00:00:09.000: sáng hơn [trên V1: đoạn 5 A4.mp4 (00:00:08.000 tới 00:00:10.000)]")
+            self.assertIn("chỉ sửa trong đoạn đó", x[2])
+            for den in (1, .5):
+                with self.assertRaises(ValueError):
+                    ghichu.them(Path(t), "a.mp4", 1, "x", den)
 
     def test_xoa_va_loi_rong(self):
         with tempfile.TemporaryDirectory() as t:

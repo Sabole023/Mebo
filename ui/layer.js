@@ -70,7 +70,7 @@ const HINH_L = { "Hình": "M4 5h16v14H4zM4 15l5-4l4 3l3-2l4 3", "Chữ": "M5 7V5
   "Nhạc": "M9 18V6l10-2v12M9 18a2.500 2.500 0 1 1-5 0a2.500 2.500 0 0 1 5 0zM19 16a2.500 2.500 0 1 1-5 0a2.500 2.500 0 0 1 5 0z", "Hiệu ứng": "M12 3v4M12 17v4M3 12h4M17 12h4M6 6l2.500 2.500M15.500 15.500L18 18M18 6l-2.500 2.500M8.500 15.500L6 18" };
 function veLayer(noi, v) {
   if (!khopBan(v)) return thay(noi, h("p", { class: "mo lop-trong" }, "Bản này không có thông tin layer."));
-  const n = v.duration, lop = daiNay().lop, track = tenTrack(lop), tin = h("span", { class: "l-tin" }), trong = h("div", { class: "l-trong" }), cuon = h("div", { class: "layer" }, trong);
+  const n = v.duration, lop = daiNay().lop, track = tenTrack(lop), thuoc = h("div", { class: "thuoc" }), tin = h("span", { class: "l-tin" }), trong = h("div", { class: "l-trong" }), cuon = h("div", { class: "layer" }, trong);
   const dat = (e, c) => { e.style.left = c.dau / n * 100 + "%"; e.style.width = c.dai / n * 100 + "%"; return e; }, oTieng = {}, thieu = [];
   let chon = null;
   const hang = track.map(({ ma, ten }) => {
@@ -84,15 +84,16 @@ function veLayer(noi, v) {
     });
     return h("div", { class: `l-hang ${LOP[ten] || ""}` }, h("div", { class: "l-ten", title: `${ten}, track ${ma}` }, hinh(HINH_L[ten]), h("span", {}, ten), h("small", {}, ma)), h("div", { class: "l-day" }, doan));
   });
-  thay(trong, h("div", { class: "l-hang l-ghi" }, h("div", { class: "l-ten" }), h("div", { class: "l-day" })), hang, h("i", { class: "l-kim" }));
-  trong.style.gridTemplateRows = "auto " + track.map(t => `minmax(${t.ma === "V1" ? 44 : 28}px, ${CAO[t.ten]}fr)`).join(" ");
-  let z = 1;
-  const phong = moi => { const giua = v.currentTime / n; z = Math.min(8, Math.max(1, moi)); trong.style.setProperty("--z", z); bot.disabled = z === 1; themZ.disabled = z === 8; const d = cuon.clientWidth - 134; cuon.scrollLeft = giua * d * z - d / 2; };
+  thay(trong, h("div", { class: "l-hang l-ghi" }, h("div", { class: "l-ten" }), h("div", { class: "l-day" })), h("div", { class: "l-hang l-thuoc" }, h("div", { class: "l-ten" }), thuoc), hang, h("div", { class: "vung", hidden: true }), h("i", { class: "l-kim" }));
+  trong.style.gridTemplateRows = "auto auto " + track.map(t => `minmax(${t.ma === "V1" ? 44 : 28}px, ${CAO[t.ten]}fr)`).join(" ");
+  let z = 1; const keThuoc = () => veThuoc(thuoc, v, (cuon.clientWidth - 134) * z);
+  const phong = moi => { const giua = v.currentTime / n; z = Math.min(8, Math.max(1, moi)); trong.style.setProperty("--z", z); bot.disabled = z === 1; themZ.disabled = z === 8; const d = cuon.clientWidth - 134; cuon.scrollLeft = giua * d * z - d / 2; keThuoc(); };
+  new ResizeObserver(keThuoc).observe(cuon);
   const bot = h("button", { type: "button", "aria-label": "Thu nhỏ", title: "Thu nhỏ", onclick: () => phong(z / 2) }, hinh("M5 12h14")), themZ = h("button", { type: "button", "aria-label": "Phóng to", title: "Phóng to (Ctrl và lăn chuột)", onclick: () => phong(z * 2) }, hinh("M5 12h14M12 5v14"));
   cuon.addEventListener("wheel", e => { if (e.ctrlKey) { e.preventDefault(); phong(e.deltaY < 0 ? z * 1.25 : z / 1.25); } }, { passive: false });
   keoTua(trong, v, e => { const r = $(".l-day", trong).getBoundingClientRect(); return (e.clientX - r.left) / r.width; });
   thay(noi, cuon, h("div", { class: "l-chan" }, tin, bot, themZ));
-  phong(1); nhipLayer(v); veMoc();
+  phong(1); nhipLayer(v); veMoc(); capDoan(v);
   chupKhung(v.src, thieu.map(([c]) => c.dau + c.dai / 2), (i, a) => traiHinh(thieu[i][1], a), () => trong.isConnected);
   laySong().then(d => { if (!trong.isConnected) return;
     for (const [ma, es] of Object.entries(oTieng)) {
@@ -106,6 +107,7 @@ function nhipLayer(v) {
     e.style.setProperty("--p", p); const c = e.parentNode, d = c.clientWidth - 134, x = p * (e.clientWidth - 134);
     if (!v.paused && e.clientWidth > c.clientWidth + 2 && (x < c.scrollLeft || x > c.scrollLeft + d - 20)) c.scrollLeft = x - 40;
   }
+  for (const e of document.querySelectorAll("#lop-lon .thanh-doan")) e.nhip();
   const g = $("#lop-gio"); if (g) g.textContent = `${phut(v.currentTime)} / ${phut(v.duration)}`;
   const b = $("#lop-phat"); if (b && b.dataset.chay !== String(!v.paused)) { b.dataset.chay = !v.paused; thay(b, hinh(v.paused ? VE.phat : VE.dung, v.paused ? "dac" : "dam"), h("span", {}, v.paused ? "Phát" : "Dừng")); }
 }
@@ -115,7 +117,7 @@ function moLayer() {
   const v = $("#giua-man video"), d = $("#lop-lon"); if (!v?.duration || d.open) return;
   const noi = h("div", { class: "cho-lop" });
   thay(d, h("div", { class: "lop-dau" }, h("button", { type: "button", class: "chinh co-hinh", onclick: dongLayer }, hinh(VE.lui), h("span", {}, "Quay lại phim")), h("h1", {}, "Các layer"), h("span", { id: "lop-gio", class: "so" }),
-    h("button", { type: "button", id: "lop-phat", class: "co-hinh", title: "Phát hoặc dừng (phím cách)", onclick: () => v.onclick() })), noi);
+    h("button", { type: "button", id: "lop-phat", class: "co-hinh", title: "Phát hoặc dừng (phím cách)", onclick: () => v.onclick() })), thanhDoan(v), noi);
   d.showModal(); veLayer(noi, v);
 }
 function dongLayer() { const d = $("#lop-lon"); if (d.open) d.close(); thay(d); }
