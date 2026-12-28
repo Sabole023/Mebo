@@ -1,6 +1,6 @@
 <h1><picture><source media="(prefers-color-scheme: dark)" srcset="ui/logo-toi.png"><img src="ui/logo-sang.png" alt="Mebo" height="72"></picture></h1>
 
-App Windows nhẹ để dựng video cùng AI. Bạn khai brief và source, AI phân loại cảnh, dựng, chỉnh màu và xuất theo một quy trình có sẵn. Mebo dừng ở từng bước để bạn xem, ghi chú theo mốc giây và duyệt. Kết quả là timeline mở được trong Premiere hoặc DaVinci Resolve, kèm bản xem thử.
+App Windows nhẹ để dựng video cùng AI. Bạn viết hoặc thả kịch bản và source, AI đọc nhanh, báo cảnh nào còn thiếu, rồi phân loại cảnh, dựng, chỉnh màu và xuất theo một quy trình có sẵn. Mebo dừng ở từng bước để bạn xem, ghi chú theo mốc giây và duyệt. Kết quả là timeline mở được trong Premiere hoặc DaVinci Resolve, kèm bản xem thử.
 
 *Mebo is a light Windows app that edits video with an AI agent. You fill in a brief, the agent follows a built-in editing workflow, and you approve each stage. The interface is in Vietnamese.*
 
@@ -17,6 +17,15 @@ App Windows nhẹ để dựng video cùng AI. Bạn khai brief và source, AI p
 | Claude API key | [Claude Code](https://code.claude.com/docs) và biến môi trường `ANTHROPIC_API_KEY` | Đang dùng thật |
 
 Gói tháng không kèm API key; API tính tiền riêng theo lượng dùng. Google Flow không dựng phim: tạo clip ở đó, tải về rồi thêm vào source.
+
+## Phần bổ sung, không bắt buộc
+
+Mebo hỏi trước khi tải, và gỡ được trong **Cài đặt**. Cả hai miễn phí và chạy ngay trên máy bạn.
+
+| Tên | Dùng để | Dung lượng tải |
+|---|---|---|
+| [Auto Editor](https://github.com/WyattBlue/auto-editor) | Tìm khoảng lặng để cắt. Thiếu thì Mebo dùng FFmpeg | 44 MB |
+| [faster-whisper](https://github.com/SYSTRAN/faster-whisper) | Nghe lời nói, chép thành phụ đề để bạn soát | khoảng 3,1 GB (card NVIDIA), 1,7 GB (không card) hoặc 0,6 GB (bản nhẹ) |
 
 ## Cài
 
@@ -52,9 +61,9 @@ Khi mở và mỗi 3 giờ, Mebo hỏi GitHub xem có bản phát hành mới kh
 
 ## An toàn và riêng tư
 
-- **Mỗi máy là riêng.** Dự án, source, cài đặt và hồ sơ nằm trên máy bạn. Mebo không có máy chủ, không tài khoản, không đồng bộ giữa các máy. Bản thân app chỉ ra mạng để hỏi số phiên bản, tải mã mới từ GitHub, và thử xem link nghe nhạc được gợi ý còn mở được không; không gửi kèm gì về bạn. Đặt folder dự án trong OneDrive hay Google Drive thì chính dịch vụ đó sẽ đồng bộ.
+- **Mỗi máy là riêng.** Dự án, source, cài đặt và hồ sơ nằm trên máy bạn. Mebo không có máy chủ, không tài khoản, không đồng bộ giữa các máy. Bản thân app chỉ ra mạng để hỏi số phiên bản, tải mã mới từ GitHub, tải phần bổ sung khi bạn đồng ý (GitHub, PyPI, Hugging Face), và thử xem link nghe nhạc được gợi ý còn mở được không; không gửi kèm gì về bạn. Đặt folder dự án trong OneDrive hay Google Drive thì chính dịch vụ đó sẽ đồng bộ.
 - **Sao lưu source trước.** Mebo di chuyển source vào dự án sau khi bạn duyệt bảng phân loại, và so dấu vân tay của source trước và sau mỗi lượt AI chạy.
-- Ảnh trích từ video và nội dung brief được gửi tới hãng AI bạn chọn.
+- Ảnh trích từ video, kịch bản, lời chép từ clip và nội dung brief được gửi tới hãng AI bạn chọn.
 - Gemini API key loại miễn phí: Google có thể dùng và cho người đọc dữ liệu bạn gửi. Đừng dùng với hình người thật.
 - Mebo không nhận, không đọc, không lưu mật khẩu hay API key. Bạn đăng nhập trong CLI của hãng.
 

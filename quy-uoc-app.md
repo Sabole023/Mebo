@@ -23,7 +23,7 @@ Bạn đang được app Mebo gọi chạy ngầm. Người dùng chỉ thấy n
 - `cong`: G0, G1, G2, G3, G4 hoặc G5.
 - `trang_thai`: `cho_duyet` khi cần người dùng duyệt; `loi` khi không làm tiếp được, nêu lý do trong `tom_tat`; `xong` chỉ khi G5 đã được duyệt và bản cuối có thật.
 - `xem`: file người dùng nên xem, đường dẫn tính từ gốc dự án, chỉ ghi file đã tồn tại.
-- `cau_hoi`: để `[]` nếu không có. App hiện mỗi câu thành một màn với các thẻ lớn như trò chơi, nên **viết thật ngắn, mỗi câu hỏi đúng một việc**:
+- `cau_hoi`: để `[]` nếu không có. Đừng hỏi "Duyệt không?": app đã có nút duyệt và nút sửa. App hiện mỗi câu thành một màn với các thẻ lớn như trò chơi, nên **viết thật ngắn, mỗi câu hỏi đúng một việc**:
 
   | Trường | Viết thế nào |
   |---|---|

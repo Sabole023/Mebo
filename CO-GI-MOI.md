@@ -1,5 +1,14 @@
 # Có gì mới
 
+## 0.10.0
+- Tab Kịch bản mới đứng đầu: viết, dán hoặc thả file Word, TXT; hoặc chỉ đưa source để AI tự nghĩ phim
+- AI đọc nhanh: đoán kiểu video và báo cảnh nào đủ, chưa chắc hay thiếu clip. Đoán sai thì bạn sửa thẻ
+- Chuẩn bị một lần ở một chỗ: font chữ, màu máy quay, phụ đề, khoảng lặng, nhạc
+- Tab Phân tích thành khung chat: nhắn, sửa tin, biểu cảm. Nhắn được cả khi AI đang bận
+- Danh sách cảnh bên phải: kéo để đổi thứ tự, bỏ, đưa lại, hoàn tác. AI dựng theo thứ tự của bạn
+- faster-whisper chép lời thành phụ đề ngay trên máy, bạn soát chữ rồi mới gắn vào phim
+- Auto Editor tìm khoảng lặng để cắt gọn. Cả hai tải khi bạn cần và gỡ được trong Cài đặt
+
 ## 0.9.1
 - Nút Dự án cạnh logo: chuyển sang dự án gần đây, tạo dự án mới hoặc về danh sách ngay khi đang làm
 
