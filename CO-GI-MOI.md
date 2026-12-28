@@ -1,5 +1,10 @@
 # Có gì mới
 
+## 0.15.0
+- Chưa có AI: bảng hướng dẫn cài từng bước ngay trong Mebo, có nút Chép lệnh
+- Hướng dẫn đăng nhập riêng cho Gemini và Claude, có cả trong Cài đặt
+- Nút Mở trang tải của Gemini mở thẳng phần cài CLI
+
 ## 0.14.0
 - AI đọc kịch bản ngay cả khi chưa quay: góp ý, chia cảnh và cho biết mỗi cảnh cần quay gì. Chưa cần source
 - Có source thì bấm So với source để biết cảnh nào đủ, chưa chắc hay thiếu
