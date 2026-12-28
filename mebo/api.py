@@ -47,6 +47,7 @@ class Api:
         self.dp.cong_cu = self.bs.cong_cu
         self.dn = kichban.DocNhanh(self.dp, self._doi, self._tao_lenh, self.bs.whisper)
         self._font = {}
+        self.dp.xem_han()
 
     # --- Cổng gọi ---
     def goi(self, ham: str, ts: dict) -> dict:

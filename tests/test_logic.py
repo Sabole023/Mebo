@@ -58,6 +58,27 @@ class Logic(unittest.TestCase):
                           ((2000, 2300), "khoảng 35 phút"), ((7000, 14000), "2 đến 4 giờ"), ((5400, 6000), "khoảng 1,5 giờ")):
             self.assertEqual(self.js("chuPhut", doan), chu, doan)
 
+    def test_con_han(self):
+        self.assertEqual(self.js("conHan", {"seven_day": {"utilization": 0.53}}), {"con": 47, "khung": "tuần này"})
+        self.assertEqual(self.js("conHan", {"five_hour": {"utilization": 0.2}, "seven_day": {"utilization": 0.9}})["con"], 80)
+        self.assertIsNone(self.js("conHan", {}))
+        self.assertIsNone(self.js("conHan", None))
+
+    def test_nen_hoi_truoc_khi_het_han(self):
+        it, D = {"seven_day": {"utilization": 0.9}, "five_hour": {"utilization": 0.1}}, {"giai_doan": "G2", "muc_duyet": 6}
+        hoi = lambda ham, ts=None, d=None, han=it, may="antigravity": self.js("nenHoiHan", han, may, ham, ts or {}, {**D, **(d or {})})
+        self.assertEqual(hoi("tra_loi", {"duyet": True}), 10)  # duyệt G2 là sang dựng
+        self.assertIsNone(hoi("tra_loi", {"duyet": False}))
+        self.assertIsNone(hoi("tra_loi", {"duyet": True}, {"giai_doan": "G1"}))
+        self.assertEqual(hoi("tra_loi", {"duyet": True}, {"giai_doan": "G1", "muc_duyet": 3}), 10)  # 3 chốt: G2 rồi G3 liền
+        self.assertIsNone(hoi("tra_loi", {"duyet": True}, {"giai_doan": "G4"}))
+        self.assertEqual(hoi("chay", {}, {"giai_doan": "G4"}), 10)
+        self.assertEqual(hoi("gui_ghi_chu", {}, {"giai_doan": "G5"}), 10)
+        self.assertIsNone(hoi("hoi", {}, {"giai_doan": "G3"}))
+        self.assertIsNone(hoi("chay", {}, {"giai_doan": "G3"}, may="claude"))
+        self.assertIsNone(hoi("chay", {}, {"giai_doan": "G3"}, han={"seven_day": {"utilization": 0.5}}))
+        self.assertIsNone(hoi("chay", {}, {"giai_doan": "G3"}, han={}))
+
     def test_ten_track(self):
         c = lambda dai, file="x.mov": {"dai": dai, "file": file}
         ten = lambda lop: {x["ma"]: x["ten"] for x in self.js("tenTrack", lop)}

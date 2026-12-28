@@ -31,16 +31,6 @@ class Lenh(unittest.TestCase):
         self.assertEqual((agy.model(cd, "G0", "G1"), agy.model(cd, "G3", "G3")), ("nhe", None))
         self.assertNotIn("--model", agy.lenh(cd, None, Path("q"), None))
 
-    def test_quyen_con_thieu(self):
-        with tempfile.TemporaryDirectory() as t:
-            f = Path(t) / "settings.json"
-            self.assertEqual(agy.quyen_thieu(f), list(agy.QUYEN))
-            f.write_text(json.dumps({"permissions": {"allow": list(agy.QUYEN[:2])}}), encoding="utf-8")
-            self.assertEqual(agy.quyen_thieu(f), [agy.QUYEN[2]])
-            f.write_text("{hong", encoding="utf-8")
-            self.assertEqual(agy.quyen_thieu(f), list(agy.QUYEN))
-
-
     def test_mau_quyen_khong_cho_noi_lenh(self):
         """Trên Windows agy so khớp cả dòng lệnh, nên mẫu phải nhận tham số nhưng không nhận lệnh thứ hai."""
         mau = re.compile(agy.QUYEN[0].removeprefix("command(regex:").removesuffix(")"))
@@ -50,9 +40,55 @@ class Lenh(unittest.TestCase):
                   "python -V\ndel x", "pythonx", "python `del x"):
             self.assertFalse(mau.fullmatch(l), l)
 
-    def test_readme_dua_dung_quyen(self):
-        doc = (Path(__file__).parent.parent / "README.md").read_text(encoding="utf-8")
-        self.assertEqual(json.loads(re.search(r"```json\n(.*?)```", doc, re.S)[1])["permissions"]["allow"], list(agy.QUYEN))
+    def test_quyen_cap_theo_tung_lan_chay(self):
+        with tempfile.TemporaryDirectory() as t, mock.patch.object(agy, "CAI_DAT", Path(t) / "settings.json"):
+            l = agy.lenh({"agy": "x"}, None, Path("q"))
+            self.assertEqual(json.loads(l[l.index("--settings") + 1]), {"permissions": {"allow": list(agy.QUYEN)}})
+            self.assertFalse(agy.CAI_DAT.exists())  # không ghi gì vào máy người dùng
+            agy.CAI_DAT.write_text(json.dumps({"model": "m", "permissions": {"allow": ["read_url(a.com)", agy.QUYEN[0]], "deny": ["command(git)"]}}), encoding="utf-8")
+            l = agy.lenh({"agy": "x"}, None, Path("q"))
+            d = json.loads(l[l.index("--settings") + 1])
+            self.assertEqual(d, {"permissions": {"allow": ["read_url(a.com)", *agy.QUYEN], "deny": ["command(git)"]}})  # điều họ cấm vẫn cấm
+            agy.CAI_DAT.write_text("{hong", encoding="utf-8")
+            self.assertIn("--settings", agy.lenh({"agy": "x"}, None, Path("q")))
+            self.assertNotIn("--settings", agy.lenh_nhe({"agy": "x"}))  # đọc nhanh không cần chạy lệnh nào
+
+    HAN = {"command": {"data": {"groups": [
+        {"name": "Claude Models", "buckets": [{"window": "weekly", "remaining_fraction": 0.1, "reset_time": "x"}]},
+        {"name": "Gemini Models", "buckets": [{"window": "weekly", "remaining_fraction": 0.4714, "reset_time": "2027-01-03T07:26:59Z"},
+                                              {"id": "gemini-5h", "window": "5-hour", "remaining_fraction": 0.9, "reset_time": "2026-12-28T12:00:00Z"}]}]}}}
+
+    def test_doc_han_muc(self):
+        d = agy.doc_han(self.HAN)
+        self.assertEqual(d, {"seven_day": {"utilization": 0.5286, "resets_at": "2027-01-03T07:26:59Z"}, "five_hour": {"utilization": 0.1, "resets_at": "2026-12-28T12:00:00Z"}})
+        for la in ({}, {"command": None}, {"command": {"data": {"groups": [{"name": "Gemini", "buckets": [{"window": "weekly", "remaining_fraction": "x"}]}]}}}, []):
+            self.assertEqual(agy.doc_han(la), {}, la)
+
+    def test_doan_loi(self):
+        het, con = {"seven_day": {"utilization": 1.0}}, {"seven_day": {"utilization": 0.5}}
+        self.assertEqual(agy.doan_loi("lỗi gì đó", het), "het_han_muc")
+        self.assertEqual(agy.doan_loi("RESOURCE_EXHAUSTED: weekly limit reached", {}), "het_han_muc")
+        self.assertEqual(agy.doan_loi("authentication required", {}), "chua_dang_nhap")
+        self.assertEqual(agy.doan_loi("not signed in", con), "chua_dang_nhap")
+        self.assertIsNone(agy.doan_loi("mạng đứt", con))
+
+    def test_tu_chon_model(self):
+        co = ["gemini-helium-high", "gemini-helium-medium", "gemini-4-hydrogen-high"]
+        with mock.patch.object(agy, "cac_model", return_value=co):
+            m = lambda tu, den, **k: agy.model({"agy": "x", **k}, tu, den)
+            self.assertEqual((m("G0", "G1"), m("G2", "G3"), m("G4", "G4"), m("G5", "G5")), ("gemini-helium-medium", "gemini-helium-high", "gemini-helium-high", "gemini-helium-medium"))
+            self.assertEqual(m("G1", "G1", che_do="chat_luong"), "gemini-helium-high")
+            self.assertEqual((m("G1", "G1", agy_nhe="cua-toi"), agy.model_nhe({"agy": "x"})), ("cua-toi", "gemini-helium-medium"))
+        with mock.patch.object(agy, "cac_model", return_value=["ten-moi"]):
+            self.assertIsNone(agy.model({"agy": "x"}, "G3", "G3"))  # không có thì để agy tự chọn
+
+    def test_ten_cong_cu(self):
+        def buoc(ten, **ts):
+            return agy.Dich()({"event": "step_update", "step_update": {"step_index": 1, "state": "DONE", "step_type": "tool", "tool_name": ten, "tool_info": {"parameters": ts}}})[0]["message"]["content"][0]
+        self.assertEqual(buoc("read_file", Path="C:/a/x.md"), {"type": "tool_use", "name": "Read", "input": {"file_path": "C:/a/x.md"}})
+        self.assertEqual(buoc("search_web", query="nhạc"), {"type": "tool_use", "name": "WebSearch", "input": {"query": "nhạc"}})
+        self.assertEqual(buoc("write_to_file", TargetFile="a/plan.csv")["name"], "Write")
+        self.assertEqual(buoc("cong_cu_la")["name"], "cong_cu_la")
 
     def test_ghi_file_trong_du_an_khong_can_hoi(self):
         l = agy.lenh({"agy": "x"}, None, Path("q"))
@@ -143,7 +179,31 @@ class Vong(unittest.TestCase):
         with mock.patch.dict(os.environ, GIA="chua_dang_nhap"):
             t = self.chay(self.dp.chay)
         self.assertEqual(t["trang_thai"], "tam_dung")
-        self.assertTrue("Antigravity" in t["thong_bao"] and "not signed in" in t["thong_bao"] and "Claude" not in t["thong_bao"])
+        self.assertTrue("Antigravity CLI chưa đăng nhập" in t["thong_bao"] and "Claude" not in t["thong_bao"], t["thong_bao"])
+
+    def test_het_han_muc_bao_gio_co_lai_va_giu_viec(self):
+        self.dp._hoi_han = lambda: {"seven_day": {"utilization": 1.0, "resets_at": "2027-01-03T07:26:59Z"}}
+        with mock.patch.dict(os.environ, GIA="loi_la"):
+            t = self.chay(self.dp.chay)
+        self.assertEqual(t["trang_thai"], "tam_dung")
+        self.assertTrue("hạn mức gói Antigravity" in t["thong_bao"] and "Có lại lúc" in t["thong_bao"] and "3/1" in t["thong_bao"], t["thong_bao"])
+        self.assertTrue(t["viec"])
+        self.dp._hoi_han = lambda: {"seven_day": {"utilization": 0.0}}
+        self.assertEqual(self.chay(self.dp.chay)["trang_thai"], "cho_duyet")
+
+    def test_xong_luot_thi_hoi_lai_han_muc(self):
+        self.dp._hoi_han = lambda: {"seven_day": {"utilization": 0.25}}
+        self.chay(self.dp.chay)
+        self.dp._luong_han.join(5)
+        self.assertEqual(self.dp.han_muc, {"seven_day": {"utilization": 0.25}})
+
+    def test_hoi_han_muc_loi_thi_van_chay(self):
+        def hong():
+            raise OSError("mất mạng")
+        self.dp._hoi_han = hong
+        self.assertEqual(self.chay(self.dp.chay)["trang_thai"], "cho_duyet")
+        with mock.patch.dict(os.environ, GIA="loi_la"):
+            self.assertIn("lỗi lạ", self.chay(self.dp.tra_loi, {}, "sửa", duyet=False)["thong_bao"])
 
 
 if __name__ == "__main__":

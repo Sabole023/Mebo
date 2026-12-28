@@ -41,4 +41,19 @@ function xepKho(ds, xep, nguoc) {
     return dau * (a[xep] < b[xep] ? -1 : a[xep] > b[xep] ? 1 : 0) || ten(a, b);
   });
 }
-if (typeof module !== "undefined") module.exports = { chuPhut, conHoi, chonHet, locKho, nutChinh, tenTrack, xepKho };
+// Hạn mức hiện ở góc: khung 5 giờ nếu có, không thì khung tuần.
+function conHan(han) {
+  const [k, x] = han?.five_hour ? ["trong 5 giờ này", han.five_hour] : ["tuần này", han?.seven_day];
+  return x ? { con: Math.max(0, Math.round(100 - x.utilization * 100)), khung: k } : null;
+}
+// Gemini còn ít mà việc sắp làm có dựng hoặc màu thì trả số phần trăm còn lại, để hỏi trước. Không cần hỏi thì null.
+function nenHoiHan(han, boMay, ham, ts, D) {
+  if (boMay !== "antigravity" || !D?.giai_doan) return null;
+  const G = +D.giai_doan[1], tu = ham === "tra_loi" && ts.duyet ? G + 1 : G;
+  if (!["chay", "tra_loi", "dung_nhac", "chon_phuong_an", "khong_nhac", "gui_ghi_chu", "lam_lai_nhac"].includes(ham) || tu > 5) return null;
+  const den = D.muc_duyet === 6 ? tu : [1, 3, 5].find(g => g >= tu);
+  if (!(tu <= 4 && den >= 3) && !["gui_ghi_chu", "lam_lai_nhac"].includes(ham)) return null;
+  const con = Math.min(...Object.values(han || {}).map(x => 100 - x.utilization * 100));
+  return con < 15 ? Math.max(0, Math.round(con)) : null;
+}
+if (typeof module !== "undefined") module.exports = { chuPhut, conHan, conHoi, chonHet, locKho, nenHoiHan, nutChinh, tenTrack, xepKho };

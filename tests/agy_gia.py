@@ -23,6 +23,10 @@ def ra(ev, **p):
 if gia == "chua_dang_nhap":
     ra("result", status="ERROR", response="", error="not signed in", num_turns=0, usage={})
     sys.exit(1)
+if gia == "loi_la":
+    ra("init", cwd=os.getcwd())
+    ra("result", status="ERROR", response="", error="lỗi lạ", num_turns=0, usage={})
+    sys.exit(1)
 ra("init", cwd=os.getcwd(), permission_mode="auto")
 ra("step_update", step_index=0, state="DONE", step_type="user_input")
 ra("step_update", step_index=1, state="DONE", step_type="tool", tool_name="run_command",

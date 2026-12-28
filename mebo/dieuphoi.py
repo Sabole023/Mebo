@@ -60,6 +60,9 @@ class DieuPhoi:
         self._khoa_hs, self._khoa_quet, self._khoa_tin = threading.RLock(), threading.Lock(), threading.RLock()
         self._giu_cho = False
         self._dang_nhan = None  # tin nhắn AI đang trả lời
+        self._luong_han = None
+        hoi_han = getattr(self.bm, "han_muc", None)  # Claude tự báo hạn mức trong lúc chạy, hãng khác thì phải hỏi
+        self._hoi_han = (lambda: hoi_han(self.cd)) if hoi_han and not self._gia else None
         self.cong_cu = lambda b: {}  # api gắn vào: chỗ để Auto Editor và faster-whisper trên máy này
 
     # --- Tạo ---
@@ -195,8 +198,43 @@ class DieuPhoi:
         ke = B.khac(cu, b) if isinstance(cu, dict) else []
         return "Người dùng vừa sửa hồ sơ dự án, làm theo bản mới (brief.md đã cập nhật):\n" + "\n".join(ke) if ke else ""
 
+    def _lay_han(self) -> None:
+        try:
+            if h := self._hoi_han():
+                self.han_muc = h
+                self._khi_doi()
+        except Exception:  # không biết hạn mức thì chỉ mất con số
+            traceback.print_exc()
+
+    def xem_han(self) -> None:
+        """Hỏi hạn mức ở nền, để không ai phải chờ."""
+        if self._hoi_han and not (self._luong_han and self._luong_han.is_alive()):
+            self._luong_han = threading.Thread(target=self._lay_han, daemon=True)
+            self._luong_han.start()
+
+    def ro_loi(self, k):
+        """Hãng không báo mã lỗi rõ thì đoán từ câu báo và hạn mức còn lại."""
+        self.han_muc = k.han_muc or self.han_muc
+        if k.loi == "khac" and (doan := getattr(self.bm, "doan_loi", None)):
+            if self._hoi_han:
+                self._lay_han()
+            k.loi = doan(k.van_ban, self.han_muc) or k.loi
+        elif k.loi != "bi_dung":
+            self.xem_han()
+        return k
+
+    def _co_lai(self) -> str:
+        het = max(self.han_muc.values(), key=lambda x: x.get("utilization") or 0, default={})
+        try:
+            luc = datetime.fromisoformat(het["resets_at"]).astimezone()
+        except (KeyError, TypeError, ValueError):
+            return ""
+        return f" Có lại lúc {luc:%H:%M} ngày {luc.day}/{luc.month}."
+
     def loi_ai(self, k) -> str:
         chu = LOI.get(k.loi) or f"Claude Code báo lỗi: {k.van_ban[:500]}"
+        if k.loi == "het_han_muc":
+            chu += self._co_lai()
         return chu.replace(claude_code.TEN, self.bm.TEN).replace(claude_code.GOI, self.bm.GOI)
 
     def ghi_cong_cu(self, du_an: Path) -> None:
@@ -636,6 +674,7 @@ class DieuPhoi:
                 t.update(session_id=None, phien_giai_doan=None)
                 self._luot, dem = self._mo_luot(du_an, t, nhan, cau_hoi, self.nhat_ky[du_an.name])
                 k = self._luot.cho()
+            k = self.ro_loi(k)
             muc = "hoi" if cau_hoi is not None else t["giai_doan"]
             for _ in range(getattr(self.bm, "LAM_TIEP_KHI_CHAN", 0)):
                 if k.loi or not k.bi_tu_choi or cau_hoi is not None or (du_an / APP / "cho-duyet.json").exists():
@@ -644,10 +683,9 @@ class DieuPhoi:
                 self._luot, dem = self._mo_luot(du_an, t, f"Bị chặn quyền: {_bi_chan(k)}. App không cấp thêm quyền này; đừng thử lại và đừng tìm cách "
                                                 "khác để làm đúng việc bị chặn. Làm tiếp phần còn lại bằng công cụ và lệnh được phép. Việc nào thật sự "
                                                 "cần quyền đó thì bỏ qua và ghi vào tom_tat. " + self._giao(t), None, self.nhat_ky[du_an.name])
-                k = self._luot.cho()
+                k = self.ro_loi(self._luot.cho())
             token_dem.ghi(du_an, muc, k.session_id, dem.model, dem.tong())
             hong = bool(k.loi)
-            self.han_muc = k.han_muc or self.han_muc
             try:
                 if sua and k.loi:  # trả lời dở: dàn ý sửa nửa chừng thì bỏ
                     self._chep_dan_y(du_an / CHAT, du_an)
@@ -682,7 +720,7 @@ class DieuPhoi:
         if doi:
             return {**t, "trang_thai": "loi", "thong_bao":
                     "DỪNG: file source bị thay đổi trong lúc chạy: " + ", ".join(Path(f).name for f in doi[:5])}
-        loi = LOI.get(k.loi) or (f"Claude Code báo lỗi: {k.van_ban[:500]}" if k.loi else "")
+        loi = self.loi_ai(k) if k.loi else ""
         if cau_hoi is not None:
             ma = {"g": t["giai_doan"], "kq": ma_kq(t)}
             tin = {"ai": "ban", "chu": cau_hoi, "sua": sua, **ma}
@@ -702,6 +740,7 @@ class DieuPhoi:
             return {**t, "trang_thai": "loi", "viec": None, "thong_bao": f"Claude gửi kết quả sai giai đoạn ({kq['cong']})."}
         if t["nhac"] in ("goi_y", "nghe") and kq["trang_thai"] != "loi":
             try:
+                nhac.giai_link(du_an)
                 nhac.kiem(du_an, t["nhac"], bool(self.brief(du_an).get("thuong_mai")))
             except nhac.LoiNhac as e:
                 return {**t, "trang_thai": "loi", "viec": None, "thong_bao": f"Phần nhạc chưa xong: {e}. Bấm Chạy tiếp để làm nốt."}

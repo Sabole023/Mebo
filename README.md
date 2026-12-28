@@ -39,21 +39,7 @@ Cần [Python](https://www.python.org/downloads/) 3.11 trở lên (tích "Add py
 
 </details>
 
-**Dùng Antigravity:** mở `%USERPROFILE%\.gemini\antigravity-cli\settings.json` và cho phép ba lệnh mà quy trình cần:
-
-```json
-{
-  "permissions": {
-    "allow": [
-      "command(regex:python( ([^;|&$`\"'<>\\r\\n]|\"[^\"`$\\r\\n]*\"|'[^'\\r\\n]*')*)?)",
-      "command(regex:ffmpeg( ([^;|&$`\"'<>\\r\\n]|\"[^\"`$\\r\\n]*\"|'[^'\\r\\n]*')*)?)",
-      "command(regex:ffprobe( ([^;|&$`\"'<>\\r\\n]|\"[^\"`$\\r\\n]*\"|'[^'\\r\\n]*')*)?)"
-    ]
-  }
-}
-```
-
-Mẫu này chặn việc nối thêm lệnh khác sau ba lệnh trên. Dù vậy, cho chạy `python` vẫn là quyền rộng: AI có thể chạy mọi đoạn mã Python, kể cả đọc và sửa file ngoài dự án. Chỉ thêm khi bạn chấp nhận điều đó.
+**Dùng Antigravity (từ bản 1.6.4):** đăng nhập một lần là đủ, không phải sửa file cài đặt nào. Mỗi lần gọi Gemini, Mebo cho phép đúng ba lệnh mà quy trình cần: `python`, `ffmpeg`, `ffprobe`. Quyền này chỉ có trong lần chạy đó, không lưu lại, và không nối thêm được lệnh khác. Điều bạn đã cấm trong Antigravity vẫn bị cấm. Dù vậy, cho chạy `python` là quyền rộng: AI có thể chạy mọi đoạn mã Python, kể cả đọc và sửa file ngoài dự án. Chỉ chọn Gemini khi bạn chấp nhận điều đó.
 
 ## Cập nhật
 
@@ -61,10 +47,10 @@ Khi mở và mỗi 3 giờ, Mebo hỏi GitHub xem có bản phát hành mới kh
 
 ## An toàn và riêng tư
 
-- **Mỗi máy là riêng.** Dự án, source, cài đặt và hồ sơ nằm trên máy bạn. Mebo không có máy chủ, không tài khoản, không đồng bộ giữa các máy. Bản thân app chỉ ra mạng để hỏi số phiên bản, tải mã mới từ GitHub, tải phần bổ sung khi bạn đồng ý (GitHub, PyPI, Hugging Face), và thử xem link nghe nhạc được gợi ý còn mở được không; không gửi kèm gì về bạn. Đặt folder dự án trong OneDrive hay Google Drive thì chính dịch vụ đó sẽ đồng bộ.
+- **Mỗi máy là riêng.** Dự án, source, cài đặt và hồ sơ nằm trên máy bạn. Mebo không có máy chủ, không tài khoản, không đồng bộ giữa các máy. Bản thân app chỉ ra mạng để hỏi số phiên bản, tải mã mới từ GitHub, tải phần bổ sung khi bạn đồng ý (GitHub, PyPI, Hugging Face), và hỏi xem link nghe nhạc được gợi ý dẫn tới đâu, còn mở được không; không gửi kèm gì về bạn. Đặt folder dự án trong OneDrive hay Google Drive thì chính dịch vụ đó sẽ đồng bộ.
 - **Sao lưu source trước.** Mebo di chuyển source vào dự án sau khi bạn duyệt bảng phân loại, và so dấu vân tay của source trước và sau mỗi lượt AI chạy.
 - Ảnh trích từ video, kịch bản, lời chép từ clip và nội dung brief được gửi tới hãng AI bạn chọn.
-- Gemini API key loại miễn phí: Google có thể dùng và cho người đọc dữ liệu bạn gửi. Đừng dùng với hình người thật.
+- Dùng Gemini: theo [điều khoản Antigravity](https://antigravity.google/terms/), Google có thể dùng nội dung bạn gửi để cải thiện sản phẩm, trừ khi bạn tắt chia sẻ dữ liệu trong Antigravity. Gemini API key loại miễn phí: có thể có người đọc. Đừng dùng với hình người thật.
 - Mebo không nhận, không đọc, không lưu mật khẩu hay API key. Bạn đăng nhập trong CLI của hãng.
 
 ## Tốn bao nhiêu

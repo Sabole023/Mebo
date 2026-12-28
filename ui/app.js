@@ -37,6 +37,8 @@ async function goiThang(ham, ts = {}) {
 // Báo lỗi cho người dùng rồi trả undefined, để chỗ gọi chỉ cần kiểm một chỗ.
 async function goi(ham, ts) {
   await KHO.hang; // lựa chọn vừa bấm phải tới nơi trước
+  const con = nenHoiHan(hanMuc, CH?.cd.bo_may, ham, ts || {}, D);
+  if (con !== null && !(await hop(`Gemini chỉ còn ${con}%`, h("p", {}, `Bước này tốn nhiều hạn mức nên có thể dừng giữa chừng${gioNap(hanMuc)}. Phần đã làm vẫn được giữ.`), ["Để sau", null], ["Chạy luôn", "chay", "chinh"]))) return undefined;
   try { return (await goiThang(ham, ts)) ?? null; } catch (e) { bao(e.message, true); return undefined; }
 }
 // Nút chạy việc lâu: khóa trong lúc chờ để không bấm hai lần.
@@ -129,9 +131,14 @@ function veTren() {
   const ban = da && (D.trang_thai === "dang_chay" || D.dang_hoi || !!dangChep);
   neuDoi("luu", [da && D.ten, ban], () => thay($("#luu"), da && [h("button", { type: "button", class: "co-hinh", id: "nut-luu", disabled: ban, title: ban ? "Chờ việc đang chạy xong" : "Lưu mốc, lưu vào nơi khác, lưu bản copy", onclick: chonLuu }, hinh(VE.luu), h("span", {}, "Lưu")),
     h("button", { type: "button", class: "co-hinh", title: "Mở folder dự án", "aria-label": "Mở folder", onclick: () => goi("hien_file", { ten: D.ten }) }, hinh(VE.folder), h("span", {}, "Mở folder"))]), giu);
-  const v = hanMuc?.five_hour, t = hanMuc?.seven_day, con = x => `${Math.max(0, Math.round(100 - x.utilization * 100))}%`;
-  const giaiThich = [v && `Hạn mức AI còn lại trong 5 giờ này${t ? `. Tuần này còn ${con(t)}` : ""}.`, da && chuToken(D.token)].filter(Boolean).join("\n");
-  thay($("#han-muc"), v ? `AI còn ${con(v)}` : giaiThich && "Token", giaiThich && hoi(giaiThich, "Hạn mức và token"));
+  const v = conHan(hanMuc), t = hanMuc?.five_hour && conHan({ seven_day: hanMuc.seven_day });
+  const giaiThich = [v && `Hạn mức AI còn lại ${v.khung}${t ? `. Tuần này còn ${t.con}%` : ""}${CH.cd.bo_may === "antigravity" ? gioNap(hanMuc) : ""}.`, da && chuToken(D.token)].filter(Boolean).join("\n");
+  thay($("#han-muc"), v ? `AI còn ${v.con}%` : giaiThich && "Token", giaiThich && hoi(giaiThich, "Hạn mức và token"));
+}
+// Giờ nạp lại của khung đang cạn nhất, theo giờ trên máy này.
+function gioNap(han) {
+  const x = Object.values(han || {}).sort((a, b) => b.utilization - a.utilization)[0], n = new Date(x?.resets_at || NaN);
+  return isNaN(n) ? "" : `, nạp lại lúc ${n.getHours()}:${String(n.getMinutes()).padStart(2, "0")} ngày ${n.getDate()}/${n.getMonth() + 1}`;
 }
 function chuToken(t) {
   const x = t.tong, n = x.moi + x.ghi_cache + x.doc_cache + x.ra;
@@ -326,12 +333,12 @@ async function veDoc() {
 
 // ---------- Cài đặt ----------
 const CHON_AI = [
-  ["bo_may", "AI", [["claude", "Claude Code"], ["antigravity", "Gemini, thử nghiệm"]], "Ảnh trích từ source được gửi tới hãng AI bạn chọn. Với Gemini API key loại miễn phí, Google có thể dùng và cho người đọc dữ liệu đó: đừng dùng với hình người thật."],
+  ["bo_may", "AI", [["claude", "Claude Code"], ["antigravity", "Gemini, thử nghiệm"]], "Ảnh trích từ source được gửi tới hãng AI bạn chọn. Với Gemini, Google có thể dùng nội dung đó để cải thiện sản phẩm, trừ khi bạn tắt chia sẻ dữ liệu trong Antigravity. Với Gemini API key loại miễn phí, có thể có người đọc: đừng dùng với hình người thật. Trong lúc làm việc, AI được chạy python, ffmpeg và ffprobe trên máy này."],
   ["ban_cuoi", "Bản cuối", [["nhanh", "Nhanh"], ["ky", "Kỹ nhất"]], "Nhanh: card NVIDIA nén, không có card thì tự dùng CPU. Kỹ nhất: luôn dùng CPU, lâu hơn, cảnh chuyển động nhanh nhỉnh hơn một chút. Bản xem thử luôn làm nhanh."],
   ["che_do", "Chế độ", [["tiet_kiem", "Tiết kiệm token"], ["chat_luong", "Chất lượng cao nhất"]], "Tiết kiệm: model nhẹ cho các bước nhẹ, model mạnh cho dựng và màu. Chất lượng cao nhất: model mạnh cho mọi bước."],
 ];
 const DUONG = [["thu_vien", "Thư viện", true, "Folder nhạc, font, SFX dùng chung."], ["skill", "Quy trình dựng", true], ["claude", "Claude Code", false, "Để trống thì tự tìm."], ["agy", "Antigravity CLI", false, "Để trống thì tự tìm."],
-  ["agy_nhe", "Gemini bước nhẹ", false, "Tên model Gemini. Để trống thì Antigravity tự chọn."], ["agy_nang", "Gemini bước nặng", false, "Tên model Gemini cho dựng và màu. Để trống thì Antigravity tự chọn."], ["ffmpeg", "FFmpeg"], ["python", "Python"]];
+  ["agy_nhe", "Gemini bước nhẹ", false, "Tên model Gemini. Để trống thì Mebo chọn Helium mức vừa."], ["agy_nang", "Gemini bước nặng", false, "Tên model Gemini cho dựng và màu. Để trống thì Mebo chọn Helium mức cao."], ["ffmpeg", "FFmpeg"], ["python", "Python"]];
 const dauTrang = (chu, ve) => h("div", { class: "dau-trang" }, h("button", { type: "button", class: "tron", id: "lui", "aria-label": "Quay lại", title: "Quay lại (Esc)", onclick: ve }, hinh(VE.lui)), h("h1", {}, chu));
 document.addEventListener("keydown", e => { if (e.key === "Escape" && !$("dialog[open]")) $("#lui")?.click(); });
 async function trangCaiDat() {

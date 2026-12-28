@@ -158,6 +158,26 @@ class Link(unittest.TestCase):
             return ma
         return nhac.kiem_link(ds, mo), goi
 
+    def test_link_chuyen_huong_cua_google(self):
+        """Gemini chỉ thấy link chuyển hướng, nên app đổi ra trang thật rồi mới kiểm."""
+        G = "https://vertexaisearch.cloud.google.com/grounding-api-redirect/"
+        with tempfile.TemporaryDirectory() as t:
+            f = Path(t) / nhac.THU_MUC / "goi-y.json"
+            f.parent.mkdir(parents=True)
+            ds = [G + "A", G + "B", G + "C", "https://youtu.be/z"]
+            f.write_text(json.dumps({"bai": [{"ten": str(i), "link": u} for i, u in enumerate(ds)]}), encoding="utf-8")
+            hoi = []
+
+            def mo(u):
+                hoi.append(u)
+                if u.endswith("C"):
+                    raise OSError
+                return {"A": "https://www.youtube.com/watch?v=1", "B": "http://la.example/x"}[u[-1]]
+            nhac.giai_link(Path(t), mo)
+            self.assertEqual([b["link"] for b in json.loads(f.read_text(encoding="utf-8"))["bai"]], ["https://www.youtube.com/watch?v=1", "", "", "https://youtu.be/z"])
+            self.assertEqual(sorted(hoi), ds[:3])  # link thường không bị đụng tới
+            nhac.giai_link(Path(t) / "khong_co", mo)
+
     def test_khong_goi_trang_la(self):
         la = ["http://127.0.0.1/a", "http://192.168.1.1", "https://la.example/x", "http://youtube.com/watch?v=1", "https://youtube.com" + "@la.example/", "https://youtube.com.la.example/",
               "https://youtube.com:8443/x", "file:///c:/a", "https://[", ""]

@@ -37,13 +37,14 @@ class Nen(unittest.TestCase):
 
 
 class TestCaiDat(Nen):
-    def test_doi_bo_may(self):
+    @mock.patch("mebo.antigravity._hoi", return_value="")
+    def test_doi_bo_may(self, _):
         cd = {"skill": str(GOC_APP / "quy-trinh/skills/dung-video"), "thu_vien": str(self.t)}
         self.assertFalse(self.api.goi("luu_cai_dat", {"cd": {**cd, "bo_may": "la"}})["ok"])
         self.assertTrue(self.api.goi("luu_cai_dat", {"cd": {**cd, "bo_may": "antigravity"}})["ok"])
         self.assertEqual(self.api.dp.bm.__name__, "mebo.antigravity")
         ten = [x["ten"] for x in self.api.goi("kiem_tra_may", {})["du_lieu"]]
-        self.assertTrue("Antigravity CLI" in ten and "Quyền chạy lệnh của Antigravity" in ten and "Claude Code" not in ten)
+        self.assertTrue("Antigravity CLI" in ten and "Claude Code" not in ten)
 
 
 class TestKichBan(Nen):

@@ -14,7 +14,7 @@ from functools import lru_cache
 from pathlib import Path
 from urllib.parse import quote, urlsplit
 
-from .tep import doc_json
+from .tep import doc_json, ghi_json
 
 THU_MUC, NGHE, NHAC = "Project/Docs/nhac", "Export/Preview/nhac", "Sound/Music"
 DUOI = {".mp3", ".wav", ".m4a", ".aac", ".flac", ".ogg"}
@@ -194,6 +194,41 @@ def kiem(du_an: Path, buoc: str, thuong_mai: bool) -> None:
 
 
 # --- Link nghe thử ---
+CHUYEN = "vertexaisearch.cloud.google.com"  # Gemini chỉ thấy link chuyển hướng của Google, không thấy địa chỉ thật
+
+
+class _DungLai(urllib.request.HTTPRedirectHandler):
+    def redirect_request(self, *a):
+        return None
+
+
+def _toi_dau(u: str) -> str:
+    """Google bảo link này dẫn tới đâu. Không mở trang đó."""
+    try:
+        with urllib.request.build_opener(_DungLai).open(u, timeout=8):
+            return ""
+    except urllib.error.HTTPError as e:
+        return e.headers.get("Location") or "" if 300 <= e.code < 400 else ""
+
+
+def giai_link(du_an: Path, mo=_toi_dau) -> None:
+    d = _json(du_an, "goi-y.json")
+    ds = _thu(lambda: [b for b in d["bai"] if _la_https(str(b.get("link") or "")) and urlsplit(b["link"]).hostname == CHUYEN], [])
+    if not ds:
+        return
+
+    def that(u):
+        try:
+            den = mo(u)
+        except (OSError, ValueError):
+            return ""
+        return den if _la_https(den) and urlsplit(den).hostname != CHUYEN else ""
+    with ThreadPoolExecutor(8) as ex:
+        for b, u in zip(ds, list(ex.map(that, [b["link"] for b in ds]))):
+            b["link"] = u
+    ghi_json(Path(du_an) / THU_MUC / "goi-y.json", d)
+
+
 def _trang(u: str) -> str | None:
     if not _la_https(u):
         return None
