@@ -12,7 +12,9 @@ Set-Location $dich
 $kq = & .\python\python.exe -X utf8 -c "import shutil, pathlib, webview, clr, numpy, PIL, opentimelineio; from mebo import caidat; caidat.them_duong(pathlib.Path('.').resolve()); print(shutil.which('python'), '|', shutil.which('ffmpeg'))"
 if ($LASTEXITCODE) { Hong 'Python kèm theo thiếu thư viện' }
 if ($kq -notlike "$dich\python\python.exe |*") { Hong "lệnh python trỏ sai: $kq" }
-if ($kq -like '*None') { Write-Host "::warning::winget chưa cài được FFmpeg trên máy ảo: $kq" } else { Write-Host "::notice::$kq" }
+if ($kq -like '*None') { Hong "không có FFmpeg nên không thử được Auto Editor: $kq" }
+Write-Host "::notice::$kq"
+$env:PATH = "$(Split-Path ($kq -split ' \| ')[1])$([IO.Path]::PathSeparator)$env:PATH"  # app tự thêm đường dẫn này khi mở
 
 $ae = "$dich\bo-sung\auto_editor\auto-editor.exe"
 if (-not (Test-Path $ae)) { Hong 'bộ cài không tải được Auto Editor' }
@@ -26,9 +28,10 @@ with wave.open(str(d / 'a.wav'), 'wb') as w:
 (d / 'Project/Docs/app/cong-cu.json').write_text(json.dumps({'auto_editor': sys.argv[2], 'whisper': None}), 'utf-8')
 "@ $thu $ae
 Push-Location $thu
-$kq = & "$dich\python\python.exe" -X utf8 "$dich\quy-trinh\skills\dung-video\scripts\tieng_noi.py" lang a.wav
-Pop-Location
-if ($kq -notlike '*Auto Editor, giu 2 doan*') { Write-Host "::warning::Auto Editor chưa cho đúng mốc cắt: $kq" } else { Write-Host "::notice::$kq" }
+$kq = & "$dich\python\python.exe" -X utf8 "$dich\quy-trinh\skills\dung-video\scripts\tieng_noi.py" lang a.wav 2>&1 | Out-String
+$ma = $LASTEXITCODE; Pop-Location
+if ($ma -or $kq -notlike '*Auto Editor, giu 2 doan*') { Hong "Auto Editor chưa cho đúng mốc cắt (mã $ma): $(($kq -replace '\s+', ' ').Trim())" }
+Write-Host "::notice::$(($kq -replace '\s+', ' ').Trim())"
 
 $app = Start-Process .\python\pythonw.exe '"mebo.pyw"' -PassThru
 foreach ($i in 1..40) { Start-Sleep 1; $app.Refresh(); if ($app.HasExited -or $app.MainWindowTitle -eq 'Mebo') { break } }
@@ -47,3 +50,4 @@ foreach ($i in 1..20) { if (-not (Test-Path "$dich\python")) { break }; Start-Sl
 if (Test-Path "$dich\python") { Hong 'gỡ xong vẫn còn Python' }
 if (-not (Test-Path "$dich\caidat.json")) { Hong 'gỡ cài đặt làm mất cài đặt của người dùng' }
 Write-Host '::notice::Cài, mở cửa sổ và gỡ đều đạt'
+exit 0
