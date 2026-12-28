@@ -1,5 +1,8 @@
 # Có gì mới
 
+## 0.15.1
+- Sửa lỗi hiếm: phần trăm ở bước Phân loại có thể đứng lại khi bảng clip được ghi hai lần sát nhau
+
 ## 0.15.0
 - Chưa có AI: bảng hướng dẫn cài từng bước ngay trong Mebo, có nút Chép lệnh
 - Hướng dẫn đăng nhập riêng cho Gemini và Claude, có cả trong Cài đặt
