@@ -1,5 +1,10 @@
 # Có gì mới
 
+## 0.16.1
+- Nhận đúng Antigravity CLI và Claude Code vừa cài, kể cả khi Cài đặt còn lưu đường dẫn cũ
+- Nút kiểm tra lại AI. Không thấy thì Mebo nói đã tìm ở đâu và cho bạn tự chỉ file
+- Báo rõ khi máy mới có app Antigravity mà chưa có Antigravity CLI
+
 ## 0.16.0
 - Hai tab để nhập: Kịch bản có hay không cũng được, Source thì bắt buộc. Đủ thì hiện dấu tích
 - Tab Source báo có bao nhiêu ảnh chưa dùng được, và có nút So với kịch bản
