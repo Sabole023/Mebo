@@ -216,7 +216,7 @@ class DieuPhoi:
             macanh.ghi_chot(du_an, None)
             docs = du_an / "Project/Docs"
             cat = du_an / APP / f"truoc-doi-source-{datetime.now():%Y%m%d-%H%M%S}"
-            for f in ("bang.csv", "dan-y.md", "cau-chuyen.md", "kiem-source.md", "app/cho-duyet.json", "app/tiep-noi.md", "app/canh-phim.json", "app/canh-phim-cu.json", "app/canh-kich-ban.json", "ban-quay.csv", "app/ho-so-da-gui.json"):
+            for f in ("bang.csv", "dan-y.md", "cau-chuyen.md", "kiem-source.md", "app/cho-duyet.json", "app/tiep-noi.md", "app/canh-phim.json", "app/canh-phim-cu.json", "app/canh-kich-ban.json", "ban-quay.csv", "tieng-roi.csv", "app/ho-so-da-gui.json"):
                 if (docs / f).exists():
                     cat.mkdir(exist_ok=True)
                     os.replace(docs / f, cat / Path(f).name)
@@ -674,6 +674,7 @@ class DieuPhoi:
                     if tu_chon := phanloai.ap(du_an):
                         nhan += "\n\n" + tu_chon
                     phanloai.ban_quay(du_an)
+                    phanloai.tieng_roi(du_an)
                 except OSError:
                     raise LoiDieuPhoi("Không ghi được lựa chọn của bạn vào bảng quét. Nếu đang mở inventory.csv trong Excel thì đóng lại rồi bấm lần nữa") from None
                 if vua_sua := self._phan_vua_sua(du_an):

@@ -32,7 +32,7 @@ const LOC_KHO = { tat: () => true, chon: c => c.chon === true, khong: c => c.cho
 const locKho = (ds, loc, giu = []) => ds.filter(c => LOC_KHO[loc](c) || giu.includes(c.id));
 const soTen = new Intl.Collator("vi", { numeric: true });
 function xepKho(ds, xep, nguoc, canh = []) {
-  const THU = { nhom: ["chon", "du_phong", "chua", "loai"], kieu: ["music", "sfx", "amb", "other"] }[xep], dau = nguoc ? -1 : 1;
+  const THU = { nhom: ["chon", "du_phong", "chua", "loai"], kieu: ["mic", "music", "sfx", "amb", "other"] }[xep], dau = nguoc ? -1 : 1;
   const ten = (a, b) => soTen.compare(a.ten, b.ten) || soTen.compare(a.file, b.file);
   return [...ds].sort((a, b) => {
     if (xep === "ten") return dau * ten(a, b);

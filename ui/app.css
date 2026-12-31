@@ -649,6 +649,10 @@ i.k-roll { width: 12px; height: 12px; padding: 0; border-radius: 4px; }
 .k-canh { align-items: baseline; min-width: 0; }
 .k-canh em { font-style: normal; font-weight: 500; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .k-canh span { font-size: 15px; flex: none; }
+.k-mic { align-self: center; min-height: 32px; max-width: 220px; padding: 3px 12px 3px 8px; border-radius: 16px; font-size: 14px; display: inline-flex; align-items: center; gap: 6px; }
+.k-mic span { color: inherit; font-size: 14px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; flex: 0 1 auto; }
+.k-mic .hinh, .k-co-mic .hinh { width: 16px; height: 16px; flex: none; }
+.k-co-mic { display: inline-grid; place-items: center; }
 .k-canh.thieu b, .k-canh.thieu em { color: var(--mo); }
 .k-dat { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; width: 100%; }
 .k-dat #k-ma { width: 110px; }

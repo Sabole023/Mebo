@@ -36,6 +36,13 @@ Rồi điền các cột:
 2. Các clip còn lại chỉ xem khung giữa, đánh số theo cột `so`, trong các tấm `scan/nhom/bang-*.jpg`. Clip nào sẽ dùng mà nghi mờ, rung hay lỗi thì mở ảnh 9 khung của nó.
 3. Máy không nhận ra **khác góc**: tự gộp các nhóm quay cùng một cảnh bằng cách ghi cùng `ma`. Máy cũng có lúc gom nhầm hai cảnh quay cùng chỗ: ghi `ma` khác nhau.
 
+**Tiếng thu rời** (mic cài áo, máy ghi âm): máy đã so sóng tiếng, ghi vào `scan/khop-tieng.csv` file ghi âm nào thu cùng lúc với video nào (`video,tieng,lech,dau,cuoi`). App tự xếp file đó vào cảnh của video khớp.
+
+1. Có trong bảng thì tin bảng, không cần nghe lại.
+2. File ghi âm giọng nói mà không có trong bảng (video quay câm, hoặc thu riêng sau): máy có faster-whisper thì `tieng_noi.py nghe` file đó, so lời với thoại trong kịch bản rồi ghi `ma`, các cảnh khác trong cùng file ghi `ma_phu`. Lời không giống cảnh nào thì để trống và hỏi.
+3. Hai lần đọc cùng một câu là hai lần khác nhau: không ghép tiếng của lần này vào hình của lần kia khi thấy miệng.
+4. Trong `bang.csv` xếp `SoundMic`. `tag` bắt đầu bằng `MIC_`.
+
 **Mã cảnh:** viết `Project/Docs/app/canh-kich-ban.json`, đủ mọi cảnh của kịch bản, đúng thứ tự, kể cả cảnh chưa có clip: `[{"ma": "A5", "ten": "Cô giáo vào lớp"}]`.
 
 - Kịch bản có mã (A5, 12B, Cảnh 3, 5.1) thì giữ đúng mã đó, "Cảnh 3" ghi `3`. Không có mã, hoặc không có kịch bản, thì đặt `S1`, `S2`... theo thứ tự nội dung.

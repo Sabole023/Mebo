@@ -164,7 +164,7 @@ def scan(o):
     dau = {str(p): [p.stat().st_size, p.stat().st_mtime_ns, o.o] for p in files}
     try: cu = json.loads(so.read_text("utf-8"))
     except (OSError, ValueError): cu = dict(dau={}, fps=None, anh={})
-    if cu["dau"] == dau and cu["fps"] == o.fps and (out / "inventory.csv").exists(): print(f"{len(files)} file, da co san ->", out / "inventory.csv"); nhom(out); return
+    if cu["dau"] == dau and cu["fps"] == o.fps and (out / "inventory.csv").exists(): print(f"{len(files)} file, da co san ->", out / "inventory.csv"); nhom(out); khop_tieng(out); return
     xong = []; khoa.touch()
     def one(job):
         r = quet(job); xong.append(1); may("quet", len(xong), len(files))
@@ -197,7 +197,7 @@ def scan(o):
     with open(out / "inventory.csv", "w", newline="", encoding="utf-8-sig") as f:
         w = csv.DictWriter(f, cols); w.writeheader(); w.writerows(rows)
     so.write_text(json.dumps(dict(dau=dau, fps=o.fps, anh={str(r["file"]): [r["sheet"], r["blur"]] for r in rows if r.get("sheet")})), encoding="utf-8")
-    print(f"{len(rows)} file, {sum(r.get('sec', 0) for r in rows)/60:.1f} phut ->", out / "inventory.csv"); nhom(out, True)
+    print(f"{len(rows)} file, {sum(r.get('sec', 0) for r in rows)/60:.1f} phut ->", out / "inventory.csv"); nhom(out, True); khop_tieng(out, True)
 
 def dau_hinh(anh):
     """Khung dau, giua, cuoi cua anh quet, thu nho con 16x9 diem mau."""
@@ -244,6 +244,51 @@ def nhom(out, lai=False):
             for g in range(len(goc)): w.writerows([g + 1, "x" if goc[g] == i else "", r["file"], *cho.get(i, ("", "sheets/" + r["sheet"]))] for i, r in enumerate(rows) if ra[i] == g)
         print(f"{len(rows)} clip co hinh, {len(goc)} nhom ->", f)
     except (Exception, SystemExit) as e: f.unlink(missing_ok=True); print("khong gom duoc nhom:", str(e)[:200])
+
+def dac_tieng(p, sr=8000, N=512, H=80):
+    """Tieng cua file thanh 16 dai tan, 100 khung moi giay: chi giu cho dang to len hay nho di, nen khong phu thuoc mic, do to va do vang. Khong co tieng thi None."""
+    import numpy as np
+    x = np.frombuffer(sp.run(["ffmpeg", "-v", "error", "-nostdin", "-i", str(p), "-map", "0:a:0", "-ac", "1", "-ar", str(sr), "-f", "s16le", "-"], capture_output=True).stdout, np.int16).astype(np.float32) / 32768
+    if len(x) < sr * 2 or abs(x).max() < 1e-3: return None
+    x = np.concatenate([np.zeros(N // 2, np.float32), x, np.zeros(N // 2, np.float32)]); n = (len(x) - N) // H + 1; w = np.hanning(N).astype(np.float32); f = np.fft.rfftfreq(N, 1 / sr)
+    b = np.geomspace(200, 3800, 17); B = np.stack([(f >= i) & (f < j) for i, j in zip(b, b[1:])]).astype(np.float32); B /= np.maximum(B.sum(1, keepdims=True), 1); e = []
+    for i in range(0, n, 4096): k = np.arange(i, min(n, i + 4096)); e.append(np.abs(np.fft.rfft(x[k[:, None] * H + np.arange(N)] * w, axis=1)).astype(np.float32) ** 2 @ B.T)
+    e = np.log(np.concatenate(e) + 1e-7); g = np.zeros_like(e); g[5:] = e[5:] - e[:-5]; g = np.clip(g / (g.std(0) + 1e-6), -3, 3); return g - g.mean(0)
+
+def lech_tieng(v, a, it=300):
+    """(lech, khop, hon): giay trong a ung voi giay 0 cua v; do giong 0..1; hon cho giong thu nhi may lan. Do 31/12/2026: cap dung khop 0.38 den 0.69, hon 1.9 lan; cap sai duoi 0.27 va 1.1."""
+    import numpy as np
+    n = 1 << math.ceil(math.log2(len(v) + len(a))); c = np.zeros(n // 2 + 1, np.complex128)
+    for k in range(v.shape[1]): c += np.fft.rfft(a[:, k], n) * np.conj(np.fft.rfft(v[:, k], n))
+    c = np.fft.irfft(c, n); c = np.concatenate([c[-(len(v) - 1):], c[:len(a)]]); off = np.arange(-(len(v) - 1), len(a))
+    ea, ev = (np.concatenate([[0], np.cumsum((x ** 2).sum(1, dtype=float))]) for x in (a, v)); s, e = np.clip(off, 0, len(a)), np.clip(off + len(v), 0, len(a)); L = e - s
+    c = c / np.sqrt(np.maximum(ea[e] - ea[s], ea[-1] / len(a) * L * .3 + 1) * np.maximum(ev[e - off] - ev[s - off], ev[-1] / len(v) * L * .3 + 1)); c[L < min(it, len(v), len(a))] = 0
+    i = int(c.argmax()); d = c.copy(); d[max(0, i - 60):i + 61] = 0; m = c[i - 1] - 2 * c[i] + c[i + 1] if 0 < i < len(c) - 1 else 0
+    return (off[i] + (.5 * (c[i - 1] - c[i + 1]) / m if m else 0)) / 100, float(c[i]), float(c[i] / max(d.max(), 1e-9))
+
+def khop_tieng(out, lai=False):
+    """khop-tieng.csv: file ghi am roi nao thu cung luc voi video nao, va lech bao nhieu. Loi thi thoi, AI tu doi chieu nhu cu."""
+    f = out / "khop-tieng.csv"
+    if f.exists() and not lai: print("khop tieng thu roi ->", f); return
+    try:
+        with open(out / "inventory.csv", encoding="utf-8-sig", newline="") as h: rows = [r for r in csv.DictReader(h) if float(r.get("sec") or 0) >= 3]
+        A, X = [r for r in rows if Path(r["file"]).suffix.lower() in AUD and float(r["sec"]) >= 5], [r for r in rows if Path(r["file"]).suffix.lower() in VID]
+        if not A or not X: f.unlink(missing_ok=True); return
+        with ThreadPoolExecutor(4) as ex: am = [(r, d) for r, d in zip(A, ex.map(lambda r: dac_tieng(r["file"]), A)) if d is not None]
+        def mot(r):
+            v = dac_tieng(r["file"]); ra = []
+            for g, d in am if v is not None else []:
+                lech, giong_, hon = lech_tieng(v[:60000], d)
+                if giong_ < .3 or hon < 1.4: continue
+                troi = 0  # hai may chay lech nhip nhau: do lai rieng phan cuoi
+                if len(v) > 9000 and (x := lech_tieng(v[-3000:], d))[1] >= .3: troi = x[0] - (len(v) - 3000) / 100 - lech
+                dau, cuoi = max(0, -lech), min(float(r["sec"]), float(g["sec"]) - lech)
+                if cuoi - dau >= 1: ra.append([r["file"], g["file"], f"{lech:.3f}", f"{dau:.2f}", f"{cuoi:.2f}", f"{giong_:.2f}", f"{troi * 1000:.0f}" if .02 < abs(troi) < 1 else ""])
+            return ra
+        with ThreadPoolExecutor(4) as ex: ra = [x for ds in ex.map(mot, X) for x in ds]
+        with open(f, "w", newline="", encoding="utf-8-sig") as h: w = csv.writer(h); w.writerow(["video", "tieng", "lech", "dau", "cuoi", "khop", "troi_ms"]); w.writerows(ra)
+        print(f"{len(ra)} cap video va tieng thu roi khop nhau ->", f)
+    except (Exception, SystemExit) as e: f.unlink(missing_ok=True); print("khong khop duoc tieng:", str(e)[:200])
 
 def convert(o):
     d = probe(o.file); fps = rate(o.fps); cut = (["-ss", o.start] if o.start else []) + (["-to", o.end] if o.end else [])

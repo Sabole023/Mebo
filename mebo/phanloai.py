@@ -15,10 +15,11 @@ from .trangthai import APP
 
 LUU, XEM, BANG = f"{APP}/chon.json", f"{APP}/xem", f"{DOCS}/scan/inventory.csv"
 XEP, QUAY = f"{DOCS}/bang.csv", f"{DOCS}/ban-quay.csv"
+KHOP, ROI = f"{DOCS}/scan/khop-tieng.csv", f"{DOCS}/tieng-roi.csv"  # máy đo lúc quét; bảng cho AI dựng, theo tên file hiện tại
 ROLL = {"a": "A roll", "b": "B roll", "c": "C roll"}
 TIENG = {".wav", ".mp3", ".m4a", ".aac", ".flac"}
-KIEU = {"music": "Music", "sfx": "Soundfx", "amb": "Ambience", "other": "Others"}
-_TAG = re.compile(r"^(music|sfx|amb|other)(_|$)", re.I)
+KIEU = {"mic": "Thu rời", "music": "Music", "sfx": "Soundfx", "amb": "Ambience", "other": "Others"}
+_TAG = re.compile(r"^(mic|music|sfx|amb|other)(_|$)", re.I)
 _DAU = {True: "Người dùng chọn", False: "Người dùng bỏ"}
 _KHOA = threading.Lock()
 # So theo từ nguyên vẹn và có dấu, vì "mưa" khác "mùa", "nhạc" khác "nhắc"
@@ -75,11 +76,18 @@ def file_goc(du_an: Path) -> dict[str, dict]:
     return {_ma(d["file"], goc)[0]: d for d in _doc(Path(du_an) / BANG) if d.get("file")}
 
 
+def _khop(du_an: Path, goc: dict) -> list[dict]:
+    """Máy so sóng tiếng lúc quét: file ghi âm nào thu cùng lúc với video nào. lech: giây trong file ghi âm ứng với giây 0 của video."""
+    return [{"video": _ma(d["video"], goc)[0], "tieng": _ma(d["tieng"], goc)[0], **{k: _so(d.get(k)) for k in ("lech", "dau", "cuoi", "khop", "troi_ms")}}
+            for d in _doc(Path(du_an) / KHOP) if d.get("video") and d.get("tieng")]
+
+
 def kho(du_an: Path) -> list[dict]:
     du_an, luu, goc, ra = Path(du_an), _luu(du_an), _goc(du_an), []
     sheets = {p.name for p in (du_an / DOCS / "scan/sheets").glob("*.jpg")}
     lon = {p.stem for p in (du_an / XEM).glob("*.jpg")}
-    chot, roll = macanh.chot(du_an), _roll(du_an, goc)
+    chot, roll, khop = macanh.chot(du_an), _roll(du_an, goc), _khop(du_an, goc)
+    co_mic = {x["tieng"] for x in khop}
     for d in _doc(du_an / BANG):
         if not d.get("file"):
             continue
@@ -96,10 +104,16 @@ def kho(du_an: Path) -> list[dict]:
             "loai": "tieng" if tieng else "video", "giay": _so(d.get("sec")), "ngay": d.get("made") or "", "ti_le": round(w / h, 4) if w > 0 and h > 0 else None,
             "nhom": nhom, "ly_do": r or ("lỗi file" if "BROKEN" in (d.get("flags") or "") else ""), "ai": ai,
             "chon": ai if e.get("chon") is None else e["chon"], "tay": e.get("chon") is not None,
-            "kieu": (e.get("kieu") or (kieu[1].lower() if kieu else doan_kieu(str(cu)))) if tieng else None,
+            "kieu": (e.get("kieu") or (kieu[1].lower() if kieu else "mic" if ma in co_mic and doan_kieu(str(cu)) == "other" else doan_kieu(str(cu)))) if tieng else None,
             "anh": f"{DOCS}/scan/sheets/{s}" if (s := d.get("sheet") or "") in sheets else None, "lon": f"{XEM}/{ma}.jpg" if ma in lon else None})
     ten = {i: x["day"] for i, x in chot.items()} if chot else macanh.dat_ten([c for c in ra if c["loai"] == "video"], macanh.kich_ban(du_an))
+    canh = {c["id"]: c["ma"] for c in ra}
+    tay = {_ma(d["file"], goc)[0]: [x for y in re.split(r"[,;]", f"{d.get('ma') or ''},{d.get('ma_phu') or ''}") if (x := macanh.chuan(y))] for d in _doc(du_an / BANG) if d.get("file")}
     for c in ra:
+        cap = [x for x in khop if c["id"] in (x["video"], x["tieng"])]
+        c["thu_roi"] = sorted({x["tieng" if c["loai"] == "video" else "video"] for x in cap})
+        # cảnh của file ghi âm: theo video khớp sóng, không có thì theo AI đối chiếu lời với kịch bản
+        c["canh"] = list(dict.fromkeys([*(m for x in cap if (m := canh.get(x["video"]))), *tay.get(c["id"], [])])) if c["loai"] == "tieng" else []
         c["ma_day"] = ten.get(c["id"], "")
         del c["so"], c["luc"]
     return ra
@@ -188,6 +202,17 @@ def ban_quay(du_an: Path) -> None:
     _viet(f, ["canh", "ten_canh", "ban", "so_ban", "file", "giay", "loai", "chon", "ly_do"],
           [{"canh": c["ma"], "ten_canh": tt[c["ma"]][1], "ban": c["ma_day"], "so_ban": dem[c["ma"]], "file": hang[c["id"]]["file"], "giay": c["giay"], "loai": ROLL.get(c["roll"], ""),
             "chon": {True: "dung", False: "khong dung", None: ""}[c["chon"]], "ly_do": c["ly_do"]} for c in sorted(ds, key=lambda c: (tt[c["ma"]][0], macanh.khoa(c["ma_day"])))])
+
+
+def tieng_roi(du_an: Path) -> None:
+    """Bảng tiếng thu rời cho AI dựng phim: thay tiếng máy quay bằng file nào, lấy từ giây nào."""
+    f, hang, cap = Path(du_an) / ROI, file_goc(du_an), _khop(du_an, _goc(du_an))
+    ds = {c["id"]: c for c in kho(du_an)}
+    cap = [x for x in cap if x["video"] in ds and x["tieng"] in ds and ds[x["tieng"]]["chon"] is not False]
+    if not cap:
+        return f.unlink(missing_ok=True)
+    _viet(f, ["ban", "video", "tieng", "lech", "dau", "cuoi", "troi_ms"], [{"ban": ds[x["video"]]["ma_day"], "video": hang[x["video"]]["file"], "tieng": hang[x["tieng"]]["file"],
+                                                                         **{k: x[k] for k in ("lech", "dau", "cuoi")}, "troi_ms": x["troi_ms"] or ""} for x in cap])
 
 
 def chon(du_an: Path, doi: dict) -> None:

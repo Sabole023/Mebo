@@ -29,6 +29,13 @@ Trả lời bằng danh sách sự kiện ("đi A, rồi B, rồi C") là chưa 
 
 **Cảnh quay nhiều lần:** có `Project/Docs/ban-quay.csv` thì đọc nó trước khi chọn clip. Các dòng cùng `canh` là cùng một cảnh quay lại; `ban` là tên bản (A5, A5.1, A5.2). Mỗi cảnh chọn một bản theo thứ tự: đúng thoại và diễn xuất, nét và vững, nối khớp với cú trước và sau. Bản `khong dung` thì bỏ qua. Chỉ dùng hai bản của một cảnh khi cố ý đổi góc hoặc đổi cỡ cảnh giữa hành động, và không để câu nói hay động tác lặp lại. Ghi bản đã chọn và một câu lý do vào `chon-loc.md`.
 
+**Tiếng thu rời:** có `Project/Docs/tieng-roi.csv` thì dùng tiếng đó thay tiếng máy quay ở mọi đoạn có lời nói. `lech` là giây trong file ghi âm ứng với giây 0 của video, nên đoạn video `in`-`out` tách thành hai dòng: `V1` chỉ có hình, và `A1` là file ở cột `tieng` với `in` + `lech`, `out` + `lech`, `start` bằng đúng lúc hình bắt đầu trên phim. Ví dụ `lech` 12,4 và hình lấy 3 đến 7 thì tiếng lấy 15,4 đến 19,4.
+
+- Chỉ đúng từ giây `dau` đến `cuoi` của video. Ngoài khoảng đó giữ tiếng máy quay (`V1+A1`).
+- Không mở cả hai tiếng cùng lúc, sẽ nghe vang. Muốn lấy không khí nơi chốn thì tiếng máy quay để nhỏ hơn 18 dB trở lên ở đoạn không có lời.
+- `troi_ms` có số: hai máy chạy lệch nhau chừng đó ở cuối clip. Đoạn lấy ở nửa sau của clip dài thì cộng dần phần lệch này vào `in`.
+- Nhiều file cho một video là nhiều mic: lấy mic của người đang nói.
+
 Quay lại `inventory.csv` tìm: cặp hình rìa giống nhau, cử chỉ lặp, cùng nơi khác thời điểm, tiếng cười hoặc câu nói thật nghe rõ. Đây là nguyên liệu quý hơn cảnh đẹp.
 
 ## Bước 2: Vẽ nhịp, trước khi viết plan

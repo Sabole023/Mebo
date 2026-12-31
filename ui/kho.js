@@ -2,11 +2,11 @@
 // Tab Phân loại: lướt, sắp xếp, chọn clip; bên dưới có tab âm thanh. Bấm là chọn ngay, app gửi cho AI ở lần duyệt kế tiếp.
 
 const KHO = { ten: null, tab: "v", loc: "tat", neo: null, roll: null, danh: null, giu: new Set(), lan: 0, hang: Promise.resolve(), song: {}, phat: null };
-const KIEU_AM = { music: "Music", sfx: "Soundfx", amb: "Ambience", other: "Others" };
+const KIEU_AM = { mic: "Thu rời", music: "Music", sfx: "Soundfx", amb: "Ambience", other: "Others" };
 const TICH = "M5 12.5l4.5 4.5L19 7";
 const XEP = { v: [["canh", "Theo kịch bản"], ["ten", "Tên"], ["ngay", "Ngày quay"], ["giay", "Độ dài"], ["nhom", "Nhóm AI xếp"]], a: [["kieu", "Loại"], ["ten", "Tên"], ["ngay", "Ngày ghi"], ["giay", "Độ dài"]] };
 const ROLL = { a: "A-roll", b: "B-roll", c: "C-roll" };
-const CHIEU = { canh: ["Đầu đến cuối", "Cuối về đầu"], ten: ["A đến Z", "Z đến A"], ngay: ["Cũ trước", "Mới trước"], giay: ["Ngắn trước", "Dài trước"], nhom: ["Dùng trước", "Loại trước"], kieu: ["Music trước", "Others trước"] };
+const CHIEU = { canh: ["Đầu đến cuối", "Cuối về đầu"], ten: ["A đến Z", "Z đến A"], ngay: ["Cũ trước", "Mới trước"], giay: ["Ngắn trước", "Dài trước"], nhom: ["Dùng trước", "Loại trước"], kieu: ["Thu rời trước", "Others trước"] };
 const KIEU_XEM = { ds: ["Danh sách", "M4 6h16M4 12h16M4 18h16"], nho: ["Lưới nhỏ", "M4 4h4v4H4zM10 4h4v4h-4zM16 4h4v4h-4zM4 10h4v4H4zM10 10h4v4h-4zM16 10h4v4h-4zM4 16h4v4H4zM10 16h4v4h-4zM16 16h4v4h-4z"],
   vua: ["Ảnh vừa", "M4 4h7v7H4zM13 4h7v7h-7zM4 13h7v7H4zM13 13h7v7h-7z"], lon: ["Ảnh lớn", "M4 5h16v14H4z"] };
 
@@ -70,11 +70,13 @@ function veKho() {
 }
 // Mỗi cảnh một khối, đúng thứ tự kịch bản; cảnh chưa quay vẫn hiện để biết còn thiếu
 function khoiCanh(ds, nguoc) {
-  const het = KHO.loc === "tat" && !KHO.roll, dau = (ma, ten, chu, lop = "") => h("h2", { class: "k-loai k-canh " + lop }, ma && h("b", {}, ma), ten && h("em", {}, ten), h("span", {}, chu));
+  const het = KHO.loc === "tat" && !KHO.roll, dau = (ma, ten, chu, lop = "", mic = []) => h("h2", { class: "k-loai k-canh " + lop }, ma && h("b", {}, ma), ten && h("em", {}, ten), h("span", {}, chu), mic.map(nutMic));
   const kb = (nguoc ? [...D.canh_kb].reverse() : D.canh_kb).map(k => { const c = ds.filter(x => x.ma === k.ma), n = D.canh.filter(x => x.ma === k.ma).length;
-    return c.length ? [dau(k.ma, k.ten, n > 1 ? `${n} bản quay` : ""), c.map(theVideo)] : het && !n && dau(k.ma, k.ten, k.phu ? "Nằm trong clip khác" : "Chưa có clip", k.phu ? "" : "thieu"); });
+    const mic = D.canh.filter(x => x.canh?.includes(k.ma)); return c.length ? [dau(k.ma, k.ten, n > 1 ? `${n} bản quay` : "", "", mic), c.map(theVideo)] : het && !n && dau(k.ma, k.ten, k.phu ? "Nằm trong clip khác" : "Chưa có clip", k.phu ? "" : "thieu"); });
   const ngoai = ds.filter(c => !c.ma); return [kb, ngoai.length > 0 && [dau("", "Ngoài kịch bản", `${ngoai.length} clip`), ngoai.map(theVideo)]];
 }
+// Tiếng thu rời của cảnh: bấm là sang tab Âm thanh, đúng file đó
+const nutMic = c => h("button", { type: "button", class: "k-mic", title: `Tiếng thu rời của cảnh này: ${c.file}`, onclick: e => { e.stopPropagation(); KHO.tab = "a"; KHO.loc = "tat"; KHO.neo = null; KHO.giu.clear(); veLaiKho(); const t = $(`.k-the[data-id="${c.id}"]`); t?.scrollIntoView({ block: "center" }); $(".k-bam", t)?.focus({ preventScroll: true }); } }, hinh(VE.mic), h("span", {}, c.ten));
 // ---------- Đặt mã cảnh: đánh dấu riêng, không lẫn với dấu tích chọn vào phim ----------
 function batDat(id) { KHO.danh = new Set(id ? [id] : []); KHO.neo = id || null; veLaiKho(); $("#k-ma")?.select(); }
 const dangDanh = () => D.canh.filter(c => KHO.danh?.has(c.id));
@@ -99,9 +101,9 @@ function theVideo(c) {
   const ds = cachXem().xem === "ds", k = h("i", { class: "k-khung" });
   if (c.ti_le && c.ti_le < 16 / 9) k.classList.add("doc"); if (c.ti_le) k.style.aspectRatio = String(c.ti_le);
   datKhung(k, c);
-  const roll = c.roll && h("small", { class: "k-roll r-" + c.roll }, ROLL[c.roll]);
+  const roll = [c.roll && h("small", { class: "k-roll r-" + c.roll }, ROLL[c.roll]), c.thu_roi?.length > 0 && h("small", { class: "k-co-mic", title: "Có tiếng thu rời khớp với clip này" }, hinh(VE.mic))].filter(Boolean);
   return h("div", { class: "k-the" + (c.ma ? " co-ma" : ""), "data-id": c.id }, h("button", { type: "button", class: "k-bam", title: giaiClip(c) },
-      h("span", { class: "k-dau" }, hinh(TICH)), h("span", { class: "k-anh" }, c.anh ? k : hinh(VE.phat), !ds && c.giay > 0 && h("small", { class: "k-dai so" }, phut(c.giay)), !ds && (roll || lyDo(c)) && h("span", { class: "k-goc" }, roll, lyDo(c) && h("small", { class: "k-ly" }, lyDo(c))), h("i", { class: "k-vach" })),
+      h("span", { class: "k-dau" }, hinh(TICH)), h("span", { class: "k-anh" }, c.anh ? k : hinh(VE.phat), !ds && c.giay > 0 && h("small", { class: "k-dai so" }, phut(c.giay)), !ds && (roll.length > 0 || lyDo(c)) && h("span", { class: "k-goc" }, roll, lyDo(c) && h("small", { class: "k-ly" }, lyDo(c))), h("i", { class: "k-vach" })),
       h("span", { class: "k-ten", title: D.doi_ma ? "Bấm để đặt mã cảnh" : null }, c.ma_day && h("b", { class: "k-ma" }, c.ma_day), c.ten), ds && [h("span", {}, roll),h("span", { class: "mo" }, `${c.noi}/${c.file}`), h("span", { class: "mo" }, ngayChu(c.ngay)), h("span", { class: "mo so" }, daiChu(c)), h("span", { class: "mo" }, lyDo(c))]),
     h("button", { type: "button", class: "k-mo", "aria-label": `Xem ${c.ten}`, title: "Xem clip (phím cách)" }, hinh(VE.phat)));
 }
@@ -119,7 +121,7 @@ function luotKho(e) {
 }
 function thoiLuot(e) { const a = e.target.closest?.(".k-anh"), c = a && clipO(e); if (!c?.anh || !a.dataset.o || a.contains(e.relatedTarget)) return; delete a.dataset.o; datKhung($(".k-khung", a), c); $(".k-vach", a).style.width = ""; }
 function theAm(c) {
-  return h("div", { class: "k-the k-am", "data-id": c.id }, h("button", { type: "button", class: "k-bam", title: giaiClip(c) }, h("span", { class: "k-dau" }, hinh(TICH)), h("span", { class: "k-ten" }, c.ten, h("small", { class: "mo" }, `${c.noi}/${c.file}`))),
+  return h("div", { class: "k-the k-am", "data-id": c.id }, h("button", { type: "button", class: "k-bam", title: giaiClip(c) }, h("span", { class: "k-dau" }, hinh(TICH)), h("span", { class: "k-ten" }, c.canh?.length > 0 && h("b", { class: "k-ma" }, c.canh.slice(0, 4).join(", ") + (c.canh.length > 4 ? "..." : "")), c.ten, h("small", { class: "mo" }, c.thu_roi?.length ? `Khớp ${c.thu_roi.length} video, ${c.file}` : `${c.noi}/${c.file}`))),
     h("button", { type: "button", class: "k-nghe tron" }), h("div", { class: "k-song", title: "Bấm để nghe từ chỗ này" }), h("span", { class: "mo so" }, daiChu(c)),
     h("select", { "aria-label": `Loại của ${c.ten}`, disabled: !D.doi_kho, onchange: e => doiKho([c], { kieu: e.target.value }) }, Object.entries(KIEU_AM).map(([k, chu]) => h("option", { value: k }, chu))));
 }
