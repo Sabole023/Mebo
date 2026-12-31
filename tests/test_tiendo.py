@@ -182,6 +182,42 @@ class TienDoTest(unittest.TestCase):
         self.assertIsNone(self.td("G5").anh_chup()["con_ca_phim"])
         self.assertLess(a["tong"], self.td("G4").anh_chup()["tong"])
 
+    def test_soat_phim_noi_tiep_mot_vong(self):
+        """Dựng, soát, sửa là ba lượt AI nhưng người dùng thấy một vòng chạy liền."""
+        t = {"giai_doan": "G3", "nhac": "da_chon"}
+        self.assertEqual(tiendo.cac_buoc(t, "G3", True), ["G3", "soat", "sua"])
+        b = ("G3", "soat", "sua")
+        td = self.td(*b)
+        self.troi(td, 100)
+        self.may("xong", "xong")
+        td.nhip()
+        self.assertEqual([v["tt"] for v in td.anh_chup()["viec"] if v["buoc"] != "Dựng phim"], ["sap"] * 3)  # làm xong bản xem thử chưa phải là đã soát
+        td.dung(False)
+        a = td.anh_chup()
+        td = self.td(*b, dang="soat")
+        s = td.anh_chup()
+        self.assertEqual({v["tt"] for v in s["viec"] if v["buoc"] == "Dựng phim"}, {"xong"})
+        self.assertEqual([v["buoc"] for v in s["viec"] if v["tt"] == "dang"], ["Soát phim"])
+        self.assertGreaterEqual(s["phan"], a["phan"])
+        self.troi(td, 5)
+        td.dung(False)
+        td = self.td(*b, dang="sua")
+        self.assertEqual([v["buoc"] for v in td.anh_chup()["viec"] if v["tt"] == "dang"], ["Sửa sau khi soát"])
+        td.dung(True)
+        self.assertEqual(td.anh_chup()["phan"], 1)
+
+    def test_khong_co_loi_thi_khong_tinh_gio_sua(self):
+        td = self.td("G3", "soat", "sua", dang="soat")
+        self.troi(td, 30)
+        td.dung(True, bo=("sua",))
+        self.assertEqual(td.anh_chup()["phan"], 1)
+        self.assertFalse([k for k in self.ls._d if k.startswith("sua.")])
+
+    def test_ca_phim_co_tinh_phan_soat(self):
+        co, khong = self.td("G1", ky=True).anh_chup(), self.td("G1").anh_chup()
+        self.assertGreater(co["con_ca_phim"][0], khong["con_ca_phim"][0])
+        self.assertIsNotNone(self.td("G4", "soat", "sua", ky=True).anh_chup()["con_ca_phim"])
+
     def test_file_hong(self):
         self.file(f"{APP}/tien-do.json", "{hong")
         self.file("thoi-gian.json", '{"a": 5}')

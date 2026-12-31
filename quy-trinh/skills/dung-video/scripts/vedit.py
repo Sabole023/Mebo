@@ -1256,6 +1256,8 @@ def qc(o):
     for g in range(0, len(pick), 36):
         P = pick[g:g + 36]; sel = "+".join(f"eq(n,{n - P[0]})" for n in P)
         ff("-ss", f"{max(0, (P[0] - .5) / fps):.4f}", "-i", o.file, "-vf", f"select='{sel}',scale={co},tile={cot}x{-(-len(P) // cot)}", "-frames:v", 1, "-fps_mode", "vfr", f"{base}.board{g // 36 + 1:02d}.jpg")
+    if nhin_ro(o.file):
+        for g in range(0, len(pick), 36): print(f"khung trang {g // 36 + 1}:", " ".join(tc(n) for n in pick[g:g + 36]))
     print("storyboard:", f"{base}.board01.jpg ... {(len(pick) + 35) // 36} trang")
     print(f"{d['w']}x{d['h']} {fps:.3f}fps {v['codec_name']} {v['pix_fmt']} {d['dur']:.2f}s {int(v.get('bit_rate', 0)) / 1e6:.1f}Mbps, {len(cuts)} cut")
     for x in bad: print("FAIL", x)

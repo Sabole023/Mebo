@@ -79,6 +79,13 @@ const xepFile = ds => {
   const ten = p => p.split(/[\\/]/).pop();
   return [...new Set(ds)].sort((a, b) => ten(a).localeCompare(ten(b), "vi", { numeric: true }));
 };
+// Kết quả AI khác soát phim, gói trong một dòng.
+function tomSoat(s) {
+  if (!s) return "";
+  if (!s.loi.length) return s.chua ? `Chưa soát được: ${s.chua}` : "Đã soát, không thấy lỗi";
+  const dem = (...tt) => s.loi.filter(x => tt.includes(x.tt)).length, sua = dem("da_sua"), chua = dem("chua_sua"), xem = dem("nen_xem", "giu");
+  return "Đã soát: " + [sua && `sửa ${sua} chỗ`, chua && `${chua} chỗ chưa sửa`, xem && `${xem} chỗ nên xem`].filter(Boolean).join(", ");
+}
 // Timecode giờ:phút:giây.mili.
 function tcMs(s) { const t = Math.max(0, Math.round((s || 0) * 1000)), p = (n, d = 2) => String(n).padStart(d, "0"); return `${p(Math.floor(t / 3600000))}:${p(Math.floor(t / 60000) % 60)}:${p(Math.floor(t / 1000) % 60)}.${p(t % 1000, 3)}`; }
 function docTc(chu) { // "83.5", "1:23,5" hay "00:01:23.500" đều được; sai thì null
@@ -88,4 +95,4 @@ function docTc(chu) { // "83.5", "1:23,5" hay "00:01:23.500" đều được; sa
 // Khoảng cách hai vạch thước sao cho nhãn không chen nhau.
 const buocThuoc = (dai, rong, nhan = 84) => [.1, .2, .5, 1, 2, 5, 10, 15, 30, 60, 120, 300, 600, 900, 1800, 3600].find(b => b / dai * rong >= nhan) || 7200;
 const doanTai = (v1, t) => v1.findIndex(c => t >= c.dau - .01 && t < c.dau + c.dai - .01);
-if (typeof module !== "undefined") module.exports = { buocThuoc, chuPhut, coHai, conHan, conHoi, chonHet, deXuat, doanTai, docTc, doiHai, doiKieu, gocKieu, laKichBan, locKho, nenHoiHan, nutChinh, tcMs, tenTrack, xepFile, xepKho };
+if (typeof module !== "undefined") module.exports = { tomSoat, buocThuoc, chuPhut, coHai, conHan, conHoi, chonHet, deXuat, doanTai, docTc, doiHai, doiKieu, gocKieu, laKichBan, locKho, nenHoiHan, nutChinh, tcMs, tenTrack, xepFile, xepKho };

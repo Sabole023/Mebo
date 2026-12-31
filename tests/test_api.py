@@ -353,6 +353,14 @@ class TestApi(Nen):
         d = self.api.goi("du_an", {"ten": ten})["du_lieu"]
         self.assertEqual((d["trang_thai"], d["dang_hoi"]), ("cho_duyet", True))
 
+    def test_ket_qua_soat_chi_hien_khi_da_xong(self):
+        ten = self.tao()
+        self.api.dp.cho()
+        da = self.goc / ten
+        for buoc, co in (("soat", False), ("sua", False), ("xong", True)):
+            trangthai.ghi(da, {**trangthai.doc(da), "soat": {"buoc": buoc, "chua": "", "loi": []}})
+            self.assertEqual(self.api.goi("du_an", {"ten": ten})["du_lieu"]["soat"] is not None, co, buoc)
+
     def test_doc_chu_chi_trong_du_an(self):
         ten = self.tao()
         self.assertIn("Brief: Huế", self.api.goi("doc_chu", {"ten": ten, "duong_dan": "Project/Docs/brief.md"})["du_lieu"])

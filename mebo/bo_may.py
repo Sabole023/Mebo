@@ -14,5 +14,10 @@ def moi_truong(cd: dict) -> dict:
     return getattr(chon(cd), "moi_truong", lambda cd: {})(cd)
 
 
+def soat(cd: dict) -> bool:
+    """Chất lượng cao nhất: phim được một AI khác soát rồi sửa một vòng."""
+    return cd.get("che_do") == "chat_luong"
+
+
 def ma(cd: dict) -> str:
     return cd["bo_may"] if cd.get("bo_may") in BO_MAY else "claude"

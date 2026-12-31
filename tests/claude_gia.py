@@ -82,6 +82,24 @@ if nhan.startswith("ĐỌC NHANH"):
         "canh": [{"ten": "Cầu", "can": "du", "clip": [1], "ly_do": "rõ", "hinh": [1], "y_do": "toàn cảnh thấp, nắng xiên"}, {"ten": "Chợ", "can": "thieu", "clip": [], "ly_do": "không có"}],
         "nhom": [{"ten": "Phố", "clip": [1]}]}, ensure_ascii=False))
     sys.exit(0)
+if nhan.startswith("SOÁT PHIM"):
+    ket(usage=DUNG, total_cost_usd=0.02, result=os.environ.get("GIA_SOAT", '{"loi": []}'))
+    sys.exit(0)
+if os.environ.get("GIA_PHIM") and "TRẢ LỜI NHANH" not in nhan and "BƯỚC NHẠC" not in nhan and re.search(r"cổng G[34]", nhan):
+    sua, pv = "Một AI khác đã soát" in nhan, Path("Export/Preview")
+    pv.mkdir(parents=True, exist_ok=True)
+    if not (sua and os.environ.get("GIA_SUA") == "tu_choi"):
+        n = len(list(pv.glob("*.mp4"))) + 1
+        (pv / f"Edit_{n:03}.mp4").write_bytes(b"x")
+        Path(f"Project/Docs/plan_Edit_{n:03}.csv").write_text(f"track,file,in,out\nV1,c{n}.mp4,0,1\n", encoding="utf-8")
+    if sua:
+        x = {"tu_choi": {"sua": False, "ly_do": "cố ý"}}.get(os.environ.get("GIA_SUA"), {"sua": True})
+        Path("Project/Docs/app/soat/da-sua.json").write_text(json.dumps([{"id": i, **x} for i in range(1, 9)], ensure_ascii=False), encoding="utf-8")
+        if os.environ.get("GIA_SUA") == "hong":
+            ket(is_error=True, result="lỗi mạng")
+            sys.exit(1)
+        if os.environ.get("GIA_SUA") == "ngu":
+            time.sleep(60)
 if gia not in ("khong_ket_qua",) and "TRẢ LỜI NHANH" not in nhan:
     cong = re.findall(r"cổng (G\d)", nhan)[-1]
     Path("Project/Docs/app").mkdir(parents=True, exist_ok=True)

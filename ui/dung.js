@@ -18,7 +18,7 @@ function veMan(g) {
   } else if (g === "G1" && D.canh.length) neuDoi("giua", ["kho", D.ten], () => thay($("#giua-man"), khungKho()));
   else neuDoi("giua", ["doc", g, D.giai_doan, D.ket_qua], veDoc);
   neuDoi("cong-cu", [mau, D.trang_thai, D.dang_hoi, g, D.timeline, D.canh.map(c => c.chon), KHO.tab, KHO.loc, D.da_di_chuyen, D.nhac.buoc, !!daiNay(), !!dangChep, D.video.length, chuaDoc(), D.phu_de], () => veCongCu(g));
-  neuDoi("quyet", [g === "G1" && [tomKho(), loiDoi(), D.canh_kb], D.bo_ma_dung, D.trang_thai, D.dang_hoi, g, D.ket_qua, D.ghi_chu, D.di_chuyen_du, D.bang, D.thong_bao, go.chon, canSoat(), D.lech_canh, D.mat_chinh], () => veQuyet(g));
+  neuDoi("quyet", [g === "G1" && [tomKho(), loiDoi(), D.canh_kb], D.bo_ma_dung, D.trang_thai, D.dang_hoi, g, D.ket_qua, D.ghi_chu, D.di_chuyen_du, D.bang, D.thong_bao, go.chon, canSoat(), D.lech_canh, D.mat_chinh, D.soat], () => veQuyet(g));
 }
 
 // ---------- Trái: công cụ ----------
@@ -77,6 +77,7 @@ function veQuyet(g) {
   const lam = (viec, lop) => { const [chu, f] = LAM[viec], khoa_ = (chan && !["hoi", "mo_ban_cuoi"].includes(viec)) || (viec.startsWith("duyet") && bangHong());
     return Object.assign(nut([h("span", {}, chu), viec === "hoi" && h("b", { class: "dem" }, String(con.length))], f, lop + " lon"), { disabled: khoa_ }); };
   thay(e, h("div", { class: "tin-q" }, xong && h("h1", {}, "Đã xong"), tinKho(g) || (!laPhim(g) && !xong && h("h1", {}, XEM[D.giai_doan])),
+      phimCa && D.soat && h("p", { class: "soat" }, h("span", {}, tomSoat(D.soat)), D.soat.loi.length > 0 && h("button", { type: "button", onclick: moSoat }, "Xem")),
       phimCa && D.bo_ma_dung.length > 0 && h("p", { class: "loi" }, `Bản này còn ${D.bo_ma_dung.length} clip bạn đã bỏ`, hoi(D.bo_ma_dung.join(", ") + ". Bấm Cần sửa để AI thay clip khác.", "Clip nào")),
       phimCa && D.mat_chinh.length > 0 && h("p", { class: "loi" }, `Bản này đổi ${D.mat_chinh.length} đoạn bạn đã tự chỉnh`, hoi(D.mat_chinh.join(", ") + ". Bấm Cần sửa để AI giữ lại như bạn đã chỉnh.", "Đoạn nào")),
       phimCa && D.lech_canh.length > 0 && h("p", { class: "loi" }, "Bản này lệch danh sách cảnh", hoi(D.lech_canh.join(". ") + ". Bấm Cần sửa nếu bạn muốn AI dựng lại cho đúng.", "Lệch chỗ nào")),
@@ -89,6 +90,11 @@ function veQuyet(g) {
     h("div", { class: "nut" }, cau.length > 0 && !con.length && h("button", { type: "button", onclick: moCauHoi }, "Đổi câu trả lời"), lam(q.do, "chinh"), lam(q.xam, ""),
       ds.length > 0 && !xong && !con.length && h("button", { type: "button", onclick: moSua }, "Xem ghi chú")));
 }
+// Những chỗ AI khác thấy khi soát; bấm vào thì phim nhảy tới đúng giây
+const TT_SOAT = { da_sua: "Đã sửa", giu: "Giữ nguyên", chua_sua: "Chưa sửa", nen_xem: "Nên xem" };
+const moSoat = () => hop("AI đã soát phim", dong => h("div", { class: "luu-moc" }, D.soat.chua && h("p", { class: "loi" }, D.soat.chua[0].toUpperCase() + D.soat.chua.slice(1)),
+  h("ul", { class: "gc ds-soat" }, D.soat.loi.map(x => h("li", {}, h("span", { class: "mo" }, phut(x.giay)),
+    h("button", { type: "button", class: "toi", title: x.vi_sao || null, onclick: () => { dong(null); toiGiay({ giay: x.giay }); } }, x.thay, x.ly_do && h("small", { class: "mo" }, `AI dựng: ${x.ly_do}`)), h("span", { class: "tt " + x.tt }, TT_SOAT[x.tt]))))), ["Đóng", null]);
 // Tấm lớn để nói cần sửa gì: các ghi chú trên phim và một lời nhắn chung
 async function moSua() {
   const xong = D.trang_thai === "xong", ten = D.ten, ul = h("ul", { class: "gc" }), nhan = h("textarea", { "aria-label": "Lời nhắn", placeholder: "Bạn muốn sửa gì?", autofocus: true, oninput: e => (go.them = e.target.value) });

@@ -159,9 +159,12 @@ VIEC = {
            Viec("chinh", "Chỉnh theo cảnh mẫu", (240, 1), _chinh), Viec("kiem", "Kiểm da và mối nối", (150, .3))],
     "G5": [Viec("ghep", "Ghép hình", (60, .4), _xuat("ghep"), may=True), Viec("nen", "Nén bản cuối", (5, .2), _xuat("nen"), may=True),
            Viec("tieng", "Cân âm lượng", (5, .05), _xuat("tieng"), may=True), Viec("kiem", "Kiểm bản cuối", (120, .3))],
+    "soat": [Viec("do", "Đo bản dựng", (10, .3), _co(f"{APP}/soat/da-do.txt")), Viec("xem", "AI khác xem phim", (150, .8))],
+    "sua": [Viec("lam", "Sửa lỗi nặng", (240, 1))],
 }
-TEN = {"G0": "Brief", "G1": "Phân loại", "G2": "Phân tích", "goi_y": "Tìm nhạc", "nghe": "Ghép nhạc", "G3": "Dựng phim", "G4": "Chỉnh màu", "G5": "Xuất file"}
-DAY = list(VIEC)
+TEN = {"G0": "Brief", "G1": "Phân loại", "G2": "Phân tích", "goi_y": "Tìm nhạc", "nghe": "Ghép nhạc", "G3": "Dựng phim", "G4": "Chỉnh màu", "G5": "Xuất file", "soat": "Soát phim", "sua": "Sửa sau khi soát"}
+SOAT = ("soat", "sua")  # chỉ có ở Chất lượng cao nhất: chạy sau khi dựng, và lần nữa sau khi làm màu
+DAY = [b for b in VIEC if b not in SOAT]
 
 
 class LichSu:
@@ -212,17 +215,19 @@ def doc(du_an: Path) -> dict:
         return {}
 
 
-def cac_buoc(t: dict, den: str) -> list[str]:
+def cac_buoc(t: dict, den: str, soat: bool = False) -> list[str]:
     """Các bước nằm trong một lượt: từ giai đoạn đang làm tới cổng sẽ dừng."""
     nhac = t["nhac"] if t["nhac"] in ("goi_y", "nghe") else None
     ds = [g for g in ("G0", "G1", "G2", "G3", "G4", "G5") if t["giai_doan"] <= g <= den]
-    return [nhac if g == "G3" and nhac else g for g in ds]
+    return [nhac if g == "G3" and nhac else g for g in ds] + (list(SOAT) if soat else [])
 
 
 class TienDo:
     """Tiến độ của một lượt. `nhip` được gọi mỗi giây; mọi hàm khác chỉ đọc hoặc ghi nhận."""
 
-    def __init__(self, du_an: Path, buoc: list[str], tu: float, ls: LichSu, brief: dict, ai: str = "", ban: str = "", sua: bool = False, co_nhac: bool = False):
+    def __init__(self, du_an: Path, buoc: list[str], tu: float, ls: LichSu, brief: dict, ai: str = "", ban: str = "", sua: bool = False, co_nhac: bool = False, dang: str = "", ky: bool = False):
+        """dang: đang ở bước nào của lượt nhiều bước; các bước trước nó đã xong. ky: phim còn các lần soát ở phía sau."""
+        self._qua, self._ky = set(buoc[:buoc.index(dang)]) if dang in buoc else set(), ky
         self.da, self.buoc, self.ls, self.sua, self.ai, self.ban, self._brief, self._co_nhac = Path(du_an), buoc, ls, sua, ai, ban, brief, co_nhac
         self.o, self._khoa, self._luc, self._anh = Nhin(du_an, tu), threading.Lock(), time.time(), None
         self.ds = [(b, v) for b in buoc for v in VIEC[b]]
@@ -232,6 +237,10 @@ class TienDo:
         self.xong, self.gom, self.phan = set(cu.get("xong", [])), cu.get("gom", 0), cu.get("phan", 0)
         self.p = {}
         self.nhip()
+
+    @property
+    def _cot(self) -> list[str]:
+        return [b for b in self.buoc if b not in SOAT]
 
     # --- Ghi nhận ---
     def su_kien(self, d: dict) -> None:
@@ -271,7 +280,7 @@ class TienDo:
                 continue
             sau = [(b2, self.p[m2]) for m2, (b2, v2) in list(zip(ma, self.ds))[i + 1:] if self.p[m2] and m2 != "G1.quet"]
             qua = any(b2 != b or (v.mem and (x >= 1 or not self.p[m])) for b2, x in sau)
-            if het or m != cuoi and ((self.p[m] or 0) >= 1 or qua):
+            if het or b in self._qua or m != cuoi and ((self.p[m] or 0) >= 1 or qua):
                 moi.append((m, b, v))
         if moi:  # xong cùng lúc thì chia thời gian theo tỷ lệ ước lượng
             goc = [self._uoc(b, v) for _, b, v in moi]
@@ -297,8 +306,10 @@ class TienDo:
             if len(self.xong) != so or het:
                 self._luu()
 
-    def dung(self, xong: bool) -> None:
-        """Hết lượt. Bị ngắt giữa chừng thì ghi lại để lần sau đếm tiếp."""
+    def dung(self, xong: bool, bo: tuple = ()) -> None:
+        """Hết lượt. Bị ngắt giữa chừng thì ghi lại để lần sau đếm tiếp. bo: bước không cần làm nữa, đừng tính giờ cho nó."""
+        with self._khoa:
+            self.ds = [x for x in self.ds if x[0] not in bo]
         self.nhip(xong)
         with self._khoa:
             self._luu()
@@ -332,15 +343,15 @@ class TienDo:
         truoc, sau, (x, y) = self._ngoai()
         self.tong = max(self.tong, min(.99, (truoc + self.phan * tong) / (truoc + tong + sau)))
         return {"viec": viec, "phan": round(self.phan, 3), "tong": round(self.tong, 3), "con": [round(it), round(nhieu)], "con_ca_phim": [round(it + x), round(nhieu + y)] if sau else None,
-                "tre": tre, "sua": self.sua, "dung_o": TEN[self.buoc[-1]]}
+                "tre": tre, "sua": self.sua, "dung_o": TEN[self._cot[-1]]}
 
     def _ngoai(self):
         """Thời gian ước lượng của các bước trước và sau lượt này."""
         bo = {"goi_y"} if self._co_nhac or "nghe" in self.buoc else set()
         if "G3" in self.buoc:
             bo |= {"goi_y", "nghe"}
-        i, j = DAY.index(self.buoc[0]), DAY.index(self.buoc[-1])
-        g = lambda ds: [self._giay(b, v) for b in ds if b not in bo for v in VIEC[b]]
+        i, j = DAY.index(self._cot[0]), DAY.index(self._cot[-1])
+        g = lambda ds: [self._giay(b, v) for a in ds if a not in bo for b in (a, *(SOAT if self._ky and a in ("G3", "G4") else ())) for v in VIEC[b]]
         truoc, sau = g(DAY[:i]), g(DAY[j + 1:])
         return sum(x[0] for x in truoc), sum(x[0] for x in sau), (sum(x[1] for x in sau), sum(x[2] for x in sau))
 

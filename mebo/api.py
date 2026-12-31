@@ -230,7 +230,7 @@ class Api:
                 "di_chuyen_du": source.da_di_chuyen(da) if (da / "Project/Docs/bang.csv").exists() else False,
                 "video": video,
                 "timeline": liet(["Project/PR/*", "Project/DR/*"], (".xml", ".otio", ".prproj")),
-                "ghi_chu": ghichu.tat_ca(da), "loc_giong": locgiong.doc(da), "hoi_dap": self.dp.hoi_dap(da),
+                "ghi_chu": ghichu.tat_ca(da), "loc_giong": locgiong.doc(da), "hoi_dap": self.dp.hoi_dap(da), "soat": t["soat"] if (t["soat"] or {}).get("buoc") == "xong" else None,
                 "nhat_ky": list(self.dp.nhat_ky.get(ten, []))}
 
     def song(self, ten: str, video: str = "") -> dict:
@@ -910,6 +910,5 @@ class Api:
             self.bs.huy()
             self.dn.huy()
             if self.dp.dang_chay:
-                self.dp.tam_dung(self.dp.dang_chay)
-                self.dp.cho()
+                self.dp.tat()
             self.cua_so.destroy()

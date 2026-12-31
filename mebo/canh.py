@@ -131,13 +131,13 @@ def lop(du_an: Path, plan: str = "plan.csv") -> dict:
             if dau is None:
                 dau = _so(d["start"], 0) if d.get("start") else truoc[-1]["dau"] + truoc[-1]["dai"] if truoc else 0
             truoc.append({"dau": round(dau, 3), "dai": round((b - a) / toc(d), 3), "ten": d["chu"].replace("\\n", " ") if d.get("chu") else _ten(d.get("note") or "") or ("Hiệu ứng" if loai else _ten(ten)) or ten, **({"loai": loai} if loai else {}), "anh": goc["anh"] if goc and t[0] == "V" else None, "goc": goc["file"] if goc else None,
-                          "file": PureWindowsPath(d["file"]).name, "vao": round(a, 3), "gain": _so(d.get("gain")), "muc": _muc(d.get("muc") or ""), "tep": d["file"]})
+                          "file": PureWindowsPath(d["file"]).name, "vao": round(a, 3), "gain": _so(d.get("gain")), "muc": _muc(d.get("muc") or ""), "tep": d["file"], **({"giu": True} if d.get("giu") else {})})
     return ra
 
 
 def dai(du_an: Path, plan: str = "plan.csv") -> dict | None:
     """Các lớp để giao diện vẽ, không kèm đường dẫn trên máy."""
-    lop_ = {t: [{k: v for k, v in c.items() if k != "tep"} for c in ds] for t, ds in lop(du_an, plan).items()}
+    lop_ = {t: [{k: v for k, v in c.items() if k not in ("tep", "giu")} for c in ds] for t, ds in lop(du_an, plan).items()}
     if not lop_.get("V1"):
         return None
     return {"dai": round(max(c["dau"] + c["dai"] for c in lop_["V1"]), 3), "lop": dict(sorted(lop_.items(), key=lambda x: (x[0][0] != "V", int(x[0][1:]))))}

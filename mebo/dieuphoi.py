@@ -15,7 +15,7 @@ from pathlib import Path
 from typing import Callable
 
 from . import brief as B
-from . import bandung, bo_may, canh, canhphim, claude_code, ghichu, kho, khotang, kichban, locgiong, luu, macanh, nhac, nhom, phanloai, phong, phude, source, tiendo, token_dem, trangthai
+from . import bandung, bo_may, canh, canhphim, claude_code, ghichu, kho, khotang, kichban, locgiong, luu, macanh, nhac, nhom, phanloai, phong, phude, soat, source, tiendo, token_dem, trangthai
 from .tep import doc_json, ghi_chu, ghi_json
 from .trangthai import APP, GIAI_DOAN
 
@@ -32,6 +32,11 @@ LOI = {
     "bi_dung": "Đã tạm dừng.",
     "khong_mo_duoc": "Không mở được Claude Code. Kiểm tra trong Cài đặt.",
 }
+
+
+NGAN = {"bi_dung": "bạn đã dừng", "het_han_muc": "hết hạn mức", "chua_dang_nhap": "AI chưa đăng nhập"}  # vì sao không soát hay không sửa được
+APP_TAT = "App đã tắt khi đang chạy. Bấm Chạy tiếp để làm nốt."
+DUNG_SOURCE = "DỪNG: file source bị thay đổi trong lúc chạy: "
 
 
 class LoiDieuPhoi(Exception):
@@ -63,6 +68,7 @@ class DieuPhoi:
         self._giu_cho = False
         self._dang_nhan = None  # tin nhắn AI đang trả lời
         self._luong_han = None
+        self._huy_soat, self._dang_tat = threading.Event(), False
         hoi_han = getattr(self.bm, "han_muc", None)  # Claude tự báo hạn mức trong lúc chạy, hãng khác thì phải hỏi
         self._hoi_han = (lambda: hoi_han(self.cd)) if hoi_han and not self._gia else None
         self.cong_cu = lambda b: {}  # api gắn vào: chỗ để Auto Editor và faster-whisper trên máy này
@@ -305,9 +311,15 @@ class DieuPhoi:
     hieu_ung = None  # hocfx.Kho, api đặt
 
     # --- Lời giao việc ---
-    @staticmethod
-    def _dich(giai_doan: str, muc: int) -> str:
-        return giai_doan if muc == 6 else next(g for g in ("G1", "G3", "G5") if g >= giai_doan)
+    def _dich(self, giai_doan: str, muc: int) -> str:
+        cong = ("G1", "G3", "G4", "G5") if bo_may.soat(self.cd) else ("G1", "G3", "G5")  # soát màu xong mới xuất; người dùng không thấy cổng G4 này
+        return giai_doan if muc == 6 else next(g for g in cong if g >= giai_doan)
+
+    def _cac_buoc(self, t: dict, sua: bool = False) -> tuple[str, bool, list[str]]:
+        """Lượt này dừng ở đâu, có soát không, gồm những bước nào. Chỉ sửa vài ghi chú thì không soát, để đỡ chờ."""
+        den = self._dich(t["giai_doan"], t["muc_duyet"])
+        co = bo_may.soat(self.cd) and den in ("G3", "G4") and not sua and t["nhac"] not in ("goi_y", "nghe")
+        return den, co, tiendo.cac_buoc(t, den, co)
 
     def _giao(self, t: dict) -> str:
         a, b = t["giai_doan"], self._dich(t["giai_doan"], t["muc_duyet"])
@@ -315,6 +327,8 @@ class DieuPhoi:
             dau = "" if a == b else f"Làm từ Giai đoạn {a[1]}, rồi "
             return f"{dau}{'l' if dau else 'L'}àm BƯỚC NHẠC: {t['nhac']} của Giai đoạn 3, theo mục Bước nhạc trong quy ước. Chưa dựng tinh. Ghi cho-duyet.json rồi dừng ở cổng {b}."
         viec = f"Làm Giai đoạn {a[1]}" if a == b else f"Làm từ Giai đoạn {a[1]} đến hết Giai đoạn {b[1]}"
+        if t["muc_duyet"] != 6 and b == "G4":
+            return f"{viec}, ghi cho-duyet.json rồi dừng ở cổng G4. Người dùng không thấy cổng này: để `cau_hoi` là [], trừ khi SKILL.md buộc phải hỏi ngay. Mebo sẽ tự giao bước xuất."
         return (f"{viec}, ghi cho-duyet.json rồi dừng ở cổng {b}. Câu hỏi hiện thành thẻ có hình, nên viết đúng mẫu mới trong quy ước dù lượt trước viết khác: "
                 "`hoi` tối đa 8 chữ, mỗi `lua_chon` tối đa 4 chữ, lợi ích ghi ở `phu`, hình thật ghi ở `hinh`, lý do ghi ở `them`.")
 
@@ -367,11 +381,13 @@ class DieuPhoi:
             raise LoiDieuPhoi("Điền xong tab Kịch bản và bấm Xác nhận trước")
         if t["trang_thai"] in ("cho_duyet", "xong"):
             raise LoiDieuPhoi("Dự án đang chờ bạn duyệt" if t["trang_thai"] == "cho_duyet" else "Dự án đã xong")
+        if (t["soat"] or {}).get("buoc") == "soat":
+            return self._mo_soat(du_an, t)
         if not t["viec"]:
             nhan = self._lan_dau(t) if not t["session_id"] and t["giai_doan"] == "G0" else (
                 "Tiếp tục việc đang làm dở. Kiểm tra những gì đã có trong dự án trước khi làm tiếp. " + self._giao(t))
             cu = tiendo.doc(du_an)  # lượt trước hỏng giữa chừng: đếm tiếp, không quay về 0
-            con = {"tu": cu["tu"]} if t["trang_thai"] == "loi" and cu.get("buoc") == tiendo.cac_buoc(t, self._dich(t["giai_doan"], t["muc_duyet"])) and cu.get("phan", 1) < 1 else {}
+            con = {"tu": cu["tu"]} if t["trang_thai"] == "loi" and cu.get("buoc") == self._cac_buoc(t)[2] and cu.get("phan", 1) < 1 else {}
             t["viec"] = {"nhan": nhan, "ghi_chu": [], **con}
         self._mo(du_an, t, t["viec"]["nhan"])
 
@@ -636,10 +652,19 @@ class DieuPhoi:
     def tam_dung(self, du_an: Path) -> None:
         if self._luot and self.dang_chay == Path(du_an):
             self._luot.dung()
+        if self.dang_chay == Path(du_an):
+            self._huy_soat.set()
+
+    def tat(self) -> None:
+        """App sắp đóng: dừng AI nhưng giữ chỗ đang làm, để lần sau bấm Chạy tiếp."""
+        self._dang_tat = True
+        if self.dang_chay:
+            self.tam_dung(self.dang_chay)
+            self.cho()
 
     def cho(self) -> None:
-        if self._luong:
-            self._luong.join()
+        while (l := self._luong) and l.is_alive():  # hết lượt này có thể tự mở lượt sau
+            l.join()
 
     # --- Bên trong ---
     def _mot_minh(self):
@@ -661,18 +686,20 @@ class DieuPhoi:
             nhan += loc
         if (tay := bandung.loi_nhan(du_an)).strip() not in nhan:
             nhan += tay
+        t["soat"], t["bao_sau"] = None, ""
         self._mo(du_an, {**t, "viec": {"nhan": nhan, "ghi_chu": list(ghi_chu_ids), "duyet_cuoi": duyet_cuoi, "sua": sua, **({"doi_canh": True} if doi_canh else {})}}, nhan)
 
     def tien_do(self, du_an: Path) -> dict | None:
         td = self._td
         return td.anh_chup() if td and self.dang_chay == Path(du_an) else None
 
-    def _dem_tien_do(self, du_an: Path, t: dict) -> tiendo.TienDo | None:
+    def _dem_tien_do(self, du_an: Path, t: dict, tu: float, cac: list[str], dang: str = "") -> tiendo.TienDo | None:
         ghi_chu(du_an / APP / "ban-cuoi.txt", self.cd.get("ban_cuoi") or "nhanh")  # vedit.py đọc file này khi xuất
+        ghi_chu(du_an / APP / "che-do.txt", self.cd.get("che_do") or "tiet_kiem")  # và file này khi làm bảng hình
         b, den = self.brief(du_an), self._dich(t["giai_doan"], t["muc_duyet"])
         ai = f"{bo_may.ma(self.cd)} {self.bm.model(self.cd, t['giai_doan'], den) or ''}".strip()
         try:
-            return tiendo.TienDo(du_an, tiendo.cac_buoc(t, den), t["viec"]["tu"], self._ls, b, ai, self.cd.get("ban_cuoi") or "nhanh", bool(t["viec"].get("sua")), bool(b.get("nhac")))
+            return tiendo.TienDo(du_an, cac, tu, self._ls, b, ai, self.cd.get("ban_cuoi") or "nhanh", bool((t["viec"] or {}).get("sua")), bool(b.get("nhac")), dang, bo_may.soat(self.cd))
         except Exception:
             traceback.print_exc()
             return None
@@ -707,9 +734,10 @@ class DieuPhoi:
                     os.replace(f, f.with_name(f"cho-duyet.{datetime.now():%Y%m%d-%H%M%S-%f}.json"))
             t = {**t, "trang_thai": "dang_chay", "luot_bat_dau": time.time(), "thong_bao": ""}
             if cau_hoi is None:
-                t["viec"] = {"tu": t["luot_bat_dau"], **t["viec"]}  # chạy tiếp sau khi ngắt thì vẫn tính từ lúc giao việc
+                den, co, cac = self._cac_buoc(t, bool(t["viec"].get("sua")))
+                t["viec"] = {"tu": t["luot_bat_dau"], "den": den, "soat": co, "cac": cac, **t["viec"]}  # chạy tiếp sau khi ngắt thì vẫn tính từ lúc giao việc
             trangthai.ghi(du_an, t)
-            self._td = self._dem_tien_do(du_an, t) if cau_hoi is None else None
+            self._td = self._dem_tien_do(du_an, t, t["viec"]["tu"], t["viec"]["cac"], "sua" if t["viec"].get("sua_soat") else "") if cau_hoi is None else None
             nk = self.nhat_ky.setdefault(du_an.name, deque(maxlen=300))
 
             self._luot, dem = self._mo_luot(du_an, t, nhan, cau_hoi, nk)
@@ -752,8 +780,10 @@ class DieuPhoi:
         luot.bat_dau()
         return luot, dem
 
-    def _theo_doi(self, du_an, t, nhan, dem, truoc, cau_hoi, khoa, phim, sua):
-        td, het, hong = self._td, threading.Event(), True
+    @staticmethod
+    def _dem_nhip(td) -> Callable:
+        """Cho đồng hồ tiến độ chạy ở nền. Trả về hàm để dừng nó."""
+        het = threading.Event()
 
         def thu(viec):
             try:
@@ -764,9 +794,19 @@ class DieuPhoi:
         def nhip():
             while not het.wait(1):
                 thu(td.nhip)
-        dem_nhip = threading.Thread(target=nhip, daemon=True)
+        luong = threading.Thread(target=nhip, daemon=True)
         if td:
-            dem_nhip.start()
+            luong.start()
+
+        def dung(xong=None, bo=()):
+            het.set()
+            if td and xong is not None:
+                luong.join(5)
+                thu(lambda: td.dung(xong, bo))
+        return dung
+
+    def _theo_doi(self, du_an, t, nhan, dem, truoc, cau_hoi, khoa, phim, sua):
+        dung_nhip, hong, tiep, viec = self._dem_nhip(self._td), True, False, t["viec"] or {}
         try:
             k = self._luot.cho()
             if k.loi == "mat_phien":
@@ -794,27 +834,160 @@ class DieuPhoi:
                 else:
                     phim_loi = canhphim.sau_luot(du_an, phim, sua or cau_hoi is None and (t["giai_doan"] <= "G2" or bool(t["viec"].get("doi_canh"))))
                 t = self._ket_thuc(du_an, t, truoc, cau_hoi, k, sua)
-                if not t["thong_bao"]:
-                    t["thong_bao"] = " ".join(x for x in (phim_loi, self._bao_doi_model(dem)) if x)
+                bao = " ".join(x for x in (t["bao_sau"], phim_loi, self._bao_doi_model(dem)) if x)
+                if cau_hoi is None:
+                    t, tiep = self._sau_luot(du_an, t, viec, k)
+                t["bao_sau"] = bao if tiep else ""
+                if not t["thong_bao"] and not tiep:
+                    t["thong_bao"] = bao
             except Exception as e:
                 t = {**t, "trang_thai": "loi", "thong_bao": f"App gặp lỗi khi đọc kết quả: {e}"}
-            het.set()
-            if td:
-                dem_nhip.join(5)
-                thu(lambda: td.dung(t["trang_thai"] in ("cho_duyet", "xong")))
+            dung_nhip(not tiep and t["trang_thai"] in ("cho_duyet", "xong") or t["giai_doan"] > viec.get("den", "G5"))
             t["thong_bao"] = t["thong_bao"].replace(claude_code.TEN, self.bm.TEN).replace(claude_code.GOI, self.bm.GOI)
             trangthai.ghi(du_an, {**t, "truoc": None})
         finally:
-            het.set()
-            with self._khoa_tin:
-                self.dang_chay = self._luot = self._td = self._dang_nhan = None
-                khoa.__exit__()
-                if not hong and not self._giu_cho and t["trang_thai"] in ("cho_duyet", "xong") and (cho := self.tin_cho(du_an)):
-                    try:
-                        self._gui_tin(du_an, [x["chu"] for x in cho])
-                    except Exception:  # tin vẫn nằm chờ, người dùng thấy và gửi lại được
-                        traceback.print_exc()
-            self._khi_doi()
+            dung_nhip()
+            self._het_luot(du_an, t, khoa, hong, tiep)
+
+    def _het_luot(self, du_an: Path, t: dict, khoa, hong: bool, tiep: bool) -> None:
+        with self._khoa_tin:
+            self.dang_chay = self._luot = self._td = self._dang_nhan = None
+            khoa.__exit__()
+            if tiep and not self._dang_tat:
+                try:
+                    return self.chay(du_an)  # tin nhắn đang chờ thì vẫn chờ
+                except Exception:  # dự án đang ở trạng thái tạm dừng, người dùng bấm Chạy tiếp được
+                    traceback.print_exc()
+            elif not hong and not self._giu_cho and t["trang_thai"] in ("cho_duyet", "xong") and (cho := self.tin_cho(du_an)):
+                try:
+                    self._gui_tin(du_an, [x["chu"] for x in cho])
+                except Exception:  # tin vẫn nằm chờ, người dùng thấy và gửi lại được
+                    traceback.print_exc()
+        self._khi_doi()
+
+    # --- Soát phim: dựng xong thì một AI khác xem, rồi AI dựng sửa đúng một vòng ---
+    def _sau_luot(self, du_an: Path, t: dict, viec: dict, k) -> tuple[dict, bool]:
+        """Hết một lượt của AI dựng. Trả thêm: có tự chạy tiếp không."""
+        if viec.get("sua_soat"):
+            return self._sau_sua(du_an, t, viec, k)
+        if t["trang_thai"] != "cho_duyet":
+            return t, False
+        if viec.get("soat") and t["giai_doan"] in ("G3", "G4"):
+            return {**t, "trang_thai": "tam_dung", "thong_bao": APP_TAT, "soat": {"buoc": "soat", "tu": viec["tu"], "cac": viec["cac"], "loi": [], "chua": ""}}, True
+        return self._qua_cong(t) if viec.get("den") == "G4" else (t, False)
+
+    def _qua_cong(self, t: dict, nghi: str = "") -> tuple[dict, bool]:
+        """Đủ 6 chốt thì dừng cho người dùng duyệt. Nhanh 3 chốt thì sau bước màu tự sang bước xuất. nghi: lý do phải chờ người dùng bấm Chạy tiếp."""
+        if t["muc_duyet"] == 6 or t["giai_doan"] != "G4" or (t["ket_qua"] or {}).get("cau_hoi"):
+            return {**t, "trang_thai": "cho_duyet", "viec": None, "thong_bao": ""}, False
+        t = {**t, "giai_doan": "G5", "trang_thai": "tam_dung", "thong_bao": nghi or APP_TAT}
+        return {**t, "viec": {"nhan": "Mebo đã soát xong bước màu, mọi lựa chọn dùng theo đề xuất của bạn. " + self._giao(t), "ghi_chu": []}}, not nghi
+
+    def _mo_soat(self, du_an: Path, t: dict) -> None:
+        du_an, khoa = Path(du_an), self._mot_minh()
+        khoa.__enter__()
+        try:
+            self.dang_chay, self._luot = du_an, None
+            self._huy_soat.clear()
+            t = {**t, "trang_thai": "dang_chay", "luot_bat_dau": time.time(), "thong_bao": ""}
+            trangthai.ghi(du_an, t)
+            self._td = self._dem_tien_do(du_an, t, t["soat"]["tu"], t["soat"]["cac"], "soat")
+            self.nhat_ky.setdefault(du_an.name, deque(maxlen=300)).append("Soát phim: đo bản dựng")
+            self._luong = threading.Thread(target=self._soat, args=(du_an, t, khoa), daemon=True)
+            self._luong.start()
+        except BaseException:
+            self.dang_chay = self._td = None
+            khoa.__exit__()
+            raise
+        self._khi_doi()
+
+    def _goi_soat(self, du_an: Path, t: dict) -> tuple[list[dict], str, str, str, str]:
+        """(lỗi, bản đã soát, vì sao chưa soát được, lý do phải nghỉ, báo đổi model)."""
+        d, dem = soat.chuan_bi(du_an, self.brief(du_an), t["giai_doan"], self._huy_soat.is_set), token_dem.Dem()
+        nk = self.nhat_ky[du_an.name]
+
+        def su_kien(x):
+            dem.nhan(x)
+            if chu := claude_code.mo_ta(x) if x.get("type") == "assistant" and not any(c.get("type") == "text" for c in (x.get("message") or {}).get("content") or []) else None:
+                nk.append(f"Soát phim: {chu}")
+                self._khi_doi()
+        dem.model = self.bm.model_soat(self.cd)
+        lenh = self._tao_lenh(self.cd, None, None, "soat") if self._gia else self.bm.lenh_soat(self.cd)
+        luot = claude_code.Luot(lenh, d["thu"], getattr(self.bm, "DAU_NHE", "") + d["nhan"], su_kien, self.bm.vao, self.bm.dich, bo_may.moi_truong(self.cd))
+        self._luot = luot
+        luot.bat_dau()
+        if self._huy_soat.is_set():
+            luot.dung()
+        k = self.ro_loi(luot.cho())
+        token_dem.ghi(du_an, "soat", k.session_id, dem.model, dem.tong())
+        if k.loi:
+            return [], d["video"], NGAN.get(k.loi, "AI soát báo lỗi"), self.loi_ai(k) if k.loi in NGAN else "", ""
+        return soat.kiem(k.van_ban, d["dai"], d["giu"]), d["video"], "", "", self._bao_doi_model(dem)
+
+    def _soat(self, du_an: Path, t: dict, khoa) -> None:
+        dung_nhip, tiep, s = self._dem_nhip(self._td), False, t["soat"]
+        try:
+            loi, video, chua, nghi, bao = [], "", "", "", ""
+            try:
+                loi, video, chua, nghi, bao = self._goi_soat(du_an, t)
+            except soat.LoiSoat as e:
+                chua = str(e)
+            except Exception:  # soát hỏng thì người dùng vẫn phải nhận được bản đã dựng
+                traceback.print_exc()
+                chua = "Mebo gặp lỗi khi soát"
+            if self._huy_soat.is_set():
+                chua, nghi = NGAN["bi_dung"], LOI["bi_dung"]
+            t = {**t, "bao_sau": " ".join(x for x in (t["bao_sau"], bao) if x)}
+            nang = any(x["muc"] == "phai_sua" for x in loi)
+            if self._dang_tat and chua:
+                t = {**t, "trang_thai": "tam_dung", "thong_bao": APP_TAT}
+            elif nang and not chua:
+                try:
+                    soat.cat_giu(du_an)
+                    nhan = soat.loi_nhan_sua(video, loi) + self._giao(t) + bandung.loi_nhan(du_an)
+                    t = {**t, "trang_thai": "tam_dung", "thong_bao": APP_TAT, "soat": {**s, "buoc": "sua", "loi": loi, "da_mat": self._mat(du_an)},
+                         "viec": {"nhan": nhan, "ghi_chu": [], "tu": s["tu"], "cac": s["cac"], "den": t["giai_doan"], "soat": False, "sua_soat": True, "kq": t["ket_qua"]}}
+                    tiep = True
+                except OSError:  # không giữ được bản đầu thì không sửa
+                    traceback.print_exc()
+                    chua, nang = "không chép được bản đầu nên chưa sửa", False
+            if not tiep and t["trang_thai"] == "dang_chay":
+                xong = {"buoc": "xong", "chua": chua, "loi": [{**x, "tt": "chua_sua" if x["muc"] == "phai_sua" else "nen_xem"} for x in loi]}
+                t, tiep = self._qua_cong({**t, "soat": xong}, nghi)
+                if not tiep:
+                    t["thong_bao"], t["bao_sau"] = t["thong_bao"] or t["bao_sau"], ""
+            dung_nhip(t["soat"]["buoc"] == "xong", ("sua",) if t["soat"]["buoc"] == "xong" else ())
+            t["thong_bao"] = t["thong_bao"].replace(claude_code.TEN, self.bm.TEN).replace(claude_code.GOI, self.bm.GOI)
+            trangthai.ghi(du_an, t)
+        finally:
+            dung_nhip()
+            self._het_luot(du_an, t, khoa, bool(t["soat"].get("chua")), tiep)
+
+    @staticmethod
+    def _mat(du_an: Path) -> list[str]:
+        """Những đoạn người dùng tự chỉnh mà bản mới nhất không còn giữ."""
+        return bandung.mat(du_an, p) if (v := soat.ban_moi(du_an)) and (p := canh.plan_cua(du_an, v)) else []
+
+    def _sau_sua(self, du_an: Path, t: dict, viec: dict, k) -> tuple[dict, bool]:
+        """Sửa xong thì nhận bản mới. Sửa dở, hoặc đụng vào chỗ người dùng đã chỉnh, thì trả bản đầu."""
+        s = t["soat"]
+        if t["thong_bao"].startswith(DUNG_SOURCE):
+            return {**t, "soat": {"buoc": "xong", "chua": "", "loi": []}}, False
+        if self._dang_tat and k.loi == "bi_dung":
+            return {**t, "thong_bao": APP_TAT}, False
+        chua, nghi = "", ""
+        if t["trang_thai"] != "cho_duyet":
+            chua = f"chưa sửa được vì {NGAN.get(k.loi, 'AI báo lỗi')}"
+            nghi = self.loi_ai(k) if k.loi in NGAN else ""
+        elif set(self._mat(du_an)) - set(s.get("da_mat") or []):
+            chua = "bản sửa đụng vào đoạn bạn đã tự chỉnh, nên Mebo giữ bản đầu"
+        if chua:
+            soat.tra_lai(du_an)  # phiên cũ tưởng đã sửa xong, nên lần sau mở phiên mới
+            t = {**t, "ket_qua": viec["kq"], "phien_giai_doan": None, "thong_bao": ""}
+            loi = [{**x, "tt": "chua_sua" if x["muc"] == "phai_sua" else "nen_xem"} for x in s["loi"]]
+        else:
+            loi = soat.ket_sua(du_an, s["loi"], soat.co_ban_moi(du_an))
+        return self._qua_cong({**t, "soat": {"buoc": "xong", "chua": chua, "loi": loi}}, nghi)
 
     @staticmethod
     def _bao_doi_model(dem) -> str:
@@ -825,7 +998,7 @@ class DieuPhoi:
         doi = source.khac(truoc, source.dau_van_tay([Path(f) for f in truoc]))
         if doi:
             return {**t, "trang_thai": "loi", "thong_bao":
-                    "DỪNG: file source bị thay đổi trong lúc chạy: " + ", ".join(Path(f).name for f in doi[:5])}
+                    DUNG_SOURCE + ", ".join(Path(f).name for f in doi[:5])}
         loi = self.loi_ai(k) if k.loi else ""
         if cau_hoi is not None:
             ma = {"g": t["giai_doan"], "kq": ma_kq(t)}
@@ -842,7 +1015,7 @@ class DieuPhoi:
             kq = trangthai.doc_cho_duyet(du_an, t["luot_bat_dau"])
         except trangthai.KetQuaLoi as e:
             return {**t, "trang_thai": "loi", "viec": None, "thong_bao": f"Claude dừng mà chưa gửi kết quả: {e}. {f'Bị chặn quyền: {_bi_chan(k)}. ' if k.bi_tu_choi else ''}Bấm Chạy tiếp để thử lại."}
-        if not t["giai_doan"] <= kq["cong"] <= self._dich(t["giai_doan"], t["muc_duyet"]):
+        if not t["giai_doan"] <= kq["cong"] <= (t["viec"].get("den") or self._dich(t["giai_doan"], t["muc_duyet"])):
             return {**t, "trang_thai": "loi", "viec": None, "thong_bao": f"Claude gửi kết quả sai giai đoạn ({kq['cong']})."}
         if t["nhac"] in ("goi_y", "nghe") and kq["trang_thai"] != "loi":
             try:

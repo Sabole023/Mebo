@@ -24,6 +24,15 @@ class Logic(unittest.TestCase):
         self.assertEqual((ra[0]["ly_do"], ra[2]["ly_do"]), ("Hợp phim Vui", "có lời"))
         self.assertEqual(self.js("deXuat", {"the": {}, "canh": []}, None, {}), [])  # kết quả đọc nhanh của bản cũ
 
+    def test_dong_ket_qua_soat(self):
+        ra = lambda *tt, chua="": self.js("tomSoat", {"chua": chua, "loi": [{"tt": x} for x in tt]})
+        self.assertEqual(ra(), "Đã soát, không thấy lỗi")
+        self.assertEqual(ra("da_sua", "da_sua", "nen_xem"), "Đã soát: sửa 2 chỗ, 1 chỗ nên xem")
+        self.assertEqual(ra("nen_xem", "giu"), "Đã soát: 2 chỗ nên xem")  # AI không chịu sửa thì người dùng quyết
+        self.assertEqual(ra("chua_sua", "nen_xem", chua="AI báo lỗi"), "Đã soát: 1 chỗ chưa sửa, 1 chỗ nên xem")
+        self.assertEqual(ra(chua="bạn đã dừng"), "Chưa soát được: bạn đã dừng")
+        self.assertEqual(self.js("tomSoat", None), "")
+
     def test_the_loai_hai(self):
         """Hài là phần cộng thêm: đổi kiểu video thì vẫn giữ, bấm lần nữa thì bỏ."""
         them, doi = (lambda v: self.js("doiHai", v)), (lambda v, g: self.js("doiKieu", v, g))

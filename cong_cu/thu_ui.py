@@ -89,7 +89,10 @@ MOI = [{"id": "q1", "hoi": "Mở phim bằng cảnh nào?", "lua_chon": ["Sân t
 DAI = [{"id": "q0", "hoi": "Bạn chọn bài nhạc nào, và cho phép tôi tải về chứ? Nghe thử trước tại: Carefree https://incompetech.com/music/royalty-free/index.html?isrc=USUAN1400037 | Kroks và Long Day https://mixkit.co/free-stock-music/mood/nostalgic-and-sentimental/",
         "lua_chon": ["Carefree (Kevin MacLeod, 3:25): ukulele, guitar, vui nhẹ. Cho tải", "Kroks (Eugenio Mininni, Mixkit, 3:48): guitar mộc, hoài niệm. Cho tải https://mixkit.co/a", "Tôi tự đưa bài khác vào Sound/Music", "Bài thứ tư", "Bài thứ năm", "Bài thứ sáu"], "de_xuat": 0, "ly_do": "Hợp nhịp."},
        {"id": "q1", "hoi": "Không có đề xuất?", "lua_chon": ["Có", "Không"]}]
-da = dung("Kỷ yếu lớp 12", "G3", "cho_duyet", {"cau_hoi": MOI})
+SOAT = {"buoc": "xong", "chua": "", "loi": [
+    {"id": 1, "giay": 4.5, "thay": "Mặt bị cắt mất trán", "vi_sao": "Đây là hình nặng nhất", "tt": "da_sua"}, {"id": 2, "giay": 12, "thay": "Hai cú giống nhau đứng cạnh nhau", "vi_sao": "", "tt": "giu", "ly_do": "cố ý lặp để nhấn"},
+    {"id": 3, "giay": 21.5, "thay": "Chữ hiện hơi nhanh, có thể đọc không kịp", "vi_sao": "", "tt": "nen_xem"}]}
+da = dung("Kỷ yếu lớp 12", "G3", "cho_duyet", {"cau_hoi": MOI}, soat=SOAT)
 dung("Phim ngang có câu hỏi dài", "G3", "cho_duyet", {"cau_hoi": DAI}, "ngang.mp4", nhieu=True)
 da = dung("Có ghi chú", "G4", "cho_duyet", {})
 ghichu.them(da, "Export/Preview/Edit_002.mp4", 10.4, "Cắt nhanh hơn")

@@ -154,11 +154,18 @@ main { min-height: 0; outline: none; }
 .lc small { display: flex; align-items: center; gap: 6px; margin-top: 4px; color: var(--do-sang); font-size: 14px; font-weight: 500; }
 .lc .thich { width: 15px; height: 15px; fill: currentColor; stroke: none; }
 .lc .hoi { margin-left: auto; }
-.gc li { display: grid; grid-template-columns: 24px 1fr auto; gap: 10px; align-items: center; }
+.gc li, .luu-moc .gc li { display: grid; grid-template-columns: 24px 1fr auto; gap: 10px; align-items: center; }
 .gc .toi { background: none; padding: 8px 0; text-align: left; overflow-wrap: anywhere; }
 .gc .toi:hover { text-decoration: underline; }
 .gc .bo { background: none; padding: 0 6px; color: var(--mo); }
 .gc .bo:hover { color: var(--chu); }
+.soat { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.ds-soat { max-height: 50vh; overflow-y: auto; }
+.luu-moc .ds-soat li { grid-template-columns: 44px 1fr auto; }
+.ds-soat .toi { font-weight: 500; }
+.ds-soat small { display: block; font-weight: 400; }
+.ds-soat .tt { font-size: 14px; color: var(--mo); }
+.ds-soat .chua_sua { color: var(--do-sang); }
 .sohieu { width: 24px; height: 24px; min-height: 0; padding: 0; background: #fff; color: #111; border-radius: 50%; font: 700 14px/24px "Be Vietnam Pro", "Segoe UI", sans-serif; text-align: center; }
 
 /* xem bản dựng */

@@ -619,6 +619,7 @@ class LoiGiaoViec(unittest.TestCase):
         """Phiên nối tiếp hay theo nếp cũ, nên mỗi lượt đều phải nhắc mẫu thẻ. Bước nhạc không có câu hỏi thì không nhắc."""
         from mebo.dieuphoi import DieuPhoi
         d = DieuPhoi.__new__(DieuPhoi)
+        d.cd = {}
         t = {"giai_doan": "G3", "muc_duyet": 6, "nhac": "da_chon"}
         loi = d._giao(t)
         for x in ("8 chữ", "4 chữ", "phu", "hinh"):
