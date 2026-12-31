@@ -205,6 +205,10 @@ class BanDung(unittest.TestCase):
             d = n.xin(self.da, tep, "nhe")
         self.assertEqual([sorted((k, Path(v).suffix) for k, v in d[t].items()) for t in tep[:3]], [[("hinh", ".mp4"), ("tieng", ".wav")], [("hinh", ".webm")], [("tieng", ".wav")]])
         i = B.soi(self.da / d[tep[0]]["hinh"])
+        def do(f):  # cùng một khung, đọc theo hệ 709 như lúc tạo phim
+            return subprocess.run(["ffmpeg", "-v", "error", "-i", str(f), "-vf", "scale=2:2:flags=area:in_color_matrix=bt709", "-frames:v", "1", "-pix_fmt", "rgb24", "-f", "rawvideo", "-"], capture_output=True).stdout
+        self.assertLessEqual(max(abs(x - y) for x, y in zip(do(self.da / "Video raw/A1.mp4"), do(self.da / d[tep[0]]["hinh"]), strict=True)), 3)
+        self.assertIn("bt709,bt709,bt709", subprocess.run(["ffprobe", "-v", "error", "-select_streams", "v", "-show_entries", "stream=color_space,color_transfer,color_primaries", "-of", "csv=p=0", str(self.da / d[tep[0]]["hinh"])], capture_output=True, text=True).stdout)
         self.assertEqual((i["w"], i["h"], i["tieng"]), (320, 180, False))  # nhỏ sẵn thì không phóng to
         self.assertAlmostEqual(i["giay"], 4, delta=.06)
         w = (self.da / d[tep[2]]["tieng"]).read_bytes()

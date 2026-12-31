@@ -17,7 +17,7 @@ function nutChinh({ trang_thai, soHoi, soGhi }) {
 function tenTrack(lop) {
   const so = t => +t.slice(1), V = Object.keys(lop).filter(t => t[0] === "V").sort((a, b) => so(b) - so(a)), A = Object.keys(lop).filter(t => t[0] === "A").sort((a, b) => so(a) - so(b));
   const dai = t => Math.max(0, ...lop[t].map(c => c.dai)), nhac = A.filter(t => t !== "A1").sort((a, b) => dai(b) - dai(a))[0];
-  return [...V, ...A].map(ma => ({ ma, ten: ma === "V1" ? "Hình" : ma[0] === "V" ? (lop[ma].every(c => /^T\d+/i.test(c.file)) ? "Chữ" : "Hình chồng") : ma === "A1" ? "Tiếng thật" : ma === nhac ? "Nhạc" : "Hiệu ứng" }));
+  return [...V, ...A].map(ma => ({ ma, ten: ma === "V1" ? "Hình" : ma[0] === "V" ? (lop[ma].every(c => c.loai === "pd") ? "Phụ đề" : lop[ma].every(c => c.loai === "hu") ? "Hiệu ứng hình" : lop[ma].every(c => /^T\d+/i.test(c.file) || c.loai) ? "Chữ" : "Hình chồng") : ma === "A1" ? "Tiếng thật" : ma === nhac ? "Nhạc" : "Hiệu ứng" }));
 }
 // [ít, nhiều] giây thành chữ. Hai đầu gần nhau thì nói một số; cách xa thì nói cả khoảng, không giả vờ biết chắc.
 function chuPhut([it, nhieu]) {

@@ -98,3 +98,27 @@ class TuChinh(Nen):
             f.write_text("TITLE \"x\"\nLUT_3D_SIZE 2\n" + "\n".join("0.1 0.2 0.3" for _ in range(8)))
             self.assertEqual(B.doc_lut(self.da, str(f))["so"][:3], [.1, .2, .3])
         self.assertIsNone(B.doc_lut(self.da, "khong-co.cube"))
+
+    def test_nghe_phu_de(self):
+        import subprocess
+        that, lenh = subprocess.run, []
+
+        def gia(cmd, **k):
+            if "tieng_noi.py" not in "".join(map(str, cmd)):
+                return that(cmd, **k)
+            lenh.append(cmd)
+            i = cmd.index("srt")
+            thu = that([*cmd[:i], "srt", "khong-co.csv", "ra.srt"], **k)  # tham số phải đúng kiểu mà script thật nhận
+            self.assertNotRegex(thu.stderr, "unrecognized|required")
+            self.assertEqual({r["track"] for r in canh._doc(Path(cmd[i + 1]))}, {"A1"})
+            Path(cmd[i + 2]).write_text("1\n00:00:01,000 --> 00:00:02,500\nXin chào\n", encoding="utf-8")
+            return subprocess.CompletedProcess(cmd, 0, "", "")
+
+        ban = self.goi("mo_dung", video="Export/Preview/Edit_001.mp4")["ban"]
+        with mock.patch.object(self.api.dp, "cong_cu", return_value={"whisper": False}):
+            self.assertIn("faster-whisper", self.goi("nghe_phu_de", loi=True, ban=ban))
+        with mock.patch.object(self.api.dp, "cong_cu", return_value={"whisper": True}), mock.patch("subprocess.run", gia):
+            ds = self.goi("nghe_phu_de", ban=ban)
+        self.assertEqual([x[:3] for x in ds], [[1.0, 2.5, "Xin chào"]])
+        self.assertEqual(len(lenh), 1)
+        self.assertEqual([f.name for f in (self.da / canh.DOCS).rglob("*dang-nghe*")], [])

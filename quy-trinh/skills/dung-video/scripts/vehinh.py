@@ -15,9 +15,10 @@ TRANG = """<!doctype html><meta charset=utf-8>""" + "".join(f'<script src="{t}">
   const phong = ten => { if (!coPhong.has(ten)) coPhong.set(ten, Promise.all([[0, "400"], [1, "700"]].map(async ([i, weight]) => { const r = await fetch("phong/" + encodeURIComponent(ten) + "/" + i); if (r.status !== 200) return; const f = new FontFace(ten, await r.arrayBuffer(), { weight }); await f.load(); document.fonts.add(f); }))); return coPhong.get(ten); };
   for (;;) {
     const r = await fetch("viec"); if (r.status !== 200) return; const v = await r.json(), { loai, w, h, w0, h0, W, H, n, fps, t0 = 0, trong } = v, o = hvDoc(v.hinh || ""), fx = huDoc(v.fx || "");
+    const la = [...(v.fx || "").split(/\\s+/).filter(x => x && !huTen(x.split(/[/:]/)[0])), ...(v.chuyen && !HU_CHUYEN[v.chuyen] ? [v.chuyen] : []), ...(v.cau || []).map(c => (c.kieu || "").match(/(?:^| )k:(\\S*)/)?.[1]).filter(k => k && !CV_MAU[k])]; if (la.length) throw "khong co ten nay trong 3b-hieu-ung-va-chu.md: " + la.join(", ");
     const lay = async () => { const b = await (await fetch("khung/" + v.id)).arrayBuffer(); return b.byteLength ? new Uint8Array(b) : null; }, nap = (x, w, h, b) => { g.activeTexture(g.TEXTURE0); g.bindTexture(g.TEXTURE_2D, x); if (b) g.texImage2D(g.TEXTURE_2D, 0, g.RGBA, w, h, 0, g.RGBA, g.UNSIGNED_BYTE, b); };
     M.co(W, H, v.phim || [W, H]); g.activeTexture(g.TEXTURE0); g.bindTexture(g.TEXTURE_2D, dich); g.texImage2D(g.TEXTURE_2D, 0, g.RGBA8, W, H, 0, g.RGBA, g.UNSIGNED_BYTE, null); const D = { t: dich };
-    const cau = (v.cau || []).map(c => ({ ...c, o: cvDoc(c.kieu), h: hvDoc(c.hinh) })); for (const c of cau) await phong(cvPhong(c.o)); if (cau.length) { giay.width = W; giay.height = H; }
+    const cau = (v.cau || []).map(c => ({ ...c, chu: c.chu.replaceAll("\\\\n", "\\n"), o: cvDoc(c.kieu), h: hvDoc(c.hinh) })); for (const c of cau) await phong(cvPhong(c.o)); if (cau.length) { giay.width = W; giay.height = H; }
     let gui = Promise.resolve(), cu = null, sau = loai !== "chu" ? lay() : null; const day = (b, ma) => { gui = fetch("ra/" + v.id, { method: "POST", body: b }); };
     const veChu = i => { const c = cau.find(c => i >= c.dau && i < c.dau + c.n), T = c && (i - c.dau) / fps, dai = c && c.n / fps, s = c?.hinh ? hvTai(c.h, T) : null, k = c ? [cau.indexOf(c), s && [s.x, s.y, s.co, s.xoay, s.mo], cvDung(c.o, T, dai) ? "" : i].join("|") : "";
       if (k === cu) return false; cu = k; G.setTransform(1, 0, 0, 1, 0, 0); G.clearRect(0, 0, W, H); if (c) cvVe(G, W, H, c.chu, c.o, T, dai, s); return true; };
@@ -79,7 +80,7 @@ class May:
                     if p[0] == "ra": d["ghi"](b)
                     else: d["loi"] = b.decode("utf-8", "replace"); d["xong"].set()
                 self.tra()
-        self.sv = ThreadingHTTPServer(("127.0.0.1", 0), H); self.sv.daemon_threads = True; threading.Thread(target=self.sv.serve_forever, daemon=True).start()
+        self.sv = ThreadingHTTPServer(("127.0.0.1", 0), H); self.sv.handle_error = lambda *a: None; self.sv.daemon_threads = True; threading.Thread(target=self.sv.serve_forever, daemon=True).start()
         self.hs = tempfile.mkdtemp(prefix="mebo-ve-")
         edge = next((p for k in ("ProgramFiles(x86)", "ProgramFiles", "LOCALAPPDATA") if (p := Path(os.environ.get(k) or "?") / "Microsoft/Edge/Application/msedge.exe").is_file()), None)
         if not edge: self.dong(); sys.exit("LOI: khong thay Microsoft Edge tren may nay. Mebo can Edge de ve cac clip da chinh hinh")

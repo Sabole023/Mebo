@@ -64,6 +64,22 @@ X = ap(B, d.dbDoi(B, 5, 0)); assert.deepStrictEqual(pd(X), [["chín mười", 6,
 const id = B.clip.find(c => c.chu === "ba bốn năm sáu").id; X = ap(B, d.dbCat(B, 51, [id])); assert.deepStrictEqual(pd(X).slice(1, 3).map(x => x[0]), ["ba bốn", "năm sáu"]); X = ap(X, d.dbGopPd(X, id)); assert.deepStrictEqual(pd(X), pd(B));
 assert.strictEqual(pd(ap(B, d.dbDatPd(B, [[0, 1, "mới"], [.5, 2, "đè"]], ""))).length, 2);""")
 
+    def test_huong_dan_cho_ai_du_ten(self):
+        """Thêm hiệu ứng hay kiểu chữ thì phải ghi vào hướng dẫn, không thì AI không biết mà dùng."""
+        tep = (G / "quy-trinh/skills/dung-video/quy-trinh/3b-hieu-ung-va-chu.md").as_posix()
+        self.js(f"""const doc = require("fs").readFileSync({tep!r}, "utf8"), ten = [h.HU_FX, h.HU_LOC, h.HU_CHUYEN, c_.CV_MAU, c_.CV_VAO, c_.CV_LAP, c_.CV_TU].flatMap(Object.keys);
+assert(ten.length > 150); assert.deepStrictEqual(ten.filter(x => !doc.includes("`" + x + "`")), []);""")
+
+    def test_tach_cau_dang_sua(self):
+        self.js("""const B = co(), id = B.clip.find(c => c.chu === "ba bốn năm sáu").id;
+let X = ap(B, d.dbTachPd(B, id, 2, "ba bốn năm sáu")); assert.deepStrictEqual(pd(X).slice(1, 3), [["ba bốn", 36, 13], ["năm sáu", 49, 17]]);
+X = ap(B, d.dbTachPd(B, id, 1, "ba lăm năm sáu bảy")); assert.deepStrictEqual(pd(X).slice(1, 3).map(x => x[0]), ["ba", "lăm năm sáu bảy"]); // lời vừa sửa chưa kịp lưu
+assert.strictEqual(d.dbTachPd(B, id, 0, "ba bốn"), null); assert.strictEqual(d.dbTachPd(B, id, 2, "ba bốn"), null);""")
+
+    def test_mot_chuyen_canh_cho_ca_phim(self):
+        self.js("""let B = mau(); const V = X => X.clip.filter(c => c.lop === "V1").sort((x, y) => x.dau - y.dau); let X = ap(B, d.dbDatChHet(B, "gat_trai", 12)); const ds = V(X);
+assert.strictEqual(ds[0].fade, 0); assert(ds.length > 1); for (const c of ds.slice(1)) { assert(c.fade > 0 && c.fade <= 12 && c.fade % 2 === 0); assert(c.chuyen.startsWith("gat_trai")); } assert.strictEqual(d.dbDatChHet(X, "gat_trai", 12), null);""")
+
     def test_ngau_nhien_roi_hoan_tac_het(self):
         self.js("""let r = 11; const ng = n => (r = r * 48271 % 2147483647) % n; const CH = Object.keys(h.HU_CHUYEN), FX = Object.keys(h.HU_FX);
 for (let v = 0; v < 12; v++) { let S = { ban: co(), lich: [], vi: 0 }, lam = 0; const goc = JSON.stringify(S.ban.clip);

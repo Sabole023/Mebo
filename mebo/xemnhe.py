@@ -32,7 +32,7 @@ class Nhe:
 
     def _ten(self, p: Path) -> str:
         s = p.stat()
-        return hashlib.md5(f"1|{p}|{s.st_size}|{s.st_mtime_ns}".encode()).hexdigest()[:16]
+        return hashlib.md5(f"3|{p}|{s.st_size}|{s.st_mtime_ns}".encode()).hexdigest()[:16]
 
     def _biet(self, ten: str, p: Path) -> dict | None:
         if ten not in self._loai:
@@ -175,7 +175,7 @@ class Nhe:
                 v, loc = v / .5, [*loc, "atempo=0.5"]
             loc += [f"atempo={v:.6f}"] if v != 1 else []
             return ["-i", p, "-map", "0:a:0", "-af", ",".join(["aresample=48000:async=1:first_pts=0", *loc]), "-ac", 2, "-c:a", "pcm_s16le", "-map_metadata", -1, "-fflags", "+bitexact", "-flags:a", "+bitexact"]
-        co = f"scale='if(gt(iw,ih),-2,min({cao},iw))':'if(gt(iw,ih),min({cao},ih),-2)':flags=fast_bilinear:out_color_matrix=bt709:out_range=tv"
+        co = f"scale='if(gt(iw,ih),-2,min({cao},iw))':'if(gt(iw,ih),min({cao},ih),-2)':flags=fast_bilinear{':in_color_matrix=bt709' if d.get('mau709') else ''}:out_color_matrix=bt709:out_range=tv,setparams=color_primaries=bt709:color_trc=bt709"  # hình nhỏ không ghi hệ màu thì FFmpeg đoán là 601, còn lúc tạo phim tính là 709
         if d["trong"]:  # H.264 không giữ được nền trong
             return ["-i", p, "-map", "0:v:0", "-an", "-vf", f"{co},format=yuva420p", "-fpsmax", 30, "-c:v", "libvpx-vp9", "-crf", 30, "-b:v", 0, "-deadline", "realtime", "-cpu-used", 8, "-g", 15, "-auto-alt-ref", 0, "-threads", luong, *_709]
         return ["-hwaccel", "auto", "-i", p, "-map", "0:v:0", "-an", "-vf", f"{co},format=yuv420p", "-fpsmax", 30, "-c:v", "libx264", "-preset", "veryfast", "-crf", 25, "-g", 15, "-bf", 0, "-threads", luong, *_709, "-movflags", "+faststart"]

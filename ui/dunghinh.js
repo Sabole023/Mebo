@@ -38,14 +38,16 @@ function tdSuaHinh(ten, sua, gop = false, ds = tdHinhDs()) { // sua(o, giây, cl
   if (!ds.length) return void bao("Chọn một clip hình trước"); const m = new Map(ds.map(c => [c.id, hvGhi(sua(hvDoc(c.hinh), tdGiayClip(c), c))]));
   return lamDung(ten, dbLam(tdB(), L => { for (const [id, v] of m) { const c = L.lay(id); if ((c.hinh || "") !== v) { c.hinh = v; L.tay.add(id); } } }), gop);
 }
+function tdDanTt() { const ds = tdHinhDs(), p = TD.chep; if (!ds.length) return void bao("Chọn một clip hình trước"); return lamDung("Dán thuộc tính", dbLam(tdB(), L => { for (const { id } of ds) { const c = L.lay(id); if (!dbHu(c)) c.hinh = hvGhi(hvDoc(p.hinh)); c.fx = p.fx; if (c.chu && p.kieu !== null) { const { pd, gio } = cvDoc(c.kieu); c.kieu = cvGhi({ ...cvDoc(p.kieu), pd, gio }); } L.tay.add(id); } })); }
 const HD_CHUYEN = [...Object.keys(HD_HANG.hinh)];
 if (typeof TD_LENH !== "undefined") Object.assign(TD_LENH, {
   moc: () => tdSuaHinh("Đặt mốc", (o, t) => { const ks = HD_CHUYEN.concat(Object.keys(HD_HANG.mau)).filter(k => Array.isArray(o[k])); return hdMoc(o, ks.length ? ks : ["x", "y", "co", "xoay"], t, tdGan()); }) && veTcDung(),
   moc_truoc: () => tdNhayMoc(-1), moc_sau: () => tdNhayMoc(1),
-  chep_tt: () => { const c = tdHinhDs()[0]; if (!c) return void bao("Chọn một clip hình trước"); TD.chep = { hinh: c.hinh || "" }; bao("Đã chép vị trí, cỡ và màu"); },
-  dan_tt: () => TD.chep ? tdSuaHinh("Dán thuộc tính", () => hvDoc(TD.chep.hinh)) && veTcDung() : bao("Chép thuộc tính của một clip trước"),
+  chep_tt: () => { const c = tdHinhDs()[0]; if (!c) return void bao("Chọn một clip hình trước"); TD.chep = { hinh: c.hinh || "", fx: c.fx || "", kieu: c.chu ? c.kieu : null }; bao(c.chu ? "Đã chép kiểu chữ, vị trí và hiệu ứng" : "Đã chép vị trí, cỡ, màu và hiệu ứng"); },
+  dan_tt: () => TD.chep ? tdDanTt() && veTcDung() : bao("Chép thuộc tính của một clip trước"),
   dung_hinh: () => tdDungHinh() });
-function tdNhayMoc(huong) { const c = tdHinhDs()[0]; if (!c) return void bao("Chọn một clip hình trước"); const f = TD.X.f, m = hdMocs(hvDoc(c.hinh)).map(t => c.dau + Math.round(t * tdFps())).filter(x => x >= c.dau && x < dbCuoi(c)), d = huong < 0 ? m.filter(x => x < f).at(-1) : m.find(x => x > f); if (d === undefined) return void bao(m.length ? "Hết mốc về phía này" : "Clip này chưa có mốc nào"); TD.X.toi(d); tdDuoi(); }
+const tdMocCua = c => [...new Set([...hdMocs(hvDoc(c.hinh)), ...huDoc(c.fx).flatMap(x => Array.isArray(x.v) ? x.v.map(m => m[0]) : [])])].sort((a, b) => a - b); // mốc của hình và của hiệu ứng
+function tdNhayMoc(huong) { const c = tdHinhDs()[0]; if (!c) return void bao("Chọn một clip hình trước"); const f = TD.X.f, m = tdMocCua(c).map(t => c.dau + Math.round(t * tdFps())).filter(x => x >= c.dau && x < dbCuoi(c)), d = huong < 0 ? m.filter(x => x < f).at(-1) : m.find(x => x > f); if (d === undefined) return void bao(m.length ? "Hết mốc về phía này" : "Clip này chưa có mốc nào"); TD.X.toi(d); tdDuoi(); }
 async function tdDungHinh() { // giữ một khung hình đứng yên 2 giây ngay tại kim
   if (!tdDuoc()) return void bao("AI đang làm việc nên chỉ xem được"); const T = TD, f = T.X.f, c = tdB().clip.find(x => x.lop === "V1" && x.dau <= f && dbCuoi(x) > f); if (!c || tdB().tep[c.tep]?.anh) return void bao("Đưa kim vào một clip quay trước");
   const r = await goi("dung_hinh", { ten: T.ten, tep: c.tep, giay: dbGoc(tdB(), c, c.vao + f - c.dau) / tdFps(), fps: tdB().fps }); if (!r || TD !== T || !tdB().clip.some(x => x.id === c.id)) return; T.S.ban.tep[r.tep] = r.tt;
@@ -67,10 +69,10 @@ function tdHang(k, [chu, lo, hi, buoc, nhan, don], ds, khoa_, moc = true) {
 }
 function tdBangHinh(ds, khoa_) {
   const s = hvTai(hvDoc(ds[0].hinh), 0), doi = (k, v, chu) => { tdSuaHinh(chu, o => ({ ...o, [k]: v })); veTcDung(); }, lat = x => doi("lat", ["n", "d"].filter(y => s.lat.includes(y) !== (y === x)).join(""), "Lật hình");
-  const nut_ = (chu, bat, lam) => h("button", { type: "button", disabled: khoa_, "aria-pressed": String(bat), onclick: lam }, chu), nen = ds[0].lop === "V1";
+  const nut_ = (chu, bat, lam) => h("button", { type: "button", disabled: khoa_, "aria-pressed": String(bat), onclick: lam }, chu), nen = ds[0].lop === "V1", chu = !!ds[0].chu;
   return [tdHangMoc(ds[0], khoa_), Object.entries(HD_HANG.hinh).map(([k, x]) => tdHang(k, x, ds, khoa_)),
-    h("div", { class: "td-nutnho hai" }, nut_("Lật ngang", s.lat.includes("n"), () => lat("n")), nut_("Lật dọc", s.lat.includes("d"), () => lat("d")), nut_("Vừa khung", s.vua === "tron", () => doi("vua", "tron", "Vừa khung")), nut_("Kín khung", s.vua === "kin", () => doi("vua", "kin", "Kín khung")), nen && nut_("Nền đen", s.nen === "den", () => doi("nen", "den", "Đổi nền")), nen && nut_("Nền mờ", s.nen === "mo", () => doi("nen", "mo", "Đổi nền"))),
-    h("details", { class: "td-xep", open: TD.moCat, ontoggle: e => { TD.moCat = e.target.open; } }, h("summary", {}, "Cắt mép hình"), Object.entries(HD_HANG.cat).map(([k, x]) => tdHang(k, x, ds, khoa_, false))), tdVe("Đưa hình về ban đầu", [...Object.keys(HD_HANG.hinh), ...Object.keys(HD_HANG.cat), "lat", "vua", "nen"], ds, khoa_)];
+    tpChonHoa(ds, khoa_), !chu && h("div", { class: "td-nutnho hai" }, nut_("Lật ngang", s.lat.includes("n"), () => lat("n")), nut_("Lật dọc", s.lat.includes("d"), () => lat("d")), nut_("Vừa khung", s.vua === "tron", () => doi("vua", "tron", "Vừa khung")), nut_("Kín khung", s.vua === "kin", () => doi("vua", "kin", "Kín khung")), nen && nut_("Nền đen", s.nen === "den", () => doi("nen", "den", "Đổi nền")), nen && nut_("Nền mờ", s.nen === "mo", () => doi("nen", "mo", "Đổi nền"))),
+    !chu && h("details", { class: "td-xep", open: TD.moCat, ontoggle: e => { TD.moCat = e.target.open; } }, h("summary", {}, "Cắt mép hình"), Object.entries(HD_HANG.cat).map(([k, x]) => tdHang(k, x, ds, khoa_, false))), tdVe("Đưa hình về ban đầu", [...Object.keys(HD_HANG.hinh), ...Object.keys(HD_HANG.cat), "lat", "vua", "nen", "hoa"], ds, khoa_)];
 }
 const tdBangMau = (ds, khoa_) => [tdHangMoc(ds[0], khoa_), Object.entries(HD_HANG.mau).map(([k, x]) => tdHang(k, x, ds, khoa_)), tdVe("Đưa màu về ban đầu", Object.keys(HD_HANG.mau), ds, khoa_)];
 const tdVe = (chu, ks, ds, khoa_) => h("button", { type: "button", disabled: khoa_ || !ds.some(c => ks.some(k => k in hvDoc(c.hinh))), onclick: () => { tdSuaHinh(chu, o => Object.fromEntries(Object.entries(o).filter(([k]) => !ks.includes(k)))); veTcDung(); } }, chu);
@@ -82,12 +84,14 @@ function tdHangMoc(c, khoa_) { // chỉ hiện khi clip đã có mốc
 
 // ---------- Khung kéo trên màn xem ----------
 function tdCoHinh(c) { const t = tdB().tep[c.tep]; return t?.w && t?.h ? [t.w, t.h] : null; }
+const tdOHinh = (c, f) => { const B = tdB(), s = hvTai(hvDoc(c.hinh), (f - c.dau) / tdFps()); if (c.chu) return [tcO(c, s), { ...s, ct: 0, cd: 0, cl: 0, cp: 0 }]; const wh = tdCoHinh(c); return [hdKhung(s, ...wh, B.w, B.h), s]; }, tdCoO = c => !!c && !dbHu(c) && !!(c.chu || tdCoHinh(c)); // ô hình hoặc ô chữ trên khung phim
+function tdTrungO(c, f, x, y) { const [k, s] = tdOHinh(c, f), a = -k.goc * Math.PI / 180, dx = x - k.cx, dy = y - k.cy, u = (dx * Math.cos(a) - dy * Math.sin(a)) / k.w + .5, v = (dx * Math.sin(a) + dy * Math.cos(a)) / k.h + .5; return u >= s.cl && u <= 1 - s.cp && v >= s.ct && v <= 1 - s.cd; }
 function tdOPhim() { // chỗ phim thật sự nằm trong ô xem, và số điểm màn hình cho một điểm phim
   const r = $("#td-hinh").getBoundingClientRect(), { w, h: cao } = tdB(), k = Math.min(r.width / w, r.height / cao); return { x: r.left + (r.width - w * k) / 2, y: r.top + (r.height - cao * k) / 2, k };
 }
 function tdVeKhung() {
-  const e = $("#td-keo"); if (!e) return; const c = tdHinhDs()[0], wh = c && tdCoHinh(c), f = TD.X.f, B = tdB(); e.hidden = !wh || TD.X.chay || TD.tc !== "hinh" || !tdDuoc() || f < c.dau || f >= dbCuoi(c); if (e.hidden) return;
-  const o = tdOPhim(), s0 = $("#td-hinh").getBoundingClientRect(), s = hvTai(hvDoc(c.hinh), (f - c.dau) / tdFps()), k = hdKhung(s, ...wh, B.w, B.h), g = e.style; g.width = k.w * o.k * (1 - s.cl - s.cp) + "px"; g.height = k.h * o.k * (1 - s.ct - s.cd) + "px";
+  const e = $("#td-keo"); if (!e) return; tcVeCanh(); const c = tdHinhDs()[0], f = TD.X.f; e.hidden = !tdCoO(c) || TD.X.chay || !c.chu && TD.tc !== "hinh" || !tdDuoc() || f < c.dau || f >= dbCuoi(c); if (e.hidden) return;
+  const o = tdOPhim(), s0 = $("#td-hinh").getBoundingClientRect(), [k, s] = tdOHinh(c, f), g = e.style; e.classList.toggle("cau", dbPd(c) && TD.pdHet); g.width = k.w * o.k * (1 - s.cl - s.cp) + "px"; g.height = k.h * o.k * (1 - s.ct - s.cd) + "px";
   g.transform = `translate(${o.x - s0.left + k.cx * o.k}px, ${o.y - s0.top + k.cy * o.k}px) rotate(${k.goc}deg) translate(${(s.cl - .5) * k.w * o.k}px, ${(s.ct - .5) * k.h * o.k}px)`;
 }
 function tdNoiKhung(san) {
@@ -96,10 +100,11 @@ function tdNoiKhung(san) {
   e.ondblclick = () => { tdSuaHinh("Đưa hình về giữa", ({ x, y, co, xoay, ...o }) => o); veTcDung(); };
   san.onpointerdown = ev => {
     if (ev.button || !tdDuoc() || ev.target.closest("p")) return; const B = tdB(), o = tdOPhim(), f = TD.X.f, P = v => [(v.clientX - o.x) / o.k, (v.clientY - o.y) / o.k]; let c = tdHinhDs()[0]; document.activeElement?.blur?.();
-    if (!e.contains(ev.target)) { const [x, y] = P(ev), tim = B.clip.filter(k => k.lop[0] === "V" && k.dau <= f && dbCuoi(k) > f && tdCoHinh(k)).sort((a, b) => b.lop.slice(1) - a.lop.slice(1)).find(k => hdTrung(hvTai(hvDoc(k.hinh), (f - k.dau) / tdFps()), ...tdCoHinh(k), B.w, B.h, x, y));
-      if (!tim) { TD.chon.clear(); return tdChonDoi(); } if (tim.id !== c?.id || TD.tc !== "hinh") { TD.X.dung(); TD.chon = new Set([tim.id]); TD.tc = "hinh"; tdChonDoi(); } c = tim; }
-    if (!tdCoHinh(c)) return; ev.preventDefault(); const S = TD.S, goc = hvDoc(c.hinh), t = tdGiayClip(c), s = hvTai(goc, t), viec = ev.target.dataset?.goc ? "co" : ev.target.classList.contains("xoay") ? "xoay" : "doi", [x0, y0] = P(ev), k = hdKhung(s, ...tdCoHinh(c), B.w, B.h), xa = Math.max(1, Math.hypot(x0 - k.cx, y0 - k.cy)), g0 = Math.atan2(y0 - k.cy, x0 - k.cx); let va = null, da = false, raf = 0, cuoi = ev;
+    if (!e.contains(ev.target)) { const [x, y] = P(ev), tim = B.clip.filter(k => k.lop[0] === "V" && k.dau <= f && dbCuoi(k) > f && tdCoO(k)).sort((a, b) => b.lop.slice(1) - a.lop.slice(1)).find(k => tdTrungO(k, f, x, y));
+      if (!tim) { TD.chon.clear(); TD.noi = null; return tdChonDoi(); } if (tim.id !== c?.id || !tim.chu && TD.tc !== "hinh") { TD.X.dung(); TD.chon = new Set([tim.id]); TD.tc = tim.chu ? "chu" : "hinh"; tdChonDoi(); } c = tim; }
+    if (!tdCoO(c)) return; ev.preventDefault(); const S = TD.S, goc = hvDoc(c.hinh), t = tdGiayClip(c), s = hvTai(goc, t), viec = ev.target.dataset?.goc ? "co" : ev.target.classList.contains("xoay") ? "xoay" : "doi", [x0, y0] = P(ev), k = tdOHinh(c, f)[0], pd = dbPd(c) && TD.pdHet, xa = Math.max(1, Math.hypot(x0 - k.cx, y0 - k.cy)), g0 = Math.atan2(y0 - k.cy, x0 - k.cx); let va = null, da = false, raf = 0, cuoi = ev;
     const chay = () => { raf = 0; const [x, y] = P(cuoi), dat = (p, n, v) => hdDat(p, n, v, t, tdGan()); let p = goc;
+      if (pd) { const kc = cvDoc(c.kieu), doi_ = viec === "co" ? { co: Math.min(40, Math.max(2, +(kc.co * Math.hypot(x - k.cx, y - k.cy) / xa).toFixed(1))) } : tcDoiLe(c, k, y - y0); va = tcVaKieu(S.ban, S.ban.clip.filter(dbPd), () => doi_); TD.S = va ? { ...S, ban: dbDat(S.ban, va)[0] } : S; TD.X.lai(); return tdVeKhung(); } // phụ đề áp cả phim: kéo là đổi chỗ, đổi cỡ của mọi câu
       if (viec === "doi") { let nx = s.x + (x - x0) / B.w, ny = s.y + (y - y0) / B.h; if (cuoi.shiftKey) Math.abs(nx - s.x) > Math.abs(ny - s.y) ? ny = s.y : nx = s.x; const gan = 8 / o.k, hn = Math.abs(nx * B.w) < gan, hd = Math.abs(ny * B.h) < gan; if (hn) nx = 0; if (hd) ny = 0; vach(hn, hd); p = dat(dat(p, "x", nx), "y", ny); }
       else if (viec === "co") { let v = s.co * Math.hypot(x - k.cx, y - k.cy) / xa; if (Math.abs(v - 1) < .02) v = 1; p = dat(p, "co", v); }
       else { let v = s.xoay + (Math.atan2(y - k.cy, x - k.cx) - g0) * 180 / Math.PI; v = ((v + 180) % 360 + 360) % 360 - 180; const m = Math.round(v / (cuoi.shiftKey ? 15 : 90)) * (cuoi.shiftKey ? 15 : 90); if (cuoi.shiftKey || Math.abs(v - m) < 3) v = m; p = dat(p, "xoay", v); }

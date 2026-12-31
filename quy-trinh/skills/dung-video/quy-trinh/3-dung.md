@@ -164,6 +164,7 @@ A2,../../Sound/Music/theme.wav,0,9,0,,,-18,
 - Cột thêm khi cần, không dùng thì đừng tạo cột:
   - `toc`: tốc độ clip, `0.1` tới `10`; số âm là tua ngược. `in` và `out` vẫn là giây trong file gốc.
   - `hinh`: đặt hình trong khung và màu, các mục cách nhau bằng dấu cách. `co` cỡ (1 là vừa khung), `x` `y` lệch khỏi giữa (1 là một bề ngang hoặc một chiều cao khung), `xoay` độ, `mo` độ đậm 0 tới 1, `lat` `n`/`d`/`nd`, `vua` `tron`/`kin`, `nen` `den`/`mo` (nền mờ cho video dọc trong khung ngang), `ct` `cl` `cp` `cd` cắt mép trên, trái, phải, dưới 0 tới 0.9, `sang` `tuong` `am` `bao` -1 tới 1. Đổi dần theo thời gian: `giá trị@giây từ đầu clip~nhịp`, nối bằng `>`; nhịp là `em`, `deu`, `vao`, `ra`. Ví dụ zoom chậm vào mặt: `co:1@0~em>1.15@3~em`.
+  - `fx`, `chuyen`, `chu`, `kieu`: hiệu ứng, bộ lọc, chuyển cảnh, chữ. Cách viết và danh sách tên ở `3b-hieu-ung-va-chu.md`.
   - `lopdb`: âm lượng cả lớp tiếng (dB), hoặc `tat`. Người dùng đặt trong app, giữ nguyên.
 - Ảnh tĩnh đặt như clip: `in` là 0, `out` là số giây hiện trên phim.
 - `V1+A1` lấy cả hình lẫn tiếng. `fade` là số frame dissolve từ clip trước sang, cần dư nửa số đó ở hai clip. `gain` tính bằng dB. `note` thành marker. Ở dòng nhạc riêng (`A2`...), `fade` là số frame fade vào và ra trong bản preview.
@@ -171,7 +172,7 @@ A2,../../Sound/Music/theme.wav,0,9,0,,,-18,
 - `gain` là số dB cộng thêm, hoặc `=-27` để tự đo đoạn đó và đưa về mức -27 dB trung bình.
 - Cột tùy chọn cho `prep`, bỏ hẳn cũng được: `rotate`; `cx`, `cy` từ 0 đến 1 để chọn phần giữ lại khi cắt khung (0 là trái/trên, 0.5 là giữa); `zoom` (1.3 là phóng 130%, quá 1.5 sẽ mềm hình); `slow` (2 là chậm gấp đôi, shot dài ra gấp đôi và mất tiếng). `push` là zoom chậm (0.05 đẩy vào, -0.05 lùi ra). `slow` chỉ mượt tới mức fps source chia fps timeline (60 fps trên timeline 30 là 2); chậm hơn là giật. Với clip time-lapse, `slow` 4 đến 6 hòa các khung nhảy vào nhau, nhưng cú nhảy có sẵn trong source thì vẫn còn: chọn đoạn khác.
 - `clean` (cột tùy chọn cho `prep`): `giong`, `giong-manh`, `nhe`, `san`, `xa`, hoặc một chuỗi bộ lọc FFmpeg đặt trong ngoặc kép. Nên đặt ở dòng tiếng riêng (`A1`, `A2`...) để chỉ tạo file wav; đặt ở dòng `V1+A1` sẽ phải chuyển đổi cả hình. Tiếng đã lọc nằm trong file mới nên đi theo timeline sang Resolve, còn file gốc giữ nguyên.
-- Title (có bóng mềm và fade sẵn): `python Project/Docs/vedit.py card "Dòng lớn" Graphics/Others/title.mov --sub "dòng nhỏ" --alpha --x 0.5 --y 0.8 --sec 3 --fps 30 --font "<đậm.ttf>" --font2 "<mảnh.ttf>"`.
+- Chữ: dùng cột `chu` để người dùng còn sửa được. Chỉ khi cần file `.mov` rời mới dùng `python Project/Docs/vedit.py card "Dòng lớn" Graphics/Others/title.mov --sub "dòng nhỏ" --alpha --x 0.5 --y 0.8 --sec 3 --fps 30 --font "<đậm.ttf>" --font2 "<mảnh.ttf>"`.
 
 Viết `plan0.csv` trỏ thẳng vào source gốc, rồi để `prep` chuyển đổi mọi clip cần thiết và ghi ra plan mới:
 

@@ -96,14 +96,17 @@ class WhisperModel:
     def test_chi_gan_phu_de_da_soat(self):
         s = self.d / "Project/Docs/phu-de.srt"
         s.write_text(T.viet_srt([(.5, 1.5, "Ấm ữ ệ ợ đ Ẵ")]), encoding="utf-8", newline="\n")
-        a = ("gan", s, "Graphics/Others/phu-de.mov", "--font", "C:/Windows/Fonts/arial.ttf", "--size", "360x640", "--sec", "2")
+        plan = self.d / "Project/Docs/plan.csv"
+        plan.write_text("track,file,in,out,start,note\nV1+A1,../../a.mp4,0,2,,Cảnh\nV2,../../b.png,0,1,0,\n", encoding="utf-8")
+        a = ("gan", s, plan, "--size", "360x640")
         self.assertIn("chua soat", self.chay(*a, ma=1))
         (self.d / "Project/Docs/app/phu-de-soat.json").write_text(json.dumps({"md5": hashlib.md5(s.read_bytes()).hexdigest()}))
-        self.chay(*a)
-        r = sp.run(["ffmpeg", "-v", "error", "-i", str(self.d / a[2]), "-vf", "alphaextract,format=gray,crop=300:60:30:430,scale=1:1:flags=area", "-f", "rawvideo", "-"], capture_output=True).stdout
-        self.assertEqual(len(r), 60)
-        r = [x > r[0] for x in r]
-        self.assertEqual((r[14], r[15], r[44], r[45]), (False, True, True, False))
+        for _ in range(2):  # chạy lại thì thay dòng cũ, không chồng thêm
+            self.chay(*a)
+        with open(plan, encoding="utf-8", newline="") as h:
+            ds = list(T.csv.DictReader(h))
+        self.assertEqual([(d["track"], d["chu"], d["kieu"]) for d in ds], [("V1+A1", "", ""), ("V2", "", ""), ("V3", "@phu-de.srt", "k:pd_tiktok pd:1")])
+        self.assertEqual((ds[0]["note"], ds[2]["start"], ds[2]["out"]), ("Cảnh", "0", "1.5"))
 
 
 if __name__ == "__main__":

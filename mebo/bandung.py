@@ -28,7 +28,7 @@ class LoiDung(Exception):
 def soi(p: Path) -> dict | None:
     """Thông tin một file: có hình, có tiếng, dài bao nhiêu giây, có nền trong không."""
     try:
-        r = subprocess.run(["ffprobe", "-v", "error", "-show_entries", "stream=codec_type,width,height,pix_fmt,duration,r_frame_rate:stream_disposition=attached_pic:stream_side_data=rotation:format=duration", "-of", "json", str(p)],
+        r = subprocess.run(["ffprobe", "-v", "error", "-show_entries", "stream=codec_type,width,height,pix_fmt,color_space,duration,r_frame_rate:stream_disposition=attached_pic:stream_side_data=rotation:format=duration", "-of", "json", str(p)],
                            capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=60, creationflags=_AN)
         d = json.loads(r.stdout or "{}")
     except (OSError, ValueError, subprocess.SubprocessError):
@@ -42,7 +42,7 @@ def soi(p: Path) -> dict | None:
     w, h = (int(v.get("width") or 0), int(v.get("height") or 0)) if v else (0, 0)
     if v and any(int(canh._so(x.get("rotation"))) % 180 for x in v.get("side_data_list", [])):
         w, h = h, w
-    return {"hinh": bool(v), "tieng": bool(a), "giay": giay, "w": w, "h": h, "trong": bool(v and re.search(r"^(yuva|gbrap|rgba|argb|bgra|abgr|ya)", v.get("pix_fmt") or "")), "fps": (v or {}).get("r_frame_rate", ""), **({"anh": True} if anh else {})}
+    return {"hinh": bool(v), "tieng": bool(a), "giay": giay, "w": w, "h": h, "trong": bool(v and re.search(r"^(yuva|gbrap|rgba|argb|bgra|abgr|ya)", v.get("pix_fmt") or "")), "fps": (v or {}).get("r_frame_rate", ""), **({"mau709": True} if v and not anh and (v.get("pix_fmt") or "").startswith("yuv") and v.get("color_space", "unknown") in ("unknown", "bt709") else {}), **({"anh": True} if anh else {})}
 
 
 def _nhip(fps: str) -> Fraction:

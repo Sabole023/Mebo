@@ -401,7 +401,7 @@ class DieuPhoi:
         if g == "G2" and (c := canhphim.loi_nhan(du_an)):
             dong.append(c + (" Câu trả lời ở trên làm thêm, bớt hay đổi chỗ cảnh thì câu trả lời thắng: sửa canh-phim.json và dan-y.md theo đó trước, rồi mới làm tiếp." if doi_canh else ""))
         if duyet and pd:
-            dong.append("Người dùng đã soát phụ đề ở Project/Docs/phu-de.srt: dùng đúng chữ đó, gắn bằng tieng_noi.py gan, không chép lời lại.")
+            dong.append("Người dùng đã soát phụ đề ở Project/Docs/phu-de.srt: dùng đúng chữ đó, đặt vào plan bằng tieng_noi.py gan, không chép lời lại.")
         if duyet and g != "G5":
             t["giai_doan"] = GIAI_DOAN[GIAI_DOAN.index(g) + 1]
             if t["nhac"] is None and self._dich(t["giai_doan"], t["muc_duyet"]) == "G3":

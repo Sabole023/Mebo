@@ -59,9 +59,15 @@ class Lop(unittest.TestCase):
         x = sp.run(["python", "-X", "utf8", vedit.__file__, "preview", str(p), str(self.d / "sai.mp4"), "--fps", "30"], capture_output=True, text=True, encoding="utf-8")
         self.assertNotEqual(x.returncode, 0); self.assertIn("dissolve", x.stdout + x.stderr)
 
+    def test_sai_ten_thi_bao(self):
+        for cot, gia in (("fx", "khong_co:1"), ("kieu", "k:khong_co")):
+            p = self.d / "sai2.csv"; p.write_text(f"track,file,in,out,start,chu,{cot}\nV1+A1,do.mp4,0,2,,,\nV2,,0,1,0,{'Chào' if cot == 'kieu' else ''},{gia}\n", "utf-8-sig")
+            x = sp.run(["python", "-X", "utf8", vedit.__file__, "preview", str(p), str(self.d / "sai2.mp4"), "--fps", "30"], capture_output=True, text=True, encoding="utf-8")
+            self.assertNotEqual(x.returncode, 0); self.assertIn("khong_co", x.stdout + x.stderr)
+
     def test_chu_co_chu_nen_dung_cho_dung_luc(self):
         r = self.phim({"track": "V1+A1", "file": "do.mp4", "in": 0, "out": 2}, {"track": "V2", "in": 0, "out": ".5", "start": ".5", "chu": "Ổ khoá", "kieu": "co:20 vt:gg nen:hop maun:00ff00 don:100 bo:0 mau:00ff00"},
-                      {"track": "V2", "in": 0, "out": ".5", "start": "1.5", "chu": "Hai\\ndòng", "kieu": "co:20 vt:gg nen:hop maun:0000ff don:100 mau:0000ff"})
+                      {"track": "V2", "in": 0, "out": ".5", "start": "1.5", "chu": "*Hai*\\ndòng", "kieu": "hoa:1 maut:0000ff co:20 vt:gg nen:hop maun:0000ff don:100 mau:0000ff"})
         self.gan(self.diem(r, 10, .5, .5), (192, 32, 32)); self.gan(self.diem(r, 20, .5, .5), (0, 255, 0), 20); self.gan(self.diem(r, 35, .5, .5), (192, 32, 32)); self.gan(self.diem(r, 50, .5, .5), (0, 0, 255), 20); self.gan(self.diem(r, 20, .05, .05), (192, 32, 32))
 
     def test_phu_de_tu_file(self):

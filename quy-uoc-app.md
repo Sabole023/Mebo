@@ -35,7 +35,7 @@ Bạn đang được app Mebo gọi chạy ngầm. Người dùng chỉ thấy n
   | `de_xuat` | Vị trí trong `lua_chon`, đếm từ 0. Không có đề xuất thì `null` |
   | `them` | Lý do và chi tiết dài. Chỉ hiện khi người dùng bấm dấu hỏi, nên điều bắt buộc phải biết (giá tiền, dung lượng, giấy phép) thì ghi ở `phu` |
 
-   Mỗi bản dựng giữ riêng kế hoạch của nó: xuất xong `Export/Preview/Edit_002.mp4` thì chép plan đã dùng thành `Project/Docs/plan_Edit_002.csv` (có nhiều phiên bản thì mỗi bản một file, như `plan_Edit_002_A.csv`). App đọc file này để vẽ các cảnh và layer. Mỗi thứ thêm vào phim là một dòng riêng trong plan, không ghép sẵn nhiều thứ vào một file. Người dùng có thể tự chỉnh bản dựng trong app: dòng có `giu` là `x` thì giữ nguyên track, file, in, out, `toc`, `hinh`; cột `giu`, `noi` và `lopdb` chép lại y như cũ.
+   Mỗi bản dựng giữ riêng kế hoạch của nó: xuất xong `Export/Preview/Edit_002.mp4` thì chép plan đã dùng thành `Project/Docs/plan_Edit_002.csv` (có nhiều phiên bản thì mỗi bản một file, như `plan_Edit_002_A.csv`). App đọc file này để vẽ các cảnh và layer. Mỗi thứ thêm vào phim là một dòng riêng trong plan, không ghép sẵn nhiều thứ vào một file. Người dùng có thể tự chỉnh bản dựng trong app: dòng có `giu` là `x` thì giữ nguyên track, file, in, out, `toc`, `hinh`, `fx`, `chuyen`, `chu`, `kieu`; cột `giu`, `noi` và `lopdb` chép lại y như cũ.
 
 4. **Source:** không sửa, đổi tên, di chuyển hay xóa. Ở G1 chỉ viết `Project/Docs/bang.csv`; app sẽ tự di chuyển sau khi người dùng duyệt. Không chạy `tao_du_an.py nhap`.
 5. Cần tải hoặc cài bất cứ thứ gì thì đưa vào `cau_hoi`, không tự làm. Riêng nhạc thì theo mục 12, không hỏi ở đây.
@@ -90,4 +90,4 @@ Bạn đang được app Mebo gọi chạy ngầm. Người dùng chỉ thấy n
     - `lang <clip...> --muc vua|gat`: mốc nên giữ. Chỉ dùng cho clip có người nói, và chỉ khi brief ghi cắt khoảng lặng. Lấy mốc đưa vào plan, không để công cụ nào xuất video. Không dùng Auto Editor theo cách khác.
     - `nghe <clip...>`: chép lời có mốc giây. Báo chưa có faster-whisper thì ghi vào `tom_tat`, không tự cài. Whisper có thể nghe nhầm hoặc bịa chữ ở đoạn chỉ có nhạc.
     - `srt <plan> Project/Docs/phu-de.srt`: phụ đề theo bản dựng, làm ở G3 khi brief có phụ đề. Sửa tên riêng và chữ sai theo kịch bản, xóa dòng vô lý. Không có faster-whisper thì tự viết file này từ kịch bản, khớp với plan.
-    - Người dùng soát phụ đề trong app khi duyệt G3. **Sau đó** mới chạy `gan` với font trong brief, đặt lớp đó trên track V cao nhất. Bản dựng đổi độ dài thì làm lại `srt` và để họ soát lại.
+    - Người dùng soát phụ đề trong app khi duyệt G3. **Sau đó** mới chạy `gan Project/Docs/phu-de.srt <plan> --size <cỡ phim>`: nó thêm một dòng phụ đề trên cùng của plan, chạy lại thì thay dòng cũ. Đổi kiểu bằng `--kieu` (xem `3b-hieu-ung-va-chu.md`), phông theo brief. Dòng phụ đề đã có `giu` thì để yên. Bản dựng đổi độ dài thì làm lại `srt` và để họ soát lại.

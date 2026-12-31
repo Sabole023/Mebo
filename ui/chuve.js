@@ -78,4 +78,4 @@ function cvVe(g, W, H, loi, o, t, dai, h = null) {
   g.restore(); return O;
 }
 const cvDung = (o, t, dai) => !o.lap && !o.tu && !(o.vao && t < o.tv) && !(o.ra && t > dai - o.tr); // lúc này chữ đứng yên, khỏi vẽ lại
-if (typeof module !== "undefined") module.exports = { CV_GOC, CV_MAU, CV_VAO, cvDoc, cvDung, cvGhi, cvGio, cvNgat, cvTuCua };
+if (typeof module !== "undefined") module.exports = { CV_GOC, CV_MAU, CV_VAO, cvDoc, cvDung, cvGhi, cvGio, cvNgat, cvTuCua, CV_LAP, CV_TU };

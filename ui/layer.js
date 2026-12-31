@@ -65,8 +65,8 @@ function veSong(e, c, ds, dinh) {
 }
 
 // ---------- Vẽ ----------
-const CAO = { "Hình": 2, "Chữ": .8, "Hình chồng": 1, "Tiếng thật": 1.1, "Nhạc": 1.4, "Hiệu ứng": .8 }, LOP = { "Chữ": "chu-l", "Tiếng thật": "tieng-l", "Nhạc": "nhac-l", "Hiệu ứng": "hieu-l" };
-const HINH_L = { "Hình": "M4 5h16v14H4zM4 15l5-4l4 3l3-2l4 3", "Chữ": "M5 7V5h14v2M12 5v14M9.500 19h5", "Hình chồng": "M8 8h12v12H8zM4 16V4h12", "Tiếng thật": "M4 9.500v5h3.500L12 18.500v-13L7.500 9.500zM16 9a4.200 4.200 0 0 1 0 6",
+const CAO = { "Phụ đề": .8, "Hiệu ứng hình": .7, "Hình": 2, "Chữ": .8, "Hình chồng": 1, "Tiếng thật": 1.1, "Nhạc": 1.4, "Hiệu ứng": .8 }, LOP = { "Phụ đề": "chu-l", "Hiệu ứng hình": "phu-l", "Chữ": "chu-l", "Tiếng thật": "tieng-l", "Nhạc": "nhac-l", "Hiệu ứng": "hieu-l" };
+const HINH_L = { "Phụ đề": "M4 6h16v12H4zM7.500 14h5M15 14h1.500M7.500 11h1.500M11.500 11h5", "Hiệu ứng hình": "M12 3l2 6 6 2-6 2-2 6-2-6-6-2 6-2z", "Hình": "M4 5h16v14H4zM4 15l5-4l4 3l3-2l4 3", "Chữ": "M5 7V5h14v2M12 5v14M9.500 19h5", "Hình chồng": "M8 8h12v12H8zM4 16V4h12", "Tiếng thật": "M4 9.500v5h3.500L12 18.500v-13L7.500 9.500zM16 9a4.200 4.200 0 0 1 0 6",
   "Nhạc": "M9 18V6l10-2v12M9 18a2.500 2.500 0 1 1-5 0a2.500 2.500 0 0 1 5 0zM19 16a2.500 2.500 0 1 1-5 0a2.500 2.500 0 0 1 5 0z", "Hiệu ứng": "M12 3v4M12 17v4M3 12h4M17 12h4M6 6l2.500 2.500M15.500 15.500L18 18M18 6l-2.500 2.500M8.500 15.500L6 18" };
 function veLayer(noi, v) {
   if (!khopBan(v)) return thay(noi, h("p", { class: "mo lop-trong" }, "Bản này không có thông tin layer."));
@@ -77,9 +77,9 @@ function veLayer(noi, v) {
     const doan = lop[ma].map(c => {
       const e = dat(h("div", { class: "l-doan", title: c.ten }), c);
       if (ma[0] === "A") (oTieng[ma] ||= []).push(e);
-      if (ma[0] === "V" && ten !== "Chữ") { nen(e, D.ten, c.anh); if (!c.anh) thieu.push([c, e]); }
+      if (ma[0] === "V" && !c.loai && ten !== "Chữ") { nen(e, D.ten, c.anh); if (!c.anh) thieu.push([c, e]); }
       if (ma !== "V1" && ma !== "A1") e.append(h("span", {}, c.ten));
-      e.addEventListener("pointerdown", () => { chon?.classList.remove("chon"); (chon = e).classList.add("chon"); tin.textContent = `${c.file}, dài ${so(c.dai)} giây, bắt đầu ở ${phut(c.dau)}`; });
+      e.addEventListener("pointerdown", () => { chon?.classList.remove("chon"); (chon = e).classList.add("chon"); tin.textContent = `${c.file}, dài ${so(c.dai)} giây, bắt đầu ở ${phut(c.dau)}`.replace("trong.png", c.ten); });
       return e;
     });
     return h("div", { class: `l-hang ${LOP[ten] || ""}` }, h("div", { class: "l-ten", title: `${ten}, track ${ma}` }, hinh(HINH_L[ten]), h("span", {}, ten), h("small", {}, ma)), h("div", { class: "l-day" }, doan));

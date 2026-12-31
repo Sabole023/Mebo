@@ -3,15 +3,15 @@
 
 const LENH_NHOM = { tl: "Timeline", xem: "Màn xem", cb: "Cơ bản", khac: "Khác" };
 const LENH = [["cat", "tl", "Cắt tại kim"], ["cat_dau", "tl", "Cắt đầu"], ["cat_duoi", "tl", "Cắt đuôi"], ["xoa", "tl", "Xóa và khép lại"], ["xoa_trong", "tl", "Xóa, để chỗ trống"], ["tach", "tl", "Tách tiếng"], ["hut", "tl", "Bật tắt hút dính"],
-  ["dung_hinh", "tl", "Đứng hình tại kim"], ["to", "tl", "Phóng to timeline"], ["nho", "tl", "Thu nhỏ timeline"], ["vua", "tl", "Vừa cả phim"],
+  ["dung_hinh", "tl", "Đứng hình tại kim"], ["them_chu", "tl", "Thêm chữ"], ["phu_de", "tl", "Mở phụ đề"], ["chuyen_canh", "tl", "Mờ dần ở chỗ nối gần kim"], ["to", "tl", "Phóng to timeline"], ["nho", "tl", "Thu nhỏ timeline"], ["vua", "tl", "Vừa cả phim"],
   ["phat", "xem", "Phát hoặc dừng"], ["lui1", "xem", "Lùi 1 khung"], ["toi1", "xem", "Tới 1 khung"], ["lui10", "xem", "Lùi 10 khung"], ["toi10", "xem", "Tới 10 khung"], ["truoc", "xem", "Chỗ cắt trước"], ["sau", "xem", "Chỗ cắt sau"], ["dau", "xem", "Đầu phim"], ["cuoi", "xem", "Cuối phim"],
   ["moc", "cb", "Đặt hoặc bỏ mốc"], ["moc_truoc", "cb", "Mốc trước"], ["moc_sau", "cb", "Mốc sau"], ["chep_tt", "cb", "Chép thuộc tính"], ["dan_tt", "cb", "Dán thuộc tính"], ["hoan_tac", "cb", "Hoàn tác"], ["lam_lai", "cb", "Làm lại"], ["chon_het", "cb", "Chọn tất cả"], ["bo_chon", "cb", "Bỏ chọn"], ["bang_phim", "khac", "Mở bảng phím tắt"], ["tim", "khac", "Tìm clip"]];
 const BO_TEN = { mebo: "Mebo", capcut: "CapCut", premiere: "Premiere", davinci: "DaVinci" };
 const BO_PHIM = {
   mebo: { cat: "Ctrl+B", cat_dau: "Q", cat_duoi: "W", xoa: "Delete", xoa_trong: "Shift+Delete", tach: "Ctrl+Shift+S", hut: "N", to: "Ctrl+=", nho: "Ctrl+-", vua: "Shift+Z", phat: "Space", lui1: "Left", toi1: "Right", lui10: "Shift+Left", toi10: "Shift+Right", truoc: "Up", sau: "Down", dau: "Home", cuoi: "End",
-    hoan_tac: "Ctrl+Z", lam_lai: "Ctrl+Shift+Z", chon_het: "Ctrl+A", bo_chon: "Escape", dung_hinh: "Shift+F", moc: "K", moc_truoc: "Shift+Up", moc_sau: "Shift+Down", chep_tt: "Ctrl+Alt+C", dan_tt: "Ctrl+Alt+V", bang_phim: "Shift+/", tim: "Ctrl+F" },
+    hoan_tac: "Ctrl+Z", lam_lai: "Ctrl+Shift+Z", chon_het: "Ctrl+A", bo_chon: "Escape", dung_hinh: "Shift+F", them_chu: "T", phu_de: "Shift+T", chuyen_canh: "Ctrl+T", moc: "K", moc_truoc: "Shift+Up", moc_sau: "Shift+Down", chep_tt: "Ctrl+Alt+C", dan_tt: "Ctrl+Alt+V", bang_phim: "Shift+/", tim: "Ctrl+F" },
   capcut: {}, // bộ Mebo vốn theo CapCut
-  premiere: { cat: "Ctrl+K", xoa: "Shift+Delete", xoa_trong: "Delete", tach: "Ctrl+L", hut: "S", to: "=", nho: "-", vua: "\\", bo_chon: "Ctrl+Shift+A" },
+  premiere: { cat: "Ctrl+K", xoa: "Shift+Delete", xoa_trong: "Delete", tach: "Ctrl+L", hut: "S", to: "=", nho: "-", vua: "\\", bo_chon: "Ctrl+Shift+A", them_chu: "Ctrl+T", chuyen_canh: "Ctrl+D" },
   davinci: { cat: "Ctrl+\\", cat_dau: "Shift+[", cat_duoi: "Shift+]", xoa_trong: "Backspace", tach: "Ctrl+Alt+L" } };
 const phimBang = p => ({ ...BO_PHIM.mebo, ...BO_PHIM[p.bo], ...p.rieng });
 const PHIM_MA = { Minus: "-", Equal: "=", BracketLeft: "[", BracketRight: "]", Backslash: "\\", Slash: "/", Comma: ",", Period: ".", Semicolon: ";", Quote: "'", Backquote: "`", ArrowLeft: "Left", ArrowRight: "Right", ArrowUp: "Up", ArrowDown: "Down", NumpadAdd: "=", NumpadSubtract: "-" };

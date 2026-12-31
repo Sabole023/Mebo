@@ -18,7 +18,7 @@ HAM = {"cau_hinh", "danh_sach", "do_xoa", "xoa_du_an", "lay_lai_du_an", "xoa_han
        "duyet_source", "dua_ve", "them_ghi_chu", "xoa_ghi_chu", "nghe_giong", "dat_loc_giong", "gui_ghi_chu", "doc_chu", "hien_file",
        "chon_file", "chon_folder", "kiem_tra_may", "dang_xuat_ai", "tim_ai", "chi_cho_ai", "ban_moi", "cap_nhat", "tin_ban", "da_xem_ban", "mo_lai", "mo_link", "luu", "cac_moc", "ve_moc", "do_chep", "chep", "huy_chep", "do_xuat", "xuat", "mo_xuat", "luu_cai_dat", "dat_ai", "dang_nhap_ai", "kiem_ai", "dat_bo_cuc", "dat_xem_kho", "chon", "xem_clip", "anh_lon", "song_kho", "tien_do", "mau_canh", "song", "cho_doi", "toan_man_hinh", "dong_app"}
 HAM |= {"nhap", "luu_nhap", "tao_nhap", "sua_ho_so", "mo_kich_ban", "doc_nhanh", "huy_doc_nhanh", "xac_nhan", "cac_font", "huy_tin", "sua_tin", "xep_canh", "luu_phu_de",
-        "mo_dung", "luu_dung", "bo_dung", "ban_nhe", "song_dung", "khung_net", "tep_kho", "them_anh", "dung_hinh", "phong_chu", "doc_srt", "ghi_srt", "xong_dung", "dat_phim", "dat_muc_xem",
+        "mo_dung", "luu_dung", "bo_dung", "ban_nhe", "song_dung", "khung_net", "tep_kho", "them_anh", "dung_hinh", "phong_chu", "nghe_phu_de", "doc_srt", "ghi_srt", "xong_dung", "dat_phim", "dat_muc_xem",
         "bo_sung", "tai_bo_sung", "huy_bo_sung", "go_bo_sung"}
 GOC = Path(__file__).resolve().parent.parent
 CHU = (".md", ".csv", ".txt")
@@ -345,6 +345,24 @@ class Api:
         ds = self.dp.phong(da)
         self._font.update({phong.ma(x[k]): x[k] for x in ds for k in ("thuong", "dam")})
         return [{"ten": x["ten"], "kem": x["kem"], "thuong": phong.ma(x["thuong"]), "dam": phong.ma(x["dam"])} for x in ds]
+
+    def nghe_phu_de(self, ten: str, ban: dict) -> list[list]:
+        """Nghe lời trong bản đang chỉnh, chạy trên máy này: [[giây đầu, giây cuối, lời, giây của từng từ]]."""
+        da = self._du_an(ten)
+        if not self.dp.cong_cu(self.dp.brief(da)).get("whisper"):
+            raise LoiApi("Máy này chưa có phần nghe lời. Vào Cài đặt, bấm Tải và cài ở mục faster-whisper")
+        self.dp.ghi_cong_cu(da)
+        docs = da / canh.DOCS
+        plan, ra = docs / "plan-dang-nghe.csv", docs / "app/dang-nghe.srt"
+        try:
+            bandung.ghi_plan({**ban, "clip": [c for c in ban["clip"] if c["lop"] == "A1"]}, plan)
+            r = subprocess.run([self.cd["python"], "-X", "utf8", str(docs / "tieng_noi.py"), "srt", str(plan), str(ra)], cwd=da, stdin=subprocess.DEVNULL, capture_output=True, text=True, encoding="utf-8", errors="replace", creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
+            if r.returncode:
+                raise LoiApi("Không nghe được lời trong phim: " + ((r.stderr or r.stdout).strip().splitlines() or ["không rõ"])[-1].removeprefix("LOI: ")[:200])
+            return [list(x) for x in source._nap(str(phude._T)).bung(ra)]
+        finally:
+            for f in (plan, ra, ra.with_suffix(".tu.json")):
+                f.unlink(missing_ok=True)
 
     def doc_srt(self, ten: str) -> list[list] | None:
         """Người dùng chọn file phụ đề trên máy: [[giây đầu, giây cuối, lời]]."""

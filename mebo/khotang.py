@@ -12,6 +12,7 @@ from .trangthai import APP
 DOCS = "Project/Docs"
 QUY_TRINH = f"{DOCS}/quy-trinh"  # nơi antigravity.chuan_bi chép quy trình vào dự án
 MO_THEM = 3
+HIEU_UNG = "quy-trinh/3b-hieu-ung-va-chu.md"  # tra cứu, chỉ mở khi cần
 
 # Dấu hiệu trong kịch bản và brief -> vì sao đáng chú ý
 DAU_HIEU = {
@@ -299,6 +300,8 @@ def ghep(skill: Path, quy_uoc: Path, du_an: Path, b: dict, gd: list[str], nhac: 
          "Gộp các lệnh kiểm vào một lần gọi. ffmpeg và ffprobe chỉ in dòng cần: thêm `-hide_banner -nostats`, đo từng nửa giây thì ghi ra file rồi lấy vài số; việc không cần số đo thì dùng `-v error`." if {"G3", "G4", "G5"} & set(gd) and not nhac else "",
          _phan(sk, "Nguyên tắc"), _phan(sk, "Khi các nguồn khác nhau"),
          "# Quy ước của app\n\n" + _quy_uoc(quy_uoc, gd, nhac, th), *_quy_trinh(skill, gd, nhac)]
+    if "G3" in gd and not nhac and (skill / HIEU_UNG).exists():
+        p.append(f"# Hiệu ứng, chuyển cảnh, bộ lọc và chữ\n\nPhim cần thứ nào trong đây thì mở `{QUY_TRINH}/{HIEU_UNG}` một lần (file này được mở): có cách viết vào plan.csv và đủ tên dùng được. Không tự đặt tên khác, không vẽ `.mov` cho thứ đã có sẵn.")
     if {"G0", "G3"} & set(gd) and (hs := _ho_so(skill)):
         p.append("# Gu của người dùng\n\n" + hs)
     p.append("# Kho tàng cho phim này\n\n" + "\n\n".join(f"## [File {m.file}] {m.ten}\n(Vì sao: {m.vi})\n\n{m.chu}".strip() for m in dung))

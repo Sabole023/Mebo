@@ -3,6 +3,7 @@ Auto Editor và faster-whisper nằm ở đâu thì app Mebo ghi trong Project/D
 import argparse
 import csv
 import hashlib
+import io
 import json
 import os
 import re
@@ -294,74 +295,31 @@ def nhip(x: str) -> Fraction:
 
 
 def gan(o):
-    """Phụ đề thành một lớp hình trong suốt dài bằng phim, đặt trên cùng trong plan."""
-    from PIL import Image, ImageDraw, ImageFilter, ImageFont
-    app, goc = docs() / "app", Path(o.srt).read_bytes()
+    """Phụ đề thành một dòng trong plan, để người dùng còn sửa được lời, chỗ đặt và kiểu chữ trong app."""
+    app, srt_, plan = docs() / "app", Path(o.srt).resolve(), Path(o.plan).resolve()
+    goc = srt_.read_bytes()
     if app.is_dir() and (doc_json(app / "phu-de-soat.json") or {}).get("md5") != hashlib.md5(goc.replace(b"\r\n", b"\n")).hexdigest():
         sys.exit("LOI: nguoi dung chua soat phu de nay trong app. Dung o cong duyet de ho soat, dung lach")
-    w, h = map(int, o.size.split("x"))
-    fps, ds = nhip(o.fps), doc_srt(goc.decode("utf-8-sig"))
-    if not ds:
+    if not (ds := doc_srt(goc.decode("utf-8-sig"))):
         sys.exit("LOI: file phu de khong co dong nao")
-    px, y, tong = o.px or (w // 17 if h > w else h // 20), o.y or (.76 if h > w else .9), round(Fraction(str(o.sec)) * fps)
-
-    def ngat(loi, f):
-        dong = []
-        for d in loi.split("\n"):
-            nay = ""
-            for tu in d.split():
-                if nay and f.getlength(f"{nay} {tu}") > w * .84:
-                    dong.append(nay)
-                    nay = tu
-                else:
-                    nay = f"{nay} {tu}".strip()
-            dong.append(nay)
-        return dong
-
-    def hinh(loi, ra):
-        co = px
-        while len(dong := ngat(loi, f := ImageFont.truetype(o.font, co))) > 2 and co > px * .6:
-            co = int(co * .92)
-        loi, k, nen = "\n".join(dong), dict(font=f, spacing=co // 4, align="center"), Image.new("RGBA", (w, h), (0, 0, 0, 0))
-        b = ImageDraw.Draw(nen).multiline_textbbox((0, 0), loi, **k)
-        cho, den = (w / 2 - (b[0] + b[2]) / 2, h * y - b[3]), (0, 0, 0, 210)
-        bong = nen.copy()
-        ImageDraw.Draw(bong).multiline_text(cho, loi, fill=den, stroke_width=max(1, co // 22), stroke_fill=den, **k)
-        im = Image.alpha_composite(nen, bong.filter(ImageFilter.GaussianBlur(max(1, co // 14))))
-        ImageDraw.Draw(im).multiline_text(cho, loi, fill="white", stroke_width=max(1, co // 28), stroke_fill=den, **k)
-        im.save(ra)
-    with tempfile.TemporaryDirectory() as t:
-        t = Path(t)
-        Image.new("RGBA", (w, h), (0, 0, 0, 0)).save(t / "trong.png")
-        dong, cur = [], 0
-        for i, (a, b, loi) in enumerate(ds):
-            a, b = max(cur, round(a * fps)), min(tong, round(b * fps))
-            if b <= a:
-                continue
-            if a > cur:
-                dong.append(("trong.png", a - cur))
-            hinh(loi, t / f"{i}.png")
-            dong.append((f"{i}.png", b - a))
-            cur = b
-        if cur < tong:
-            dong.append(("trong.png", tong - cur))
-        ra = Path(o.out).resolve()
-        ra.parent.mkdir(parents=True, exist_ok=True)
-        # đẩy từng khung theo đúng số đếm, vì danh sách ghép của FFmpeg làm tròn mốc và lệch khung
-        p = sp.Popen(["ffmpeg", "-v", "error", "-y", "-f", "rawvideo", "-pix_fmt", "rgba", "-s", f"{w}x{h}", "-r", str(fps), "-i", "-", "-c:v", "prores_ks", "-profile:v", "4444",
-                      "-pix_fmt", "yuva444p10le", str(ra)], stdin=sp.PIPE)
-        try:
-            for ten, n in dong:
-                with Image.open(t / ten) as im:
-                    khung = im.convert("RGBA").tobytes()
-                for _ in range(n):
-                    p.stdin.write(khung)
-            p.stdin.close()
-        except OSError:
-            pass
-        if p.wait():
-            sys.exit("LOI: ffmpeg khong ghi duoc lop phu de")
-    print(f"OK {o.out}: {len(ds)} dong. Dat tren track V cao nhat, start 0")
+    with open(plan, encoding="utf-8-sig", newline="") as h:
+        doc = csv.DictReader(h)
+        cot, hang = [c for c in doc.fieldnames or [] if c], [{k: v or "" for k, v in d.items() if isinstance(k, str) and not isinstance(v, list)} for d in doc]
+    cu = [d for d in hang if (d.get("chu") or "").startswith("@")]
+    hang = [d for d in hang if d not in cu]
+    w, h_ = map(int, o.size.split("x"))
+    kieu = o.kieu or (cu[0].get("kieu") if cu else "") or ("k:pd_tiktok" if h_ > w else "k:pd_gon")
+    cao = max([int(x[1:]) for d in hang for x in d["track"].upper().split("+") if re.fullmatch(r"V\d+", x)] or [1])
+    ten = os.path.relpath(srt_, plan.parent).replace(os.sep, "/")
+    hang.append({"track": o.track or (cu[0]["track"] if cu else f"V{cao + 1}"), "file": "anh/trong.png", "in": "0", "out": f"{ds[-1][1]:g}", "start": "0", "note": "Phụ đề", "chu": f"@{ten}",
+                 "kieu": kieu if re.search(r"(^| )pd:1( |$)", kieu) else f"{kieu} pd:1"})
+    cot += [c for c in ("track", "file", "in", "out", "start", "note", "chu", "kieu") if c not in cot]
+    ra = io.StringIO()
+    g = csv.DictWriter(ra, cot, restval="", lineterminator="\n")
+    g.writeheader()
+    g.writerows(hang)
+    ghi(plan, ra.getvalue())
+    print(f"OK {plan.name}: {len(ds)} cau tren {hang[-1]['track']}, kieu {hang[-1]['kieu']}")
 
 
 def main():
@@ -380,8 +338,7 @@ def main():
     lenh(nghe, "chep loi tung clip, co moc giay", ds)
     lenh(srt, "phu de theo plan, tu loi da nghe", ("plan", {}), ("out", {}), ("--track", dict(default="A1", help="track co loi noi")),
          ("--dai", dict(type=int, default=42, help="so chu toi da moi dong; video doc nen 28")))
-    lenh(gan, "phu de da soat thanh lop hinh trong suot", ("srt", {}), ("out", {}), ("--font", dict(required=True)), ("--size", dict(default="1920x1080")), ("--fps", dict(default="30")),
-         ("--sec", dict(type=float, required=True, help="do dai phim")), ("--px", dict(type=int)), ("--y", dict(type=float, help="0 tren, 1 duoi")))
+    lenh(gan, "dat phu de da soat vao plan", ("srt", {}), ("plan", {}), ("--kieu", dict(help="kieu chu, vi du 'k:pd_vang co:6'")), ("--track", dict(help="mac dinh la lop V tren cung")), ("--size", dict(default="1920x1080")))
     lenh(_nghe, "app tu goi", ("viec", {}))
     o = p.parse_args()
     o.f(o)

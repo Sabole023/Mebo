@@ -92,8 +92,17 @@ class KhoTang(unittest.TestCase):
         self.assertNotIn("## plan.csv", x)
         self.assertLess(len(x), len(self.ghep(["G3"], {"the_loai": "Vlog"})) / 2)
 
+    def test_chi_cho_mo_danh_sach_hieu_ung(self):
+        f = "Project/Docs/quy-trinh/quy-trinh/3b-hieu-ung-va-chu.md"
+        self.assertIn(f"mở `{f}`", self.ghep(["G3"], {"the_loai": "Vlog"}))
+        self.assertTrue((SKILL / f.removeprefix("Project/Docs/quy-trinh/")).is_file())  # đúng chỗ antigravity.chuan_bi chép tới
+        self.assertNotIn(f, self.ghep(["G4"], {"the_loai": "Vlog"}))
+        self.assertNotIn(f, self.ghep(["G3"], {"the_loai": "Vlog"}, nhac=True))
+
     def test_gon_hon_ban_du(self):
-        qt = {p.name[0]: len(p.read_text(encoding="utf-8")) for p in (SKILL / "quy-trinh").glob("*.md")}
+        qt = {}
+        for p in (SKILL / "quy-trinh").glob("*.md"):  # một bước có thể có hai file, như 3-dung và 3b
+            qt[p.name[0]] = qt.get(p.name[0], 0) + len(p.read_text(encoding="utf-8"))
         kt = {int(p.name[0]): len(p.read_text(encoding="utf-8")) for p in (SKILL / "kho-tang").glob("[0-9]*.md")}
         luat = len((SKILL / "SKILL.md").read_text(encoding="utf-8")) + len(QUY_UOC.read_text(encoding="utf-8"))
         for g, q in ((["G0", "G1"], "01"), (["G2"], "2"), (["G3"], "3"), (["G4"], "45"), (["G5"], "6")):
