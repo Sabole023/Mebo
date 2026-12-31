@@ -61,6 +61,10 @@ def dung_card(o, app):  # Cai dat cua Mebo: "ky" la nen bang CPU nhu cu
         except OSError: chon = "auto"
     return chon == "auto" and co_card()
 
+def nhin_ro(*ds):  # Mebo dang o "Chat luong cao nhat": bang hinh khung to hon, ton token hon
+    try: return (noi_app(*ds) / "che-do.txt").read_text("utf-8").strip() == "chat_luong"
+    except (OSError, TypeError): return False
+
 def don_kho(kho, dung, toi_da=10 * 10**9):  # bo doan lau khong dung nhat; doan vua dung trong mot gio co the dang duoc lenh khac doc
     ds = sorted(((p.stat(), p) for p in kho.iterdir() if p.suffix in (".mp4", ".mov", ".wav")), key=lambda x: x[0].st_mtime); tong = sum(a.st_size for a, _ in ds)
     for a, p in ds:
@@ -1117,7 +1121,7 @@ def export(o):  # plan.csv hoac master .mov tu Resolve -> ban cuoi dung loudness
 def match(o):  # bang khung giua moi shot tren V1 (da ap LUT) + so do, de tim shot lech mau
     import numpy as np
     from PIL import Image, ImageDraw
-    fps = rate(o.fps); V = load(o.plan, fps)["V1"]; H, C = 240, 8; xem = []
+    fps = rate(o.fps); V = load(o.plan, fps)["V1"]; H, C, T = 240, *((6, 30) if nhin_ro(o.plan) else (8, 10**6)); xem = []
     def grab(c):
         with tempfile.TemporaryDirectory() as t:
             use = c["lut"] and not o.raw
@@ -1125,12 +1129,14 @@ def match(o):  # bang khung giua moi shot tren V1 (da ap LUT) + so do, de tim sh
             ff("-ss", f"{float((c['a'] + c['n'] // 2) / fps):.3f}", "-i", c["p"].resolve(), "-frames:v", 1, "-vf", ("lut3d=a.cube," if use else "") + f"scale=-2:{H}", "a.png", cwd=t)
             xem.append(1); may("do mau", len(xem), len(V)); return Image.open(Path(t) / "a.png").convert("RGB")
     with ThreadPoolExecutor(4) as ex: A = list(ex.map(grab, V))
-    W = max(a.width for a in A); im = Image.new("RGB", (C * W, -(-len(A) // C) * (H + 30))); g = ImageDraw.Draw(im); S = []
+    W = max(a.width for a in A); trang = [Image.new("RGB", (C * W, -(-min(T, len(A) - i) // C) * (H + 30))) for i in range(0, len(A), T)]; S = []; ra = Path(o.out)
     for i, (a, c) in enumerate(zip(A, V)):
         f = np.asarray(a, "f4"); y = f @ np.array([.2126, .7152, .0722], "f4"); lo, p85, p97, hi = np.percentile(y, [2, 85, 97, 98]); z = f[(y >= p85) & (y <= p97)].mean(0)
-        S.append((float(y.mean()), float(z[0] - z[2]), float(lo), float(hi))); x, q = i % C * W, i // C * (H + 30); im.paste(a, (x, q + 30))
+        S.append((float(y.mean()), float(z[0] - z[2]), float(lo), float(hi))); im = trang[i // T]; g = ImageDraw.Draw(im); x, q = i % C * W, i % T // C * (H + 30); im.paste(a, (x, q + 30))
         g.text((x + 2, q + 2), f"{i + 1}  {float(c['at'] / fps):.1f}s\nY{y.mean():.0f} {lo:.0f}-{hi:.0f} RB{z[0] - z[2]:+.0f}", fill="yellow")
-    im.save(o.out, quality=88); print(f"{o.out}: {len(A)} shot. Y sang trung binh, khoang 2-98%, RB do tru xanh o vung sang (duong la am)")
+    ten = [ra.with_name(f"{ra.stem}-{k}{ra.suffix}") if k > 1 else ra for k in range(1, len(trang) + 1)]
+    for f, im in zip(ten, trang): im.save(f, quality=88)
+    print(f"{', '.join(map(str, ten))}: {len(A)} shot. Y sang trung binh, khoang 2-98%, RB do tru xanh o vung sang (duong la am)")
     if o.hero:  # so voi shot chuan: chan den, dinh trang truoc, mau sau
         h = S[o.hero - 1]
         for i in [int(k) for k in o.shots.split(",")] if o.shots else range(1, len(S) + 1):
@@ -1246,9 +1252,10 @@ def qc(o):
     total = len(D) + 1  # storyboard: dau, giua, cuoi moi shot, 2 shot mot hang, 12 shot mot trang
     pick = sorted({min(n, total - 1) for x, y in zip([0, *cuts], [*cuts, total]) for n in (x, (x + y) // 2, y - 1)}); base = Path(o.file).with_suffix("")
     for old in base.parent.glob(base.name + ".board*.jpg"): old.unlink()
+    cot, co = (9, "240:-2") if nhin_ro(o.file) and d["h"] > d["w"] else (6, "-2:240")  # phim doc: khung rong 135 thi AI de nhin nham
     for g in range(0, len(pick), 36):
         P = pick[g:g + 36]; sel = "+".join(f"eq(n,{n - P[0]})" for n in P)
-        ff("-ss", f"{max(0, (P[0] - .5) / fps):.4f}", "-i", o.file, "-vf", f"select='{sel}',scale=-2:240,tile=6x{(len(P) + 5) // 6}", "-frames:v", 1, "-fps_mode", "vfr", f"{base}.board{g // 36 + 1:02d}.jpg")
+        ff("-ss", f"{max(0, (P[0] - .5) / fps):.4f}", "-i", o.file, "-vf", f"select='{sel}',scale={co},tile={cot}x{-(-len(P) // cot)}", "-frames:v", 1, "-fps_mode", "vfr", f"{base}.board{g // 36 + 1:02d}.jpg")
     print("storyboard:", f"{base}.board01.jpg ... {(len(pick) + 35) // 36} trang")
     print(f"{d['w']}x{d['h']} {fps:.3f}fps {v['codec_name']} {v['pix_fmt']} {d['dur']:.2f}s {int(v.get('bit_rate', 0)) / 1e6:.1f}Mbps, {len(cuts)} cut")
     for x in bad: print("FAIL", x)

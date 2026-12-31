@@ -36,7 +36,7 @@ python Project/Docs/vedit.py qc final.mp4 --fps 30 --size 1920x1080 --lufs -14 -
 Mỗi dòng `FAIL` phải sửa và xuất lại. Mỗi dòng `XEM LAI` phải trích 8 khung liên tiếp quanh mốc đó ra xem. Title tĩnh và placeholder báo "đứng hình" là bình thường; `FAIL` frame lặp mà mọi mốc đều nằm trong thẻ tĩnh cũng vậy, nhưng phải đối chiếu từng mốc với plan. "Đổi đột ngột" hay gặp ở clip time-lapse hoặc clip bị tay che ống kính: nếu là một frame lạc, dời điểm vào/ra để tránh nó.
 
 Sau đó tự xem:
-- Các trang `.board01.jpg`...: khung đầu, giữa, cuối của từng shot, hai shot một hàng. Tìm frame thừa của shot khác, jump cut, nhảy màu, mặt bị cắt.
+- Các trang `.board01.jpg`...: khung đầu, giữa, cuối của từng shot, hai shot một hàng (phim dọc có thể ba shot một hàng). Tìm frame thừa của shot khác, jump cut, nhảy màu, mặt bị cắt.
 - Mỗi dissolve: trích khung đầu, giữa, cuối. Script không nhận ra dissolve là điểm cắt.
 - Mọi text: chính tả, dấu tiếng Việt, tên riêng, vùng an toàn.
 - **Có nhạc thì xuất thêm bản không nhạc** để người dùng gắn nhạc trong app đăng video: `python Project/Docs/nhac.py tach Project/Docs/plan.csv Project/Docs/plan_khong-nhac.csv`, rồi `export` plan đó thành `TenDuAn_1080p_v01_khong-nhac.mp4`. Chạy `python Project/Docs/nhac.py moc Project/Docs/plan.csv Export/Final/gan-nhac.txt`. Nhạc có bản quyền thì nhắc người dùng: đăng bản có nhạc có thể bị tắt tiếng hoặc gỡ.

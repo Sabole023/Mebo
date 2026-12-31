@@ -50,6 +50,36 @@ class Nhanh(unittest.TestCase):
     def so_khung(self, f):
         return int(subprocess.run(["ffprobe", "-v", "error", "-count_frames", "-select_streams", "v", "-show_entries", "stream=nb_read_frames", "-of", "csv=p=0", str(f)], capture_output=True, text=True).stdout.strip(",\n"))
 
+    def co(self, f):
+        from PIL import Image
+        with Image.open(f) as i:
+            return i.size
+
+    def test_bang_hinh_theo_che_do(self):
+        """Chất lượng cao nhất: khung phim dọc rộng từ 200 điểm ảnh để AI không nhìn nhầm. Tiết kiệm thì y như cũ."""
+        doc, ngang = self.g / "Export/doc.mp4", self.g / "Export/ngang.mp4"
+        doc.parent.mkdir()
+        ff("-f", "lavfi", "-i", "testsrc2=s=270x480:r=30:d=1", "-pix_fmt", "yuv420p", doc)
+        ff("-f", "lavfi", "-i", "testsrc2=s=480x270:r=30:d=1", "-pix_fmt", "yuv420p", ngang)
+        self.chay("qc", doc)
+        self.assertEqual(self.co(self.g / "Export/doc.board01.jpg"), (6 * 136, 240))
+        self.chay("match", self.plan, self.g / "Export/m.jpg", "--fps", 30)
+        self.assertEqual(self.co(self.g / "Export/m.jpg")[0], 8 * 426)
+        (self.app / "che-do.txt").write_text("chat_luong", encoding="utf-8")
+        self.chay("qc", doc), self.chay("qc", ngang)
+        self.assertEqual(self.co(self.g / "Export/doc.board01.jpg"), (9 * 240, 426))
+        self.assertEqual(self.co(self.g / "Export/ngang.board01.jpg"), (6 * 426, 240))
+        self.chay("match", self.plan, self.g / "Export/m.jpg", "--fps", 30)
+        self.assertEqual(self.co(self.g / "Export/m.jpg")[0], 6 * 426)
+
+    def test_bang_mau_dai_thi_chia_trang(self):
+        """Quá 30 cảnh mà dồn một ảnh thì hãng thu nhỏ lại, nhìn không ra."""
+        (self.app / "che-do.txt").write_text("chat_luong", encoding="utf-8")
+        self.ghi("V1,../../Video raw/c1.mp4,0,0.2,,,,,,\n" * 31)
+        ra = self.chay("match", self.plan, self.g / "m.jpg", "--fps", 30)
+        self.assertEqual((self.co(self.g / "m.jpg"), self.co(self.g / "m-2.jpg")), ((6 * 426, 5 * 270), (6 * 426, 270)))
+        self.assertIn("m-2.jpg", ra)
+
     def test_chi_lam_lai_doan_doi(self):
         self.assertEqual(self.xem(), (4, 0))  # ba cảnh và một mối nối
         self.assertEqual(self.xem("y.mp4"), (0, 4))
