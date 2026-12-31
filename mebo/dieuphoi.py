@@ -15,7 +15,7 @@ from pathlib import Path
 from typing import Callable
 
 from . import brief as B
-from . import bandung, bo_may, canh, canhphim, claude_code, ghichu, kho, khotang, kichban, locgiong, luu, macanh, nhac, nhom, phanloai, phong, phude, soat, source, tiendo, token_dem, trangthai
+from . import bandung, bo_may, canh, canhphim, claude_code, ghichu, hanmuc, kho, khotang, kichban, locgiong, luu, macanh, nhac, nhom, phanloai, phong, phude, soat, source, tiendo, token_dem, trangthai
 from .tep import doc_json, ghi_chu, ghi_json
 from .trangthai import APP, GIAI_DOAN
 
@@ -57,7 +57,7 @@ def ma_kq(t: dict) -> str:
 
 
 class DieuPhoi:
-    def __init__(self, cd: dict, khi_doi: Callable[[], None], tao_lenh=None, lich_su: Path | None = None):
+    def __init__(self, cd: dict, khi_doi: Callable[[], None], tao_lenh=None, lich_su: Path | None = None, so_han: Path | None = None):
         self.cd, self._khi_doi, self.bm = cd, khi_doi, bo_may.chon(cd)
         self._tao_lenh, self._gia = tao_lenh or self.bm.lenh, tao_lenh is not None
         self._khoa = threading.Lock()
@@ -66,6 +66,7 @@ class DieuPhoi:
         self._td, self._ls, self._quet = None, tiendo.LichSu(lich_su), {}
         self._khoa_hs, self._khoa_quet, self._khoa_tin = threading.RLock(), threading.Lock(), threading.RLock()
         self._giu_cho = False
+        self._sh, self._tu_tiep = hanmuc.SoHan(so_han), False  # _tu_tiep: app tự mở lượt sau, không phải người dùng bấm Chạy tiếp
         self._dang_nhan = None  # tin nhắn AI đang trả lời
         self._luong_han = None
         self._huy_soat, self._dang_tat = threading.Event(), False
@@ -268,11 +269,57 @@ class DieuPhoi:
             self.xem_han()
         return k
 
+    # --- Báo trước tốn bao nhiêu ---
+    def _khoa_han(self, cac: list[str]) -> str:
+        return hanmuc.khoa(bo_may.ma(self.cd), self.bm.goi(self.cd), self.cd.get("che_do") or "tiet_kiem", cac)
+
+    def _mo_do_han(self, du_an: Path, t: dict, cac: list[str], clip: int) -> dict | None:
+        """Ghi mốc đầu để lúc tới cổng biết bước này tốn bao nhiêu. Sửa theo ghi chú thì việc nào cũng khác nên không đo."""
+        if cu := t["do_han"]:
+            return cu if self._tu_tiep else {**cu, "ngat": True}  # nghỉ giữa chừng: hạn mức có thể đã dùng vào việc khác
+        if t["viec"].get("sua") or t["viec"].get("ghi_chu") or t["viec"].get("da_gui"):
+            return None
+        return {"khoa": self._khoa_han(cac), "clip": clip, "usd": token_dem.bang(du_an)["tong"]["usd"], "dau": hanmuc.con_hieu_luc(self.han_muc) if self._hoi_han else {}}
+
+    def _chot_han(self, du_an: Path, t: dict) -> dict:
+        d = t["do_han"]
+        if not d or t["trang_thai"] not in ("cho_duyet", "xong"):
+            return t
+
+        def ghi():
+            try:
+                sau = (self._hoi_han() if self._hoi_han else self.han_muc) or {}
+                self._sh.ghi(d["khoa"], d["clip"], {} if d.get("ngat") else d["dau"], sau, token_dem.bang(du_an)["tong"]["usd"] - d["usd"])
+            except Exception:  # không đo được thì chỉ mất con số
+                traceback.print_exc()
+        if self._hoi_han:  # hỏi hãng mất vài giây, không bắt người dùng chờ
+            threading.Thread(target=ghi, daemon=True).start()
+        else:
+            ghi()
+        return {**t, "do_han": None}
+
+    def uoc(self, du_an: Path, t: dict) -> dict | None:
+        """Việc sắp làm từng tốn bao nhiêu: đang chờ duyệt thì tính bước sau, còn lại tính bước đang dở. None: không có bước nào nữa."""
+        t = dict(t)
+        if t["trang_thai"] == "cho_duyet" and t["nhac"] not in ("goi_y", "nghe"):
+            if t["giai_doan"] == "G5":
+                return None
+            t["giai_doan"] = GIAI_DOAN[GIAI_DOAN.index(t["giai_doan"]) + 1]
+            if t["nhac"] is None and self._dich(t["giai_doan"], t["muc_duyet"]) == "G3":
+                t["nhac"] = "da_chon" if self.brief(du_an).get("nhac") == "khong" else "goi_y"
+        elif t["trang_thai"] == "cho_duyet":
+            t["nhac"] = "nghe" if t["nhac"] == "goi_y" else "da_chon"
+        elif t["trang_thai"] not in ("nhap", "moi", "tam_dung", "loi"):
+            return None
+        cac = self._cac_buoc(t)[2]
+        clip = len(source.cua_du_an(du_an, self.brief(du_an).get("source") or []))
+        return {"cac": [x for x in cac if x not in tiendo.SOAT], "goi": self.bm.goi(self.cd), "so": self._sh.doan(self._khoa_han(cac), clip)}
+
     def _co_lai(self) -> str:
         het = max(self.han_muc.values(), key=lambda x: x.get("utilization") or 0, default={})
         try:
-            luc = datetime.fromisoformat(het["resets_at"]).astimezone()
-        except (KeyError, TypeError, ValueError):
+            luc = datetime.fromtimestamp(hanmuc.luc_nap(het)).astimezone()
+        except (TypeError, ValueError, OSError):
             return ""
         return f" Có lại lúc {luc:%H:%M} ngày {luc.day}/{luc.month}."
 
@@ -686,7 +733,7 @@ class DieuPhoi:
             nhan += loc
         if (tay := bandung.loi_nhan(du_an)).strip() not in nhan:
             nhan += tay
-        t["soat"], t["bao_sau"] = None, ""
+        t["soat"], t["bao_sau"], t["do_han"] = None, "", None
         self._mo(du_an, {**t, "viec": {"nhan": nhan, "ghi_chu": list(ghi_chu_ids), "duyet_cuoi": duyet_cuoi, "sua": sua, **({"doi_canh": True} if doi_canh else {})}}, nhan)
 
     def tien_do(self, du_an: Path) -> dict | None:
@@ -735,6 +782,7 @@ class DieuPhoi:
             t = {**t, "trang_thai": "dang_chay", "luot_bat_dau": time.time(), "thong_bao": ""}
             if cau_hoi is None:
                 den, co, cac = self._cac_buoc(t, bool(t["viec"].get("sua")))
+                t["do_han"] = self._mo_do_han(du_an, t, cac, len(truoc))
                 t["viec"] = {"tu": t["luot_bat_dau"], "den": den, "soat": co, "cac": cac, **t["viec"]}  # chạy tiếp sau khi ngắt thì vẫn tính từ lúc giao việc
             trangthai.ghi(du_an, t)
             self._td = self._dem_tien_do(du_an, t, t["viec"]["tu"], t["viec"]["cac"], "sua" if t["viec"].get("sua_soat") else "") if cau_hoi is None else None
@@ -765,6 +813,8 @@ class DieuPhoi:
 
         def su_kien(d):
             dem.nhan(d)
+            if cau_hoi is None and d.get("type") == "rate_limit_event" and t["do_han"] and not t["do_han"]["dau"]:
+                t["do_han"]["dau"] = (d.get("rate_limit_info") or {}).get("unifiedWindows") or {}
             if self._td:
                 self._td.su_kien(d)
             if cau_hoi is None and not t["viec"].get("da_gui") and d.get("session_id") and d.get("type") != "result":
@@ -844,6 +894,8 @@ class DieuPhoi:
                 t = {**t, "trang_thai": "loi", "thong_bao": f"App gặp lỗi khi đọc kết quả: {e}"}
             dung_nhip(not tiep and t["trang_thai"] in ("cho_duyet", "xong") or t["giai_doan"] > viec.get("den", "G5"))
             t["thong_bao"] = t["thong_bao"].replace(claude_code.TEN, self.bm.TEN).replace(claude_code.GOI, self.bm.GOI)
+            if cau_hoi is None and not tiep:
+                t = self._chot_han(du_an, t)
             trangthai.ghi(du_an, {**t, "truoc": None})
         finally:
             dung_nhip()
@@ -854,10 +906,13 @@ class DieuPhoi:
             self.dang_chay = self._luot = self._td = self._dang_nhan = None
             khoa.__exit__()
             if tiep and not self._dang_tat:
+                self._tu_tiep = True
                 try:
                     return self.chay(du_an)  # tin nhắn đang chờ thì vẫn chờ
                 except Exception:  # dự án đang ở trạng thái tạm dừng, người dùng bấm Chạy tiếp được
                     traceback.print_exc()
+                finally:
+                    self._tu_tiep = False
             elif not hong and not self._giu_cho and t["trang_thai"] in ("cho_duyet", "xong") and (cho := self.tin_cho(du_an)):
                 try:
                     self._gui_tin(du_an, [x["chu"] for x in cho])
@@ -958,6 +1013,8 @@ class DieuPhoi:
                     t["thong_bao"], t["bao_sau"] = t["thong_bao"] or t["bao_sau"], ""
             dung_nhip(t["soat"]["buoc"] == "xong", ("sua",) if t["soat"]["buoc"] == "xong" else ())
             t["thong_bao"] = t["thong_bao"].replace(claude_code.TEN, self.bm.TEN).replace(claude_code.GOI, self.bm.GOI)
+            if not tiep:
+                t = self._chot_han(du_an, t)
             trangthai.ghi(du_an, t)
         finally:
             dung_nhip()

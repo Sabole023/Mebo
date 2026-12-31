@@ -99,7 +99,7 @@ class Api:
             caidat.ghi(self._f, self.cd)
 
     def _noi_dp(self) -> None:
-        self.dp = dieuphoi.DieuPhoi(self.cd, self._doi, self._tao_lenh, self._lich_su)
+        self.dp = dieuphoi.DieuPhoi(self.cd, self._doi, self._tao_lenh, self._lich_su, self._f.with_name("han-muc.json"))
         self.dp.kho_rieng = self._f.with_name("cua-toi")
         self.hu = self.dp.hieu_ung = hocfx.Kho(self.dp, self._f.with_name("hieu-ung-rieng.json"), self._tao_lenh)
         self.dp.cong_cu = self.bs.cong_cu
@@ -873,10 +873,10 @@ class Api:
 
     def luu_cai_dat(self, cd: dict):
         self._ranh()
-        moi = {**self.cd, **{k: str(v).strip() for k, v in cd.items() if k in caidat.MAC_DINH and k not in ("ngoai", "bo_cuc", "kho", "phim", "muc_xem")}}
+        moi = {**self.cd, **{k: str(v).strip() for k, v in cd.items() if k in caidat.MAC_DINH and k not in ("ngoai", "bo_cuc", "kho", "phim", "muc_xem", "goi_gemini", "da_thiet_lap")}}
         if moi["bo_may"] not in bo_may.BO_MAY:
             raise LoiApi("AI này chưa được hỗ trợ")
-        if moi["che_do"] not in ("tiet_kiem", "chat_luong"):
+        if moi["che_do"] not in caidat.CHE_DO:
             raise LoiApi("Chế độ chạy không hợp lệ")
         if moi["ban_cuoi"] not in ("nhanh", "ky"):
             raise LoiApi("Cách nén bản cuối không hợp lệ")

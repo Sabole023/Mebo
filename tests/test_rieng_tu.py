@@ -29,7 +29,7 @@ class RiengTu(unittest.TestCase):
         self.assertEqual(set(mo.call_args.kwargs), {"timeout"})
 
     def test_cap_nhat_khong_dung_toi_file_rieng(self):
-        self.assertLessEqual({"caidat.json", "nhap.json", "ban-da-xem.txt", "thoi-gian.json", "ho-so-nguoi-dung.md", "NHAT-KY.md"}, capnhat.RIENG)
+        self.assertLessEqual({"caidat.json", "nhap.json", "ban-da-xem.txt", "thoi-gian.json", "han-muc.json", "ho-so-nguoi-dung.md", "NHAT-KY.md"}, capnhat.RIENG)
 
 
 if __name__ == "__main__":

@@ -96,6 +96,43 @@ class Vong(unittest.TestCase):
         self.dp.cho()
         self.assertEqual([(x["model"], x.get("effort")) for x in self.nhan()], [("opus", "high"), ("opus", "high"), ("sonnet", None)])
 
+    def so(self):
+        return self.dp._sh._d
+
+    def test_ghi_han_muc_khi_toi_cong(self):
+        self.chay()
+        (k, v), = self.so().items()
+        self.assertTrue(k.startswith("claude|") and k.endswith("|tiet_kiem|G0"), k)
+        self.assertIsNone(trangthai.doc(self.da)["do_han"])
+        self.dp.tra_loi(self.da, {}, "sửa", duyet=False)  # làm lại theo ý người dùng thì không tính vào số đo
+        self.dp.cho()
+        self.assertEqual(self.so(), {k: v})
+
+    def test_ngat_giua_chung_thi_khong_lay_phan_tram(self):
+        with mock.patch.object(self.dp._sh, "ghi") as ghi:
+            self.gia("ngu_sau_tin")
+            self.dp.chay(self.da)
+            self.doi(lambda: trangthai.doc(self.da)["session_id"] == "phien-1")
+            self.dp.tam_dung(self.da)
+            self.dp.cho()
+            ghi.assert_not_called()
+            self.gia("ok")
+            self.chay()
+            self.assertEqual(ghi.call_args.args[2], {})
+
+    def test_uoc_buoc_sap_lam(self):
+        self.dp.cd["muc_duyet"] = 6
+        with mock.patch.object(self.dp._sh, "doan", side_effect=lambda k, c: (k, c)):
+            t = trangthai.doc(self.da)
+            self.assertEqual(self.dp.uoc(self.da, t)["cac"], ["G0"])
+            t = self.chay()
+            u = self.dp.uoc(self.da, t)
+            self.assertEqual((u["cac"], u["so"][1]), (["G1"], 1))
+            self.assertEqual(self.dp.uoc(self.da, {**t, "giai_doan": "G2", "muc_duyet": 3})["cac"], ["goi_y"])
+            self.assertEqual(self.dp.uoc(self.da, {**t, "giai_doan": "G3", "nhac": "nghe"})["cac"], ["G3"])
+            self.assertIsNone(self.dp.uoc(self.da, {**t, "giai_doan": "G5"}))
+            self.assertIsNone(self.dp.uoc(self.da, {**t, "trang_thai": "dang_chay"}))
+
     def test_bao_khi_hang_doi_model(self):
         self.gia("doi_model")
         self.assertIn("từ Sonnet sang Haiku", self.chay()["thong_bao"])

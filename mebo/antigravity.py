@@ -79,7 +79,7 @@ def _chon_model(cd: dict, nang: bool) -> str | None:
 
 
 def model(cd: dict, tu: str, den: str) -> str | None:
-    return _chon_model(cd, any(tu <= g <= den for g in NANG) or cd.get("che_do") == "chat_luong")
+    return _chon_model(cd, any(tu <= g <= den for g in NANG) and cd.get("che_do") != "nhe" or cd.get("che_do") == "chat_luong")
 
 
 def doc_han(d) -> dict:
@@ -97,6 +97,11 @@ def doc_han(d) -> dict:
     except (KeyError, TypeError, ValueError, AttributeError):
         return {}
     return ra
+
+
+def goi(cd: dict) -> str:
+    """Google không cho biết gói, nên người dùng tự chọn ở màn thiết lập."""
+    return cd.get("goi_gemini") or ""
 
 
 def han_muc(cd: dict) -> dict:

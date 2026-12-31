@@ -62,6 +62,8 @@ def kho_hop_le(d) -> dict | None:
     return ra
 
 
+CHE_DO = ("nhe", "tiet_kiem", "chat_luong")
+GOI_GEMINI = ("", "mien_phi", "pro", "ultra")
 MUC_XEM = ("tu_dong", "nhe", "vua", "net")
 
 
@@ -85,7 +87,9 @@ MAC_DINH = {
     "agy": "",
     "agy_nhe": "",
     "agy_nang": "",
-    "che_do": "tiet_kiem",  # hoặc chat_luong
+    "che_do": "tiet_kiem",  # Cân bằng; hoặc nhe, chat_luong
+    "goi_gemini": "",  # mien_phi, pro, ultra; để trống là không rõ
+    "da_thiet_lap": False,  # đã trả lời màn thiết lập lần đầu
     "bo_cuc": "rap_phim",  # hoặc ban_dung: cách bày màn xem phim
     "ban_cuoi": "nhanh",  # nén bản cuối bằng card NVIDIA nếu có; ky: bằng CPU, chậm hơn, hình nhỉnh hơn một chút
     "kho": KHO,  # cách xem tab Phân loại
@@ -110,6 +114,8 @@ def doc(path: Path) -> dict:
     d["phim"] = phim_hop_le(d["phim"]) or MAC_DINH["phim"]
     if d["muc_xem"] not in MUC_XEM:
         d["muc_xem"] = "tu_dong"
+    if d["goi_gemini"] not in GOI_GEMINI:
+        d["goi_gemini"] = ""
     if d["bo_cuc"] not in BO_CUC:
         d["bo_cuc"] = MAC_DINH["bo_cuc"]
     if not d["goc"] or not d["thu_vien"]:

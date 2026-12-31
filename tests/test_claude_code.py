@@ -53,6 +53,16 @@ class Lenh(unittest.TestCase):
         self.assertEqual([cc.model({"che_do": "tiet_kiem"}, a, b) for a, b in (("G0", "G1"), ("G2", "G3"), ("G4", "G5"))],
                          ["sonnet", "opus", "opus"])
 
+    def test_muc_nhe(self):
+        cd = {"che_do": "nhe"}
+        self.assertEqual({cc.model(cd, x, y) for x in ("G0", "G3", "G4") for y in ("G4", "G5")}, {"sonnet"})
+        self.assertEqual((cc.model_nhe(cd), cc.muc(cd), cc.moi_truong(cd)), ("haiku", None, {}))
+
+    def test_ten_goi_bo_het_phan_rieng_tu(self):
+        d = lambda **k: cc._doc_goi(json.dumps({"loggedIn": True, "authMethod": "claude.ai", "email": "a@b.c", "orgName": "X", **k}).encode())
+        self.assertEqual((d(subscriptionType="pro"), d(subscriptionType="Max"), d(authMethod="api_key"), d()), ("pro", "max", "api", ""))
+        self.assertEqual((d(loggedIn=False, subscriptionType="pro"), d(subscriptionType="a@b.c"), cc._doc_goi(b"hong"), cc._doc_goi(b"[]")), ("", "", "", ""))
+
     def test_muc_suy_nghi(self):
         """Tiết kiệm chạy y như cũ; chất lượng nghĩ kỹ hơn; bản Claude Code cũ chưa có lựa chọn này thì chạy như thường."""
         cl, tk = {**CD, "che_do": "chat_luong"}, {**CD, "che_do": "tiet_kiem"}

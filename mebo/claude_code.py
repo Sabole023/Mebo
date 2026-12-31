@@ -1,9 +1,11 @@
 """Gọi Claude Code chạy ngầm. Phần duy nhất biết cách gọi Claude."""
 import json
 import os
+import re
 import shutil
 import subprocess
 import threading
+import time
 from collections import deque
 from dataclasses import dataclass, field
 from pathlib import Path
@@ -62,7 +64,7 @@ def _co_luat_rieng() -> bool:
 
 def model(cd: dict, tu: str, den: str) -> str:
     """Model cho một lượt làm từ giai đoạn `tu` đến hết `den`, chọn theo phần nặng nhất."""
-    nang = any(tu <= g <= den for g in NANG)
+    nang = any(tu <= g <= den for g in NANG) and cd.get("che_do") != "nhe"
     return "opus" if nang or cd.get("che_do") == "chat_luong" else "sonnet"
 
 
@@ -166,6 +168,31 @@ def tim(cd: dict) -> dict:
     return {"co": p if chay_duoc(p) else None, "app": False, "noi": [str(Path.home() / ".local/bin/claude.exe"), "PATH của Windows"]}
 
 
+_nho_goi: dict[str, tuple[float, str]] = {}
+
+
+def _doc_goi(ra: bytes) -> str:
+    """Chỉ lấy tên gói; email và tên tổ chức nằm cùng chỗ nhưng bỏ hết. API key thì trả "api"."""
+    try:
+        d = json.loads(ra.decode("utf-8", "replace"))
+        if not d.get("loggedIn"):
+            return ""
+        g = str(d.get("subscriptionType") or "").lower()
+        return g if re.fullmatch(r"[a-z_]{2,20}", g) else "" if d.get("authMethod") == "claude.ai" else "api"
+    except (ValueError, AttributeError):
+        return ""
+
+
+def goi(cd: dict) -> str:
+    """Tên gói đã biết từ lần kiểm đăng nhập gần nhất, không hỏi lại nên trả lời ngay."""
+    return _nho_goi.get(duong_claude(cd) or "", (0, ""))[1]
+
+
+def hoi_goi(cd: dict) -> str:
+    kiem(cd)
+    return goi(cd)
+
+
 def kiem(cd: dict) -> list[dict]:
     c = duong_claude(cd)
     p = shutil.which(c) if c else None
@@ -178,6 +205,7 @@ def kiem(cd: dict) -> list[dict]:
         except (OSError, subprocess.TimeoutExpired):
             ra = b""
         co = b'"loggedIn": true' in ra or b'"loggedIn":true' in ra
+        _nho_goi[c] = (time.time(), _doc_goi(ra))
         kq.append({"ten": "Đăng nhập Claude", "dat": co, "viec": "dang_nhap", "chi_tiet": "Đã sẵn sàng" if co else "Chưa có. Đặt biến môi trường ANTHROPIC_API_KEY, hoặc mở claude trong terminal rồi làm theo hướng dẫn"})
     return kq
 
