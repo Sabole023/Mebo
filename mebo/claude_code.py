@@ -66,7 +66,32 @@ def model(cd: dict, tu: str, den: str) -> str:
     return "opus" if nang or cd.get("che_do") == "chat_luong" else "sonnet"
 
 
-def lenh(cd: dict, session_id: str | None, quy_uoc: Path, model: str | None = None) -> list[str]:
+_nho_muc: dict[tuple, bool] = {}
+
+
+def co_muc(cd: dict) -> bool:
+    """Claude Code trên máy đã có lựa chọn mức suy nghĩ chưa. Hỏi `--help` nên không tốn hạn mức; mỗi bản chỉ hỏi một lần."""
+    try:
+        p = shutil.which(duong_claude(cd) or "")
+        khoa = (p, Path(p).stat().st_mtime_ns) if p else None
+        if khoa and khoa not in _nho_muc:
+            _nho_muc[khoa] = b"--effort" in subprocess.run([p, "--help"], capture_output=True, timeout=30, stdin=subprocess.DEVNULL, creationflags=_AN).stdout
+        return bool(khoa and _nho_muc[khoa])
+    except (OSError, subprocess.TimeoutExpired):
+        return False
+
+
+def muc(cd: dict) -> str | None:
+    """Mức suy nghĩ. None là để mặc định của Claude Code, như chế độ tiết kiệm vẫn chạy."""
+    return "high" if cd.get("che_do") == "chat_luong" and co_muc(cd) else None
+
+
+def moi_truong(cd: dict) -> dict:
+    """Chất lượng cao nhất: tài khoản không dùng được Opus thì dừng và báo, không tự xuống model yếu hơn."""
+    return {"CLAUDE_CODE_DISABLE_MODEL_ACCESS_FALLBACK": "1"} if cd.get("che_do") == "chat_luong" else {}
+
+
+def lenh(cd: dict, session_id: str | None, quy_uoc: Path, model: str | None = None, muc: str | None = None) -> list[str]:
     l = [duong_claude(cd) or "claude", "-p", "--output-format", "stream-json", "--verbose",
          "--permission-mode", "dontAsk", "--strict-mcp-config", "--tools", CONG_CU,
          "--append-system-prompt-file", str(quy_uoc), "--add-dir", str(cd["skill"])]
@@ -77,18 +102,32 @@ def lenh(cd: dict, session_id: str | None, quy_uoc: Path, model: str | None = No
     for p in _plugin():
         l += ["--plugin-dir", p]
     l += ["--allowedTools", ",".join(QUYEN)]
-    return l + (["--model", model] if model else []) + (["--resume", session_id] if session_id else [])
+    return l + (["--model", model] if model else []) + (["--effort", muc] if muc else []) + (["--resume", session_id] if session_id else [])
 
 
 def model_nhe(cd: dict) -> str:
-    return "haiku"
+    return "sonnet" if cd.get("che_do") == "chat_luong" else "haiku"
 
 
 def lenh_nhe(cd: dict) -> list[str]:
-    """Bước đọc nhanh: chỉ được đọc trong folder dự án, không có công cụ ghi file hay chạy lệnh."""
+    """Bước đọc nhanh."""
+    return _chi_doc("Bạn giúp chuẩn bị dựng video. Chỉ đọc những file được chỉ ra, rồi trả lời đúng mẫu được yêu cầu.", model_nhe(cd), muc(cd) and "medium", cd)
+
+
+def model_soat(cd: dict) -> str:
+    return "opus"
+
+
+def lenh_soat(cd: dict) -> list[str]:
+    """Soát phim: một phiên mới, không biết gì về người đã dựng."""
+    return _chi_doc("Bạn là người soát phim độc lập. Chỉ đọc những file được chỉ ra, rồi trả lời đúng mẫu được yêu cầu.", model_soat(cd), muc(cd), cd)
+
+
+def _chi_doc(vai: str, model: str, muc: str | None, cd: dict) -> list[str]:
+    """Chỉ được đọc trong folder đang mở, không có công cụ ghi file hay chạy lệnh."""
     l = [duong_claude(cd) or "claude", "-p", "--output-format", "stream-json", "--verbose", "--permission-mode", "dontAsk", "--strict-mcp-config",
-         "--tools", "Read", "--allowedTools", "Read(./**)", "--system-prompt", "Bạn giúp chuẩn bị dựng video. Chỉ đọc những file được chỉ ra, rồi trả lời đúng mẫu được yêu cầu.",
-         "--model", model_nhe(cd)]
+         "--tools", "Read", "--allowedTools", "Read(./**)", "--system-prompt", vai,
+         "--model", model, *(["--effort", muc] if muc else [])]
     return l if _co_luat_rieng() else l + ["--setting-sources", "project"]
 
 
@@ -131,6 +170,8 @@ def kiem(cd: dict) -> list[dict]:
     c = duong_claude(cd)
     p = shutil.which(c) if c else None
     kq = [{"ten": TEN, "dat": bool(p), "viec": "tai", "link": TAI, "lenh": LENH_CAI, "chi_tiet": p or "Chưa cài. Xem code.claude.com/docs"}]
+    if p and cd.get("che_do") == "chat_luong" and not co_muc(cd):
+        kq[0]["chi_tiet"] += ". Bản này đã cũ nên AI chưa nghĩ kỹ hơn được. Gõ claude update trong PowerShell để cập nhật"
     if p:
         try:
             ra = subprocess.run([p, "auth", "status"], capture_output=True, timeout=30, creationflags=_AN).stdout
@@ -155,7 +196,8 @@ class Luot:
     """Một lượt chạy. Lời nhắn đi qua stdin nên dấu, ngoặc và xuống dòng còn nguyên."""
 
     def __init__(self, lenh: list[str], du_an: Path, loi_nhan: str, khi_co_su_kien: Callable[[dict], None],
-                 vao=vao, dich=dich):
+                 vao=vao, dich=dich, moi_truong: dict | None = None):
+        self._moi_truong = {**os.environ, **moi_truong} if moi_truong else None
         self._lenh, self._du_an, self._nhan, self._bao = lenh, du_an, loi_nhan, khi_co_su_kien
         self._vao, self._dich = vao, dich()
         self._p, self._bi_dung, self._loi_mo = None, False, ""
@@ -165,7 +207,7 @@ class Luot:
 
     def bat_dau(self) -> None:
         try:
-            self._p = subprocess.Popen(self._lenh, cwd=self._du_an, stdin=subprocess.PIPE, stdout=subprocess.PIPE,
+            self._p = subprocess.Popen(self._lenh, cwd=self._du_an, env=self._moi_truong, stdin=subprocess.PIPE, stdout=subprocess.PIPE,
                                        stderr=subprocess.PIPE, creationflags=_AN)
             self._nhom = nhom.ganh(self._p)
         except OSError as e:

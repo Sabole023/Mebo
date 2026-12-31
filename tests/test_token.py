@@ -37,6 +37,19 @@ class Dem(unittest.TestCase):
         self.assertEqual(d.tong()["ra"], 0)
 
 
+    def test_hang_tu_doi_model(self):
+        d = td.Dem()
+        d.model = "opus"
+        d.nhan({"type": "assistant", "message": {"id": "a", "model": "claude-opus-5-6"}})
+        d.nhan({"type": "assistant", "message": {"id": "b", "model": "<synthetic>"}})
+        d.nhan({"type": "assistant", "parent_tool_use_id": "t1", "message": {"id": "c", "model": "claude-haiku-5-5"}})
+        self.assertIsNone(d.doi_model())
+        d.nhan({"type": "assistant", "message": {"id": "d", "model": "claude-sonnet-5-6"}})
+        self.assertEqual(d.doi_model(), "claude-sonnet-5-6")
+        d.model = None  # để hãng tự chọn thì không có gì để so
+        self.assertIsNone(d.doi_model())
+
+
 class Bang(unittest.TestCase):
     def setUp(self):
         self.da = Path(self.enterContext(tempfile.TemporaryDirectory()))

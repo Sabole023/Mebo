@@ -13,15 +13,21 @@ class Dem:
     """Nhận mọi sự kiện của một lượt. Lượt bị ngắt không có số tổng nên cộng từ từng tin."""
 
     def __init__(self):
-        self._tin, self._cuoi = {}, None
+        self._tin, self._cuoi, self.model, self._da_dung = {}, None, None, []
 
     def nhan(self, d: dict) -> None:
         if d.get("type") == "assistant":
             m = d.get("message") or {}
+            if isinstance(m.get("model"), str) and not d.get("parent_tool_use_id") and not m["model"].startswith("<"):
+                self._da_dung.append(m["model"])
             if m.get("id") and isinstance(m.get("usage"), dict):
                 self._tin[m["id"]] = m["usage"]
         elif d.get("type") == "result":
             self._cuoi = d
+
+    def doi_model(self) -> str | None:
+        """Model khác loại đã giao mà hãng tự chuyển sang, để báo cho người dùng."""
+        return next((m for m in self._da_dung if self.model and self.model not in m), None)
 
     def ngu_canh(self) -> int:
         """Hội thoại dài bao nhiêu token ở lần gọi cuối: nối lại phiên sau khi hết cache là nạp lại chừng đó."""

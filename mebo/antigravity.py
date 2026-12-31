@@ -131,15 +131,26 @@ def lenh(cd: dict, phien: str | None, quy_uoc: Path, model: str | None = None) -
 
 
 def model_nhe(cd: dict) -> str | None:
-    return _chon_model(cd, False)
+    return _chon_model(cd, cd.get("che_do") == "chat_luong")
+
+
+def model_soat(cd: dict) -> str | None:
+    return _chon_model(cd, True)
 
 
 DAU_NHE = "Trả lời ngay, không lập kế hoạch, không ghi file, không chạy lệnh.\n"
 
 
 def lenh_nhe(cd: dict) -> list[str]:
+    return _chi_doc(cd, model_nhe(cd))
+
+
+def lenh_soat(cd: dict) -> list[str]:
+    return _chi_doc(cd, model_soat(cd))
+
+
+def _chi_doc(cd: dict, m: str | None) -> list[str]:
     """plan: chỉ đọc, không ghi file."""
-    m = model_nhe(cd)
     return [duong(cd) or "agy", "--mode", "plan", "--input-format", "stream-json", "--output-format", "stream-json"] + (["--model", m] if m else [])
 
 

@@ -112,6 +112,10 @@ class Lenh(unittest.TestCase):
             self.assertEqual((m("G0", "G1"), m("G2", "G3"), m("G4", "G4"), m("G5", "G5")), ("gemini-helium-medium", "gemini-helium-high", "gemini-helium-high", "gemini-helium-medium"))
             self.assertEqual(m("G1", "G1", che_do="chat_luong"), "gemini-helium-high")
             self.assertEqual((m("G1", "G1", agy_nhe="cua-toi"), agy.model_nhe({"agy": "x"})), ("cua-toi", "gemini-helium-medium"))
+            cl = {"agy": "x", "che_do": "chat_luong"}
+            self.assertEqual(agy.model_nhe(cl), "gemini-helium-high")
+            l = agy.lenh_soat(cl)
+            self.assertEqual((l[l.index("--mode") + 1], l[l.index("--model") + 1]), ("plan", "gemini-helium-high"))
         with mock.patch.object(agy, "cac_model", return_value=["ten-moi"]):
             self.assertIsNone(agy.model({"agy": "x"}, "G3", "G3"))  # không có thì để agy tự chọn
 

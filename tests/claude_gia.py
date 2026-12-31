@@ -13,7 +13,7 @@ nhan = sys.stdin.buffer.read().decode("utf-8")
 a = sys.argv[1:]
 ss = a[a.index("--resume") + 1] if "--resume" in a else "phien-1"
 with open("nhan.jsonl", "a", encoding="utf-8") as f:
-    f.write(json.dumps({"nhan": nhan, "phien": ss, "resume": "--resume" in a}, ensure_ascii=False) + "\n")
+    f.write(json.dumps({"nhan": nhan, "phien": ss, "resume": "--resume" in a, **{k: a[a.index("--" + k) + 1] for k in ("model", "effort") if "--" + k in a}}, ensure_ascii=False) + "\n")
 
 
 def ra(**d):
@@ -36,6 +36,8 @@ ra(type="system", subtype="init")
 if gia == "ngu_sau_tin":
     ra(type="assistant", message={"id": "m0", "usage": {"cache_creation_input_tokens": 60952, "output_tokens": 9}, "content": []})
     time.sleep(60)
+if gia == "doi_model":
+    ra(type="assistant", message={"id": "m9", "model": "claude-haiku-5-5", "content": []})
 if gia == "rac":
     print("dong nay khong phai json", flush=True)
 if gia == "het_han_muc":

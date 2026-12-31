@@ -9,5 +9,10 @@ def chon(cd: dict):
     return BO_MAY.get(cd.get("bo_may"), claude_code)
 
 
+def moi_truong(cd: dict) -> dict:
+    """Biến môi trường riêng cho lần chạy này, nếu hãng cần."""
+    return getattr(chon(cd), "moi_truong", lambda cd: {})(cd)
+
+
 def ma(cd: dict) -> str:
     return cd["bo_may"] if cd.get("bo_may") in BO_MAY else "claude"

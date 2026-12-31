@@ -78,6 +78,28 @@ class Vong(unittest.TestCase):
             time.sleep(0.05)
         self.assertTrue(dieu_kien())
 
+    def chat_luong(self, **k):
+        """Đổi sang Chất lượng cao nhất với AI giả."""
+        self.dp = DieuPhoi({**self.dp.cd, "che_do": "chat_luong", **k}, lambda: None,
+                           tao_lenh=lambda cd, ss, qu, m, muc=None: GIA + ["--model", m] + (["--effort", muc] if muc else []) + (["--resume", ss] if ss else []))
+        p = mock.patch("mebo.claude_code.co_muc", return_value=True)
+        p.start()
+        self.addCleanup(p.stop)
+
+    def test_muc_suy_nghi_giu_nguyen_trong_mot_phien(self):
+        self.chat_luong()
+        self.chay()
+        self.dp.cd["che_do"] = "tiet_kiem"  # đổi giữa phiên thì phiên đang mở vẫn như cũ, phiên sau mới theo
+        self.dp.tra_loi(self.da, {}, "sửa", duyet=False)
+        self.dp.cho()
+        self.dp.tra_loi(self.da, {"q1": "A"})
+        self.dp.cho()
+        self.assertEqual([(x["model"], x.get("effort")) for x in self.nhan()], [("opus", "high"), ("opus", "high"), ("sonnet", None)])
+
+    def test_bao_khi_hang_doi_model(self):
+        self.gia("doi_model")
+        self.assertIn("từ Sonnet sang Haiku", self.chay()["thong_bao"])
+
     def test_ai_nhan_lua_chon_cua_nguoi_dung(self):
         self.den_g1()
         (self.da / "Project/Docs/scan").mkdir(exist_ok=True)

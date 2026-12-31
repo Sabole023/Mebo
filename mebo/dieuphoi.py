@@ -728,6 +728,7 @@ class DieuPhoi:
         if phien and cau_hoi is None and self._nen_phien_moi(du_an, t):
             phien = None
         model = phien and t["phien_model"] or self.bm.model(self.cd, t["giai_doan"], self._dich(t["giai_doan"], t["muc_duyet"]))
+        muc = t["phien_muc"] if phien else getattr(self.bm, "muc", lambda cd: None)(self.cd)  # đổi giữa phiên thì mất phần đã nhớ sẵn
         loi = self._loi_nhan(du_an, t, nhan, phien, cau_hoi)
         if not phien and cau_hoi is None:
             loi = self._huong_dan(du_an, t) + loi
@@ -740,14 +741,14 @@ class DieuPhoi:
                 self._td.su_kien(d)
             if cau_hoi is None and not t["viec"].get("da_gui") and d.get("session_id") and d.get("type") != "result":
                 # ghi ngay, để app tắt đột ngột vẫn nối lại được phiên này
-                t.update(session_id=d["session_id"], phien_giai_doan=t["giai_doan"], phien_model=model, phien_may=bo_may.ma(self.cd),
+                t.update(session_id=d["session_id"], phien_giai_doan=t["giai_doan"], phien_model=model, phien_muc=muc, phien_may=bo_may.ma(self.cd),
                          viec={**t["viec"], "da_gui": True})
                 trangthai.ghi(du_an, t)
             if chu := claude_code.mo_ta(d):
                 nk.append(chu)
                 self._khi_doi()
         self.bm.chuan_bi(self.cd, du_an, QUY_UOC)
-        luot = claude_code.Luot(self._tao_lenh(self.cd, phien, QUY_UOC, model), du_an, loi, su_kien, self.bm.vao, self.bm.dich)
+        luot = claude_code.Luot(self._tao_lenh(self.cd, phien, QUY_UOC, model, **({"muc": muc} if muc else {})), du_an, loi, su_kien, self.bm.vao, self.bm.dich, bo_may.moi_truong(self.cd))
         luot.bat_dau()
         return luot, dem
 
@@ -793,8 +794,8 @@ class DieuPhoi:
                 else:
                     phim_loi = canhphim.sau_luot(du_an, phim, sua or cau_hoi is None and (t["giai_doan"] <= "G2" or bool(t["viec"].get("doi_canh"))))
                 t = self._ket_thuc(du_an, t, truoc, cau_hoi, k, sua)
-                if phim_loi and not t["thong_bao"]:
-                    t["thong_bao"] = phim_loi
+                if not t["thong_bao"]:
+                    t["thong_bao"] = " ".join(x for x in (phim_loi, self._bao_doi_model(dem)) if x)
             except Exception as e:
                 t = {**t, "trang_thai": "loi", "thong_bao": f"App gặp lỗi khi đọc kết quả: {e}"}
             het.set()
@@ -814,6 +815,11 @@ class DieuPhoi:
                     except Exception:  # tin vẫn nằm chờ, người dùng thấy và gửi lại được
                         traceback.print_exc()
             self._khi_doi()
+
+    @staticmethod
+    def _bao_doi_model(dem) -> str:
+        ten = lambda m: next((x for x in ("Opus", "Sonnet", "Haiku", "Fable") if x.lower() in m), m)
+        return f"Claude đã tự đổi từ {ten(dem.model)} sang {ten(m)} giữa chừng, nên kết quả có thể kém hơn." if (m := dem.doi_model()) else ""
 
     def _ket_thuc(self, du_an, t, truoc, cau_hoi, k, sua=False) -> dict:
         doi = source.khac(truoc, source.dau_van_tay([Path(f) for f in truoc]))

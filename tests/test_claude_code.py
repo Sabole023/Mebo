@@ -53,6 +53,37 @@ class Lenh(unittest.TestCase):
         self.assertEqual([cc.model({"che_do": "tiet_kiem"}, a, b) for a, b in (("G0", "G1"), ("G2", "G3"), ("G4", "G5"))],
                          ["sonnet", "opus", "opus"])
 
+    def test_muc_suy_nghi(self):
+        """Tiết kiệm chạy y như cũ; chất lượng nghĩ kỹ hơn; bản Claude Code cũ chưa có lựa chọn này thì chạy như thường."""
+        cl, tk = {**CD, "che_do": "chat_luong"}, {**CD, "che_do": "tiet_kiem"}
+        with mock.patch.object(cc, "co_muc", return_value=True):
+            self.assertEqual((cc.muc(tk), cc.muc(cl)), (None, "high"))
+            self.assertNotIn("--effort", cc.lenh(tk, None, Path("q.md"), "opus"))
+            l = cc.lenh(cl, "abc", Path("q.md"), "opus", "high")
+            self.assertEqual(l[l.index("--effort") + 1], "high")
+            l = cc.lenh_nhe(cl)
+            self.assertEqual((l[l.index("--model") + 1], l[l.index("--effort") + 1]), ("sonnet", "medium"))
+            l = cc.lenh_nhe(tk)
+            self.assertEqual((l[l.index("--model") + 1], "--effort" in l), ("haiku", False))
+            l = cc.lenh_soat(cl)
+            self.assertEqual((l[l.index("--model") + 1], l[l.index("--effort") + 1], l[l.index("--tools") + 1]), ("opus", "high", "Read"))
+        with mock.patch.object(cc, "co_muc", return_value=False):
+            self.assertIsNone(cc.muc(cl))
+            self.assertNotIn("--effort", cc.lenh_soat(cl))
+
+    def test_hoi_claude_code_co_muc_suy_nghi_khong(self):
+        with tempfile.TemporaryDirectory() as t:
+            for ten, chu, co in (("moi", "  --effort <level>  Effort", True), ("cu", "  --model <m>", False)):
+                f = Path(t) / f"{ten}.cmd"
+                f.write_text(f"@echo {chu.replace('<', '^<').replace('>', '^>')}\n", encoding="ascii")
+                self.assertEqual(cc.co_muc({"claude": str(f)}), co, ten)
+        with mock.patch.object(cc, "duong_claude", return_value=None):
+            self.assertFalse(cc.co_muc({}))
+
+    def test_khong_am_tham_doi_model(self):
+        self.assertEqual(cc.moi_truong({"che_do": "chat_luong"}), {"CLAUDE_CODE_DISABLE_MODEL_ACCESS_FALLBACK": "1"})
+        self.assertEqual(cc.moi_truong({"che_do": "tiet_kiem"}), {})
+
     def test_quy_trinh_dong_goi_san(self):
         with tempfile.TemporaryDirectory() as t:
             g = Path(t) / "quy-trinh"

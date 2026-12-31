@@ -12,7 +12,7 @@ import urllib.request
 from pathlib import Path
 from urllib.parse import urlsplit
 
-from . import claude_code, token_dem
+from . import bo_may, claude_code, token_dem
 from .tep import doc_json, ghi_json
 
 F = "Project/Docs/app/hieu-ung.json"  # cho vedit.py vẽ được
@@ -178,7 +178,7 @@ class Kho:
             dem.model = bm.model_nhe(self.dp.cd)
             lenh = self._tao_lenh(self.dp.cd, None, None, "nhe") if self._tao_lenh else bm.lenh_nhe(self.dp.cd)
             with tempfile.TemporaryDirectory(prefix="mebo-hoc-", ignore_cleanup_errors=True) as t:  # folder rỗng: AI không có file nào của người dùng để đọc
-                luot = claude_code.Luot(lenh, Path(t), getattr(bm, "DAU_NHE", "") + loi_nhan(loai, trang, mo_ta, cu[:4000], loi[:600]), dem.nhan, bm.vao, bm.dich)
+                luot = claude_code.Luot(lenh, Path(t), getattr(bm, "DAU_NHE", "") + loi_nhan(loai, trang, mo_ta, cu[:4000], loi[:600]), dem.nhan, bm.vao, bm.dich, bo_may.moi_truong(self.dp.cd))
                 self._dung = luot.dung
                 luot.bat_dau()
                 k = self.dp.ro_loi(luot.cho())

@@ -9,7 +9,7 @@ import threading
 import traceback
 from pathlib import Path
 
-from . import brief, claude_code, phanloai, tai_lieu, token_dem
+from . import bo_may, brief, claude_code, phanloai, tai_lieu, token_dem
 from .canh import DOCS, _doc, _so
 from .tep import doc_json, ghi_chu, ghi_json
 from .trangthai import APP
@@ -525,7 +525,7 @@ class DocNhanh:
         dem = token_dem.Dem()
         lenh = self._tao_lenh(self.dp.cd, None, None, "nhe") if self._tao_lenh else bm.lenh_nhe(self.dp.cd)
         dem.model = bm.model_nhe(self.dp.cd)
-        luot = claude_code.Luot(lenh, du_an, getattr(bm, "DAU_NHE", "") + nhan, nghe, bm.vao, bm.dich)
+        luot = claude_code.Luot(lenh, du_an, getattr(bm, "DAU_NHE", "") + nhan, nghe, bm.vao, bm.dich, bo_may.moi_truong(self.dp.cd))
         self._viec = luot.dung
         luot.bat_dau()
         if self._huy.is_set():
