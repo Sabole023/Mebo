@@ -35,7 +35,7 @@ Bạn đang được app Mebo gọi chạy ngầm. Người dùng chỉ thấy n
   | `de_xuat` | Vị trí trong `lua_chon`, đếm từ 0. Không có đề xuất thì `null` |
   | `them` | Lý do và chi tiết dài. Chỉ hiện khi người dùng bấm dấu hỏi, nên điều bắt buộc phải biết (giá tiền, dung lượng, giấy phép) thì ghi ở `phu` |
 
-   Mỗi bản dựng giữ riêng kế hoạch của nó: xuất xong `Export/Preview/Edit_002.mp4` thì chép plan đã dùng thành `Project/Docs/plan_Edit_002.csv` (có nhiều phiên bản thì mỗi bản một file, như `plan_Edit_002_A.csv`). App đọc file này để vẽ các cảnh và layer.
+   Mỗi bản dựng giữ riêng kế hoạch của nó: xuất xong `Export/Preview/Edit_002.mp4` thì chép plan đã dùng thành `Project/Docs/plan_Edit_002.csv` (có nhiều phiên bản thì mỗi bản một file, như `plan_Edit_002_A.csv`). App đọc file này để vẽ các cảnh và layer. Mỗi thứ thêm vào phim là một dòng riêng trong plan, không ghép sẵn nhiều thứ vào một file. Người dùng có thể tự chỉnh bản dựng trong app: dòng có `giu` là `x` thì giữ nguyên track, file, in, out; cột `giu` và `noi` chép lại y như cũ.
 
 4. **Source:** không sửa, đổi tên, di chuyển hay xóa. Ở G1 chỉ viết `Project/Docs/bang.csv`; app sẽ tự di chuyển sau khi người dùng duyệt. Không chạy `tao_du_an.py nhap`.
 5. Cần tải hoặc cài bất cứ thứ gì thì đưa vào `cau_hoi`, không tự làm. Riêng nhạc thì theo mục 12, không hỏi ở đây.

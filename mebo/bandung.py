@@ -220,7 +220,7 @@ def loi_nhan(du_an: Path) -> str:
         return ""
     bo = f" Người dùng đã bỏ: {', '.join(d['bo'][:12])}; đừng đưa lại." if d.get("bo") else ""
     return (f"\nNgười dùng đã tự chỉnh bản dựng trong Mebo: {d['video']}, kế hoạch Project/Docs/{d['plan']}. Nếu chưa có bản nào mới hơn thì plan.csv chính là nó: làm tiếp từ đó, đừng dựng lại từ bản cũ. "
-            f"Dòng có giu=x là người dùng đã chỉnh: giữ nguyên track, file, in, out, trừ khi ghi chú của họ nói tới. Giữ cột giu và mọi cột khác. Chỉnh màu thì chỉ đổi cột lut.{bo}")
+            f"Dòng có giu=x là người dùng đã chỉnh: giữ nguyên track, file, in, out, trừ khi ghi chú của họ nói tới. Giữ cột giu và mọi cột khác. Chỉnh màu thì chỉ đổi cột lut, và chỉnh cả đoạn mới thêm chưa có lut.{bo}")
 
 
 def mat(du_an: Path, plan: str) -> list[str]:
@@ -271,6 +271,9 @@ def tao_phim(du_an: Path, ban: dict, lenh, huy) -> str:
         plan.unlink(missing_ok=True)
         tam.unlink(missing_ok=True)
         raise
+    goc = Path(ban["nguon"]).stem
+    if ban["plan"] == "plan.csv" and goc.lower().startswith("edit_") and not (docs / f"plan_{goc}.csv").exists():  # bản cũ chưa có kế hoạch riêng thì giữ cho nó một bản
+        (docs / f"plan_{goc}.csv").write_bytes((docs / "plan.csv").read_bytes())
     nhap = docs / "plan.csv.tam"
     nhap.write_bytes(plan.read_bytes())
     os.replace(nhap, docs / "plan.csv")

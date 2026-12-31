@@ -64,7 +64,7 @@ function xemTieng() {
 // lay(): { B, duong(tep, "hinh" | "tieng"), lut } hiện tại. bao: { nhip(khung), doi(đang phát), tut(), net(tep, giây) }
 function taoXem(cv, lay, bao) {
   const G = xemGl(cv); if (!G) return null;
-  const tieng = xemTieng(), o = new Map(), luts = new Map(); let ranh = [], F = 0, chay = false, song = true, raf = 0, goc = null, can = true, henNet, lanNet = 0, net = new Map(), do_ = null, tocMay = 0;
+  const tieng = xemTieng(), o = new Map(), luts = new Map(); let ranh = [], F = 0, chay = false, song = true, raf = 0, goc = null, can = true, henNet, lanNet = 0, net = new Map(), do_ = null, tocMay = 0, soKhung = 0;
   const B = () => lay().B, fps = () => B().fps[0] / B().fps[1], cuoi = () => dbPhim(B());
   const noiTiep = (() => { let ban, m; return () => { if (ban === B()) return m; ban = B(); m = new Map(); // đoạn vừa cắt đôi thì hai nửa dùng chung một trình phát, không bị khựng ở chỗ cắt
     for (const lop of new Set(ban.clip.map(c => c.lop))) { let t = null; for (const c of dbTheoLop(ban.clip, lop)) { m.set(c.id, t && t.tep === c.tep && t.ra === c.vao && dbCuoi(t) === c.dau ? m.get(t.id) : c.id); t = c; } } return m; }; })();
@@ -80,7 +80,7 @@ function taoXem(cv, lay, bao) {
     const k = noiTiep().get(c.id), src = lay().duong(c.tep, "hinh"); let x = o.get(k);
     if (x && x.src !== src) { bo(k); x = null; } if (!src) return null; if (x) return x;
     x = ranh.pop() || { v: document.createElement("video"), t: G.tex() }; x.v.muted = true; x.v.preload = "auto"; x.v.playsInline = true; x.src = src; x.moi = x.co = false; x.v.src = src;
-    const khung = () => { if (o.get(k) !== x) return; x.moi = can = true; x.v.requestVideoFrameCallback(khung); }; o.set(k, x); x.v.requestVideoFrameCallback(khung); x.v.onseeked = () => { x.moi = can = true; if (!chay) tua(); }; x.v.onloadeddata = x.v.onseeked; return x;
+    const khung = () => { if (o.get(k) !== x) return; x.moi = can = true; soKhung++; x.v.requestVideoFrameCallback(khung); }; o.set(k, x); x.v.requestVideoFrameCallback(khung); x.v.onseeked = () => { x.moi = can = true; if (!chay) tua(); }; x.v.onloadeddata = x.v.onseeked; return x;
   }
   function bo(k) { const x = o.get(k); if (!x) return; o.delete(k); x.v.onseeked = x.v.onloadeddata = null; x.v.pause(); x.v.removeAttribute("src"); x.v.load(); if (ranh.length < 4) ranh.push(x); else G.g.deleteTexture(x.t); }
   function don(giu) { const k = new Set(giu.map(([c]) => noiTiep().get(c.id))); for (const x of [...o.keys()]) if (!k.has(x)) bo(x); }
@@ -133,7 +133,7 @@ function taoXem(cv, lay, bao) {
   }
   const henXep = setInterval(() => chay && tieng.xep(B(), t => lay().duong(t, "tieng")), 200);
   const API = {
-    get f() { return F; }, get chay() { return chay; }, get toc() { return tocMay; }, may: () => { const e = G.g.getExtension("WEBGL_debug_renderer_info"); return e ? G.g.getParameter(e.UNMASKED_RENDERER_WEBGL) : ""; },
+    get f() { return F; }, get chay() { return chay; }, get toc() { return tocMay; }, get soKhung() { return soKhung; }, may: () => { const e = G.g.getExtension("WEBGL_debug_renderer_info"); return e ? G.g.getParameter(e.UNMASKED_RENDERER_WEBGL) : ""; },
     async phat() { if (chay || !cuoi()) return; if (F >= cuoi() - 1) F = 0; chay = true; lanNet++; co(); do_ = null; goc = { t: F / fps(), f: F, luc: performance.now() }; bao.doi(true);
       try { await Promise.race([tieng.bat(F / fps()), xemTre(600)]); } catch { /* máy không có loa thì hình tự chạy theo đồng hồ */ } if (!chay) return tieng.dung(); goc.luc = performance.now(); tieng.xep(B(), t => lay().duong(t, "tieng")); raf = requestAnimationFrame(vong); },
     dung() { if (!chay) return; chay = false; cancelAnimationFrame(raf); tieng.dung(); for (const x of o.values()) { x.v.pause(); x.v.playbackRate = 1; } bao.doi(false); tua(); lamNet(); },

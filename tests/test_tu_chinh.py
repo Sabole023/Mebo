@@ -62,6 +62,7 @@ class TuChinh(Nen):
         self.assertAlmostEqual(B.soi(self.da / v)["giay"], 3.5, delta=.04)
         self.assertEqual((self.da / canh.DOCS / "plan.csv").read_bytes(), (self.da / canh.DOCS / "plan_Edit_002.csv").read_bytes())
         self.assertIsNone(B.doc_nhap(self.da))
+        self.assertEqual(len(self.goi("mo_dung", video="Export/Preview/Edit_001.mp4")["ban"]["clip"]), 6)  # bản cũ vẫn mở lại được
         t = trangthai.doc(self.da)
         self.assertEqual((t["giai_doan"], t["trang_thai"]), ("G3", "cho_duyet"))
         self.assertEqual(self.goi("du_an")["mat_chinh"], [])
