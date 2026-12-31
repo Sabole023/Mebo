@@ -1,15 +1,23 @@
 # Có gì mới
 
 ## 0.21.0
-- Vòng tròn thời gian, giờ dự kiến và các nút đứng yên một chỗ ở mọi bước, không còn tự kéo màn hình qua lại
-- Bên phải lúc đang chạy hiện ngay việc AI đang làm
-- Có nhạc của bạn: chọn mỗi bài dùng cho phần nào của phim, một bài dùng được cho nhiều phần. Không chọn thì AI tự tìm chỗ hợp
-- Nghe thử nhạc của bạn ngay trong app
-- Dựng phim gom hết vào một chỗ, có bốn tab: Xem phim, Timeline, Nhạc, Màu. Thanh dưới còn năm bước
-- Xuất file chỉ còn thông số như phần mềm dựng chuyên nghiệp: mẫu có sẵn, định dạng, khung hình, fps, bitrate, độ lớn tiếng, phụ đề, xuất một đoạn. Mebo tự xuất và tự kiểm, không tốn hạn mức AI
+- Dựng phim gom hết vào một chỗ, có bốn tab: Xem phim, Timeline, Nhạc, Màu. Mọi lớp AI thêm vào đều hiện trên timeline để bạn sửa tiếp
+- Cắt, kéo, đổi tốc độ, vị trí, cỡ, xoay, âm lượng từng clip và từng lớp. Có phím tắt, đổi được theo ý
+- Sửa chữ và phụ đề, thêm hiệu ứng, bộ lọc, 55 sticker, 42 âm thanh. Ngăn Của tôi để thêm đồ của bạn
+- Đồ họa chuyển động: 52 loại, 88 mẫu trong bốn bộ Tối giản, Điện ảnh, Trẻ trung, Hoài cổ. Đổi bộ hay màu cho cả phim mà không mất chữ
+- 88 chuyển cảnh, thêm 22 kiểu mới như zoom xuyên, xé giấy, cháy cuộn phim. Có nhóm hay dùng cho phim, vlog, TikTok
+- Học hiệu ứng từ link: dán link, AI dựng lại kiểu tương tự cho bạn xem thử trước khi nhận
+- Chỉ còn thông số như phần mềm dựng chuyên nghiệp: mẫu có sẵn, định dạng, khung hình, fps, bitrate, độ lớn tiếng, phụ đề, xuất một đoạn. Mebo tự xuất và tự kiểm, không tốn hạn mức AI
 - Xuất nhiều bản xếp hàng, vừa xuất vừa làm việc khác, không ghi đè bản cũ
-- Tự đổi nhạc trong Timeline, chỗ cắt hình giữ nguyên
-- AI biết cách làm phim recap công ty, nhóm bạn: chia chỗ cho kỷ niệm, nhịp cắt, chữ và tiếng
+- Sang Premiere và DaVinci: tốc độ, vị trí, cỡ, góc xoay vẫn sửa được; chữ, đồ họa và hiệu ứng đi theo dạng video nền trong suốt. Bản cho CapCut chưa được thử nhiều
+- Đọc thẳng file kịch bản, xem cả hình minh họa trong đó
+- Ba mức: Nhẹ cho gói cơ bản, Cân bằng, và Chất lượng cao nhất có một AI khác soát phim rồi sửa
+- Lần đầu mở, Mebo dò máy và gói AI rồi đề xuất cách thiết lập. Báo trước khi một bước có thể vượt hạn mức
+- Chọn Hài ở Thể loại thì AI mới thêm miếng hài. Biết cách làm phim recap công ty, nhóm bạn
+- Có nhạc của bạn: nghe thử trong app, chọn mỗi bài dùng cho phần nào của phim. Đổi nhạc trong Timeline, chỗ cắt hình giữ nguyên
+- Khớp âm thanh thu rời với video theo sóng tiếng
+- Máy yếu: bản xem nhẹ, nén bằng card NVIDIA, Intel hoặc AMD nếu có
+- Lúc AI đang chạy, vòng tròn thời gian và các nút đứng yên một chỗ, bên phải hiện việc AI đang làm
 
 ## 0.20.0
 - Dựng phim: đánh dấu Đầu đoạn và Cuối đoạn (phím I và O) ở chỗ chưa ưng, rồi chọn Bỏ đoạn này, Đổi cảnh khác, Ngắn lại hoặc viết ý khác. Đánh dấu bao nhiêu đoạn cũng được
