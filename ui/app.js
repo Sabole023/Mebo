@@ -295,7 +295,8 @@ function veDuAn() {
   if (laKb()) return veKichBan();
   const g = buocXem(), hai = xem.buoc || ["cho_duyet", "xong"].includes(D.trang_thai);
   if (dangChonNhac()) veNhac();
-  else if (!hai) neuDoi("man", ["giua", D.trang_thai, D.giai_doan, D.nhac.buoc, D.luot_bat_dau, D.thong_bao, chayKho()], veGiua);
+  else if (!hai) neuDoi("man", ["giua", D.trang_thai, D.giai_doan, D.nhac.buoc, D.luot_bat_dau, D.trang_thai !== "dang_chay" && D.thong_bao], veGiua);
+  if (!hai && !dangChonNhac() && D.trang_thai === "dang_chay") neuDoi("ben", [benChay(), khoa.man], veBen);
   else if (laChat(g)) veChatMan();
   else veMan(g);
   capNhatKho();
@@ -314,19 +315,27 @@ function veGiua() {
   khoa.nk = null;
   const ten = D.ten, tt = D.trang_thai, nk = h("details", {}, h("summary", {}, "Xem nhật ký"), h("div", { id: "nk" }));
   const nhan = h("textarea", { "aria-label": `Nhắn ${CH.ai}`, placeholder: "Nhắn thêm nếu cần, ví dụ: source nằm ở ổ E" });
-  const mau = tt === "dang_chay" && D.giai_doan === "G4" && D.video.length > 0, chon = !mau && chayKho();
-  if (mau) video = cacBan("G4")[0]; // ghi chú màu trong lúc chạy gắn vào bản mới nhất
-  thay($("#chinh"), h("div", { class: "giua" + (mau || chon ? " chay-mau" : "") }, h("div", { class: "chay" }, tt === "dang_chay" ? [
-    h("h1", {}, { goi_y: "Đang tìm nhạc", nghe: "Đang ghép nhạc để nghe thử" }[D.nhac.buoc] || DANG[D.giai_doan]), khoiTienDo(),
-    h("p", { class: "mo dang-lam" }, h("span", { id: "viec-nay" }), h("span", { id: "dong-ho", class: "so" })),
-    h("div", { class: "hang" }, nut("Tạm dừng", () => goi("tam_dung", { ten })), nut(`Nhắn ${CH.ai}`, moChat)), nk] : [
+  if (tt === "dang_chay") { // mọi bước dùng chung khung này: vòng, giờ, nút nằm cố định; thứ dài ngắn thất thường nằm dưới cùng hoặc cột bên
+    thay($("#chinh"), h("div", { class: "giua chay-mau" }, h("div", { class: "chay" },
+      h("h1", {}, { goi_y: "Đang tìm nhạc", nghe: "Đang ghép nhạc để nghe thử" }[D.nhac.buoc] || DANG[D.giai_doan]), ...khoiTienDo(
+        h("p", { class: "mo dang-lam" }, h("span", { id: "viec-nay" }), h("span", { id: "dong-ho", class: "so" })),
+        h("div", { class: "hang" }, nut("Tạm dừng", () => goi("tam_dung", { ten })), nut(`Nhắn ${CH.ai}`, moChat)))), h("div", { id: "ben" })));
+    dongHo(); veTienDo(); hoiTienDo(); return;
+  }
+  thay($("#chinh"), h("div", { class: "giua" }, h("div", { class: "chay" }, [
     h("h1", {}, tt === "moi" ? "Sẵn sàng" : TT[tt]), D.thong_bao && h("p", { class: tt === "loi" ? "loi" : "mo" }, D.thong_bao),
     tt === "loi" && nhan,
     h("div", { class: "hang" }, nut(tt === "moi" ? "Bắt đầu" : "Chạy tiếp",
       () => nhan.value.trim() ? goi("tra_loi", { ten, tra_loi: {}, them: nhan.value, duyet: false }) : goi("chay", { ten }), "chinh"),
       tt !== "moi" && D.nhac.buoc === "nghe" && nut("Chọn lại nhạc", () => goi("chua_hop", { ten })),
-      D.da_di_chuyen && nut("Đưa source về chỗ cũ", duaVe)), tt !== "moi" && nk]), mau && khungMau(), chon && khungKho(true)));
-  dongHo(); veTienDo(); hoiTienDo();
+      D.da_di_chuyen && nut("Đưa source về chỗ cũ", duaVe)), tt !== "moi" && nk])));
+}
+// Cột bên phải lúc chạy: thứ xem được ngay của bước đó. Đổi cột này không đụng tới vòng tròn.
+const benChay = () => D.giai_doan === "G4" && D.video.length > 0 ? "mau" : chayKho() ? "kho" : "nk";
+function veBen() {
+  const b = benChay(); khoa.nk = khoa.kho = khoa.chon = null;
+  if (b === "mau") video = cacBan("G4")[0]; // ghi chú màu trong lúc chạy gắn vào bản mới nhất
+  thay($("#ben"), b === "mau" ? khungMau() : b === "kho" ? khungKho(true) : h("section", { class: "nk-ben" }, h("h2", {}, "AI đang làm"), h("div", { id: "nk" })));
 }
 async function duaVe() {
   const v = await hop("Đưa source về chỗ cũ?", h("p", {}, "Các file trong Video raw quay lại đúng vị trí ban đầu." + (D.giai_doan !== "G1" ? " Timeline đã tạo sẽ mất liên kết với source." : "")), ["Hủy", null], ["Đưa về", true, "chinh"]);
