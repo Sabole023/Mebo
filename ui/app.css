@@ -344,6 +344,21 @@ main { min-height: 0; outline: none; }
 .ten-doan small { color: var(--mo); font-size: 14px; }
 .chon-nhac .tha { padding: 20px 22px; border-width: 2px; }
 .nhac-file { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(300px, 100%), 1fr)); gap: 8px; }
+.nhac-file.co-phan { grid-template-columns: minmax(0, 1fr); }
+.bai { min-width: 0; display: grid; gap: 8px; }
+.bai-dau { display: flex; gap: 8px; }
+.bai-dau .lc { flex: 1; min-width: 0; }
+.nghe-bai { flex: none; width: 50px; padding: 0; display: grid; place-items: center; }
+.nghe-bai[aria-pressed=true] { background: #f1f1f1; color: #111; }
+.co-phan .bai { grid-template-columns: minmax(260px, 2fr) minmax(0, 3fr); align-items: center; gap: 14px; }
+.bai-phan { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.bai-phan button { min-height: 40px; padding: 6px 14px; border-radius: 20px; font-size: 14px; }
+.bai-phan button[aria-pressed=true] { background: var(--do); color: #fff; }
+.ai-chon { color: var(--mo); font-size: 14px; width: 58px; }
+.bai-phan:has([aria-pressed=true]) .ai-chon { visibility: hidden; }
+.bai.bo .bai-phan { opacity: .35; pointer-events: none; }
+@media (max-width: 960px) { .co-phan .bai { grid-template-columns: minmax(0, 1fr); gap: 8px; } .bai-phan .ai-chon { width: auto; } }
+.nhac-dau h2 { font-size: 18px; }
 .nhac-file .lc small { margin: 0 0 0 auto; color: var(--mo); font-weight: 400; }
 .goi-y { display: grid; gap: 24px; }
 .goi-y h2 { font-size: 17px; font-weight: 700; margin-bottom: 6px; }

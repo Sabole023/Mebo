@@ -295,9 +295,10 @@ function veDuAn() {
   if (laKb()) return veKichBan();
   const g = buocXem(), hai = xem.buoc || ["cho_duyet", "xong"].includes(D.trang_thai);
   if (dangChonNhac()) veNhac();
-  else if (!hai) neuDoi("man", ["giua", D.trang_thai, D.giai_doan, D.nhac.buoc, D.luot_bat_dau, D.trang_thai !== "dang_chay" && D.thong_bao], veGiua);
-  if (!hai && !dangChonNhac() && D.trang_thai === "dang_chay") neuDoi("ben", [benChay(), khoa.man], veBen);
-  else if (laChat(g)) veChatMan();
+  else if (!hai) {
+    neuDoi("man", ["giua", D.trang_thai, D.giai_doan, D.nhac.buoc, D.luot_bat_dau, D.trang_thai !== "dang_chay" && D.thong_bao], veGiua);
+    if (D.trang_thai === "dang_chay") neuDoi("ben", [benChay(), khoa.man], veBen);
+  } else if (laChat(g)) veChatMan();
   else veMan(g);
   capNhatKho();
   taiMau();

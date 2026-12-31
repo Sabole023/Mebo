@@ -217,7 +217,7 @@ class Api:
         dai = canh.cac_ban(da, video)
         plan = dai["ban"].get(video[0]) if video else None
         return {"chon_lai_duoc": self.dp.chon_lai_duoc(da, t), **{k: t[k] for k in ("giai_doan", "trang_thai", "thong_bao", "ket_qua", "muc_duyet", "luot_bat_dau")},
-                "dang_hoi": dang_hoi, "canh": kho, "canh_kb": phanloai.canh_kb(da, kho), "doi_kho": doi_kho, "doi_ma": doi_kho and not source._nhat_ky(da), "bo_ma_dung": phanloai.dung_nham(da, plan) if plan else [], "dai": dai, "nhac": {"buoc": t["nhac"], **nhac.doc(da)},
+                "dang_hoi": dang_hoi, "canh": kho, "canh_kb": phanloai.canh_kb(da, kho), "doi_kho": doi_kho, "doi_ma": doi_kho and not source._nhat_ky(da), "bo_ma_dung": phanloai.dung_nham(da, plan) if plan else [], "dai": dai, "nhac": {"phan": canhphim.cac_phan(da), "buoc": t["nhac"], **nhac.doc(da)},
                 "ho_so": {**self.dn.trang_thai(da), "thieu": brief.thieu_ho_so(b) if t["trang_thai"] == "nhap" else [], "sua_duoc": self.dp.sua_duoc(da, t)},
                 "phim": canhphim.doc(da, kho), "lech_canh": canhphim.lech(da, plan) if plan else [], "tin_cho": self.dp.tin_cho(da), "kq_ma": dieuphoi.ma_kq(t), "dang_nhan": self.dp._dang_nhan if self.dp.dang_chay == da else None, "phu_de": phude.doc(da),
                 "ten": ten, "brief": b, "bang": bang, "token": token_dem.bang(da), "da_di_chuyen": bool(source._nhat_ky(da)),
@@ -400,8 +400,8 @@ class Api:
         self._doi()
         return r
 
-    def dung_nhac(self, ten: str, files: list[str]):
-        self.dp.dung_nhac(self._du_an(ten), files)
+    def dung_nhac(self, ten: str, files: list[str], gan: dict | None = None):
+        self.dp.dung_nhac(self._du_an(ten), files, gan)
 
     def goi_y_lai(self, ten: str, them: str = ""):
         self.dp.goi_y_lai(self._du_an(ten), them)

@@ -170,8 +170,18 @@ def doc(du_an: Path) -> dict:
     hong = {x for x in hong if isinstance(x, str)} if isinstance(hong, list) else set()
     return {"cam_xuc": _thu(lambda: _cam_xuc(_json(du_an, "cam-xuc.json")), None),
             "goi_y": [{**b, "link": "" if b["link"] in hong else b["link"]} for b in _thu(lambda: _bai(_json(du_an, "goi-y.json")), [])],
-            "file": cac_file(du_an),
+            "file": cac_file(du_an), "gan": _thu(lambda: {str(k): [str(x) for x in v] for k, v in (_json(du_an, "gan.json") or {}).items()}, {}),
             "phuong_an": _thu(lambda: _phuong_an(du_an, _json(du_an, "phuong-an.json"), _json(du_an, "duong.json"), _json(du_an, "do.json")), [])}
+
+
+def gan(du_an: Path, files: list[str], chon: dict, phan: list[dict]) -> str:
+    """Ghi bài nào dùng cho phần nào, trả lời nhắn cho AI. Bài không chọn phần thì AI tự chọn."""
+    co = {p["ten"]: p["canh"] for p in phan}
+    d = {f: [t for t in co if t in (chon or {}).get(f, [])] for f in files}
+    ghi_json(Path(du_an) / THU_MUC / "gan.json", d)
+    dong = [f"- {f}" + (": dùng cho " + "; ".join(f"phần «{t}» ({', '.join(co[t])})" for t in d[f]) if d[f] else ": bạn tự chọn phần hợp" if any(d.values()) else "") for f in files]
+    return "\n".join(dong) + ("\nPhần người dùng đã chọn cho bài nào là quyết định: cả 3 phương án đều đặt bài đó ở đúng phần đó, chỉ khác đoạn lấy trong bài, chỗ vào và cách nối. "
+                              "Một phần có nhiều bài thì mỗi phương án thử một bài. Phần chưa có bài thì bạn chọn trong các bài còn lại." if any(d.values()) else "")
 
 
 def kiem(du_an: Path, buoc: str, thuong_mai: bool) -> None:
@@ -179,6 +189,8 @@ def kiem(du_an: Path, buoc: str, thuong_mai: bool) -> None:
     if not _thu(lambda: _cam_xuc(_json(du_an, "cam-xuc.json")), None):
         raise LoiNhac("chưa có đường cảm xúc của phim")
     if buoc == "goi_y":
+        if cac_file(du_an) and not (Path(du_an) / THU_MUC / "goi-y.json").exists():
+            return  # người dùng có nhạc sẵn thì không cần tìm bài
         ds = [b for b in _thu(lambda: _bai(_json(du_an, "goi-y.json")), []) if b["link"]]
         if len(ds) < IT_NHAT:
             raise LoiNhac(f"mới có {len(ds)} bài gợi ý khác nhau có link, cần ít nhất {IT_NHAT}")

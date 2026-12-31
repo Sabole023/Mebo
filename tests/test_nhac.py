@@ -126,7 +126,7 @@ class Kiem(Nen):
 
 class Doc(Nen):
     def test_rong_va_hong(self):
-        self.assertEqual(nhac.doc(self.da), {"cam_xuc": None, "goi_y": [], "file": [], "phuong_an": []})
+        self.assertEqual(nhac.doc(self.da), {"cam_xuc": None, "goi_y": [], "file": [], "gan": {}, "phuong_an": []})
         for x in ("cam-xuc.json", "goi-y.json", "phuong-an.json", "link-hong.json", "duong.json", "do.json"):
             for rac in ("{", "[]", '{"bai": 3, "phuong_an": {"a": 1}, "doan": [1], "dai": "x"}', "null"):
                 (self.d / x).write_text(rac, encoding="utf-8")

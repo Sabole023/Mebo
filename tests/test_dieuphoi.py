@@ -8,8 +8,9 @@ import unittest
 from pathlib import Path
 from unittest import mock
 
-from mebo import ghichu, luu, phanloai, tiendo, token_dem, trangthai
+from mebo import ghichu, luu, nhac, phanloai, tiendo, token_dem, trangthai
 from mebo.dieuphoi import DangBan, DieuPhoi, LoiDieuPhoi
+from mebo.tep import ghi_json
 
 GIA = [sys.executable, "-X", "utf8", str(Path(__file__).with_name("claude_gia.py"))]
 
@@ -467,17 +468,37 @@ class Nhac(Vong):
             self.assertEqual("Giai đoạn 2" in n[-3], muc == 3)
             self.assertEqual(self.lam("tra_loi", {})[2], "da_chon")
 
-    def test_co_san_nhac_thi_nghe_luon(self):
+    def test_co_san_nhac_thi_hoi_tung_phan(self):
         self.dat(giai_doan="G2")
         self.bo_nhac()
-        self.assertEqual(self.lam("tra_loi", {}), ("cho_duyet", "G3", "nghe"))
+        self.bo_nhac("y.mp3")
+        ghi_json(self.da / "Project/Docs/app/canh-phim.json", {"canh": [{"id": "SC01", "ten": "Cầu", "phan": "Mở đầu", "giay": 5}, {"id": "SC02", "ten": "Chợ", "phan": "Ở chợ", "giay": 4}, {"id": "SC03", "ten": "Bà cười", "phan": "Ở chợ", "giay": 3}]})
+        self.assertEqual(self.lam("tra_loi", {}, "giữ cảnh cuối thật chậm"), ("cho_duyet", "G3", "goi_y"))
+        self.assertFalse((self.da / "nhan.jsonl").exists())  # hỏi ngay, không gọi AI
+        self.assertEqual(self.lam("dung_nhac", ["Sound/Music/x.mp3", "Sound/Music/y.mp3"], {"Sound/Music/x.mp3": ["Ở chợ", "phần lạ"]}), ("cho_duyet", "G3", "nghe"))
+        nhan = self.nhan()[-1]["nhan"]
+        self.assertIn("x.mp3: dùng cho phần «Ở chợ» (SC02, SC03)", nhan)
+        self.assertIn("y.mp3: bạn tự chọn phần hợp", nhan)
+        self.assertIn("giữ cảnh cuối thật chậm", nhan)  # điều nhắn lúc duyệt Phân tích không bị mất
+        self.assertNotIn("phần lạ", nhan)
+        self.assertNotIn("giu", trangthai.doc(self.da))
+        self.assertEqual(nhac.doc(self.da)["gan"], {"Sound/Music/x.mp3": ["Ở chợ"], "Sound/Music/y.mp3": []})
         n = len(self.nhan())
+        self.assertEqual(len(self.nhan()), n)
         self.assertEqual(self.lam("chua_hop", ""), ("cho_duyet", "G3", "goi_y"))
         self.assertEqual(len(self.nhan()), n)  # không tốn lượt AI nào
         self.assertEqual(self.lam("goi_y_lai", "vui hơn"), ("cho_duyet", "G3", "goi_y"))
         self.assertIn("vui hơn", self.nhan()[-1]["nhan"])
         self.assertEqual(self.lam("khong_nhac"), ("cho_duyet", "G3", "da_chon"))
         self.assertIn("không dùng nhạc", self.nhan()[-1]["nhan"])
+
+    def test_muc_ba_co_nhac_thi_khong_tim_bai(self):
+        self.da = self.dp.tao({**self.b, "ten": "M3n", "muc_duyet": 3})
+        self.dat(giai_doan="G1")
+        self.bo_nhac()
+        with mock.patch("mebo.source.da_di_chuyen", return_value=True):
+            self.assertEqual(self.lam("tra_loi", {}), ("cho_duyet", "G3", "goi_y"))
+        self.assertIn("KHÔNG tìm bài", self.nhan()[-1]["nhan"])
 
     def test_du_an_ban_truoc_di_tiep_nhu_cu(self):
         for g, sau in (("G3", "G4"), ("G4", "G5")):

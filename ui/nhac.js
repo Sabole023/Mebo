@@ -1,6 +1,7 @@
 "use strict";
 // Hai màn hình chốt nhạc trong mục Dựng phim: chọn nhạc, rồi nghe 3 phương án.
-let boNhac = {}, ngheThu = null; // file người dùng bỏ chọn theo từng dự án; phương án đang nghe
+let boNhac = {}, ganNhac = {}, ngheThu = null; // theo từng dự án: file bị bỏ chọn, phần đã tick cho mỗi bài; phương án đang nghe
+const loaNhac = new Audio(); let baiNghe = null; loaNhac.onended = () => veBaiNghe(null);
 
 const dangChonNhac = () => !xem.buoc && D.trang_thai === "cho_duyet" && ["goi_y", "nghe"].includes(D.nhac.buoc);
 const svg = (the, tt, ...con) => { const e = document.createElementNS("http://www.w3.org/2000/svg", the); for (const k in tt) e.setAttribute(k, tt[k]); e.append(...con); return e; };
@@ -51,17 +52,25 @@ async function themNhac(files) {
     hop(`${r.loi.length} file không dùng được`, h("ul", { class: "nhac-loi" }, r.loi.map(([f, ly]) => h("li", {}, h("b", {}, f), h("span", { class: "mo" }, ly)))), ["Đóng", null]); }
   else bao(`Đã thêm ${r.xong.length} bài`);
 }
+const ngungBai = () => { loaNhac.pause(); veBaiNghe(null); };
+function veBaiNghe(f) { baiNghe = f; for (const b of document.querySelectorAll(".bai .nghe-bai")) { const x = b.closest(".bai").dataset.f === f; thay(b, hinh(x ? VE.dung : VE.phat, "dac")); b.ariaPressed = String(x); } }
+const nutBai = f => h("button", { type: "button", class: "nghe-bai", "aria-label": `Nghe ${f.ten}`, "aria-pressed": String(baiNghe === f.file), onclick: () => {
+  if (baiNghe === f.file) return ngungBai(); loaNhac.src = media(D.ten, f.file); veBaiNghe(f.file); loaNhac.play().catch(() => { ngungBai(); bao("Không phát được dạng file này trong app", true); }); } }, hinh(baiNghe === f.file ? VE.dung : VE.phat, "dac"));
 function veChonNhac() {
   const { cam_xuc: c, goi_y, file } = D.nhac, ten = D.ten, bo = boNhac[ten] ||= new Set(), cuon = $("#nhac-tren").scrollTop, chan = D.dang_hoi;
+  const phan = D.nhac.phan || [], gan = ganNhac[ten] ||= Object.fromEntries(Object.entries(D.nhac.gan || {}).map(([k, v]) => [k, new Set(v)]));
   const chon = () => file.filter(f => !bo.has(f.file)).map(f => f.file);
-  const dung = nut("", async () => { await goi("dung_nhac", { ten, files: chon() }); }, "chinh"), dem = () => { const n = chon().length; dung.textContent = n ? `Dùng ${n} bài này` : "Thêm nhạc để đi tiếp"; dung.disabled = !n || chan; dung.hidden = !file.length; };
+  const dung = nut("", async () => { ngungBai(); await goi("dung_nhac", { ten, files: chon(), gan: Object.fromEntries(chon().map(f => [f, [...gan[f] || []]])) }); }, "chinh"), dem = () => { const n = chon().length; dung.textContent = n ? `Dùng ${n} bài này` : "Thêm nhạc để đi tiếp"; dung.disabled = !n || chan; dung.hidden = !file.length; };
   const nhom = new Map(); for (const b of goi_y) { const k = b.nhom || "Khác"; nhom.set(k, [...nhom.get(k) || [], b]); }
   thay($("#nhac-tren"), h("div", { class: "khoi" },
     h("div", { class: "nhac-dau" }, h("h1", {}, "Chọn nhạc cho phim"), hoi("Nghe thử các bài bên dưới, lấy file bạn muốn rồi thả vào đây. Nên có 3 đến 5 bài. Mebo chép file vào dự án, bản gốc của bạn giữ nguyên. Mebo không tải nhạc thay bạn.", "Cách làm")),
     c && h("div", { class: "cam-xuc" }, h("div", { class: "o-duong" }, veDuong(c), dat(h("i", { class: "dinh", title: `Đỉnh cảm xúc ở ${phut(c.dinh)}` }), c.dinh / c.dai)),
       h("div", { class: "ten-doan" }, c.doan.map(d => { const e = h("span", { title: `${phut(d.tu)}: ${d.ten}, ${d.cam_giac}` }, h("b", {}, d.ten), h("small", {}, d.lang ? "lặng" : d.cam_giac)); e.style.left = d.tu / c.dai * 100 + "%"; e.style.width = (d.den - d.tu) / c.dai * 100 + "%"; return e; }))),
     h("div", { class: "tha", id: "tha" }, h("span", {}, file.length ? "Thả thêm nhạc vào đây" : "Thả file nhạc của bạn vào đây"), nut("Chọn file", async () => themNhac(await goi("chon_file")), file.length ? "" : "chinh")),
-    file.length > 0 && h("div", { class: "nhac-file" }, file.map(f => h("label", { class: "lc" }, h("input", { type: "checkbox", checked: !bo.has(f.file), onchange: e => { e.target.checked ? bo.delete(f.file) : bo.add(f.file); dem(); } }), h("span", {}, f.ten), h("small", { class: "so" }, phut(f.dai))))),
+    file.length > 0 && phan.length > 1 && h("div", { class: "nhac-dau" }, h("h2", {}, "Bài nào cho phần nào?"), hoi("Bấm những phần bạn muốn dùng bài đó, chọn nhiều phần cũng được. Không bấm phần nào thì AI tự tìm chỗ hợp.", "Chọn phần")),
+    file.length > 0 && h("div", { class: "nhac-file" + (phan.length > 1 ? " co-phan" : "") }, file.map(f => h("div", { class: "bai" + (bo.has(f.file) ? " bo" : ""), "data-f": f.file }, h("div", { class: "bai-dau" }, nutBai(f), h("label", { class: "lc" }, h("input", { type: "checkbox", checked: !bo.has(f.file), onchange: e => { e.target.checked ? bo.delete(f.file) : bo.add(f.file); e.target.closest(".bai").classList.toggle("bo", !e.target.checked); dem(); } }), h("span", {}, f.ten), h("small", { class: "so" }, phut(f.dai)))),
+      phan.length > 1 && h("div", { class: "bai-phan", role: "group", "aria-label": `Phần dùng ${f.ten}` }, h("small", { class: "ai-chon" }, "AI chọn"), phan.map(p => h("button", { type: "button", "aria-pressed": String(!!gan[f.file]?.has(p.ten)), title: `${p.canh.length} cảnh, ${phut(p.giay)}`, onclick: e => {
+        const s = gan[f.file] ||= new Set(); s.has(p.ten) ? s.delete(p.ten) : s.add(p.ten); e.currentTarget.ariaPressed = String(s.has(p.ten)); } }, p.ten)))))),
     goi_y.length > 0 && h("div", { class: "goi-y" }, [...nhom].map(([k, ds]) => h("section", {}, h("h2", {}, k), h("ul", {}, ds.map(b => h("li", {}, h("div", {}, h("b", {}, b.ten), h("small", {}, [b.nguoi, b.giay_phep].filter(Boolean).join(", "))), h("span", { class: "mo" }, b.hop),
       b.link ? h("button", { type: "button", title: b.link, "aria-label": `Nghe ${b.ten}`, onclick: () => goi("mo_link", { url: b.link }) }, "Nghe ↗") : h("small", { class: "mo" }, "Tìm theo tên")))))))));
   $("#nhac-tren").scrollTop = cuon;

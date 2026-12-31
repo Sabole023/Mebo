@@ -1,5 +1,11 @@
 # Có gì mới
 
+## 0.21.0
+- Vòng tròn thời gian, giờ dự kiến và các nút đứng yên một chỗ ở mọi bước, không còn tự kéo màn hình qua lại
+- Bên phải lúc đang chạy hiện ngay việc AI đang làm
+- Có nhạc của bạn: chọn mỗi bài dùng cho phần nào của phim, một bài dùng được cho nhiều phần. Không chọn thì AI tự tìm chỗ hợp
+- Nghe thử nhạc của bạn ngay trong app
+
 ## 0.20.0
 - Dựng phim: đánh dấu Đầu đoạn và Cuối đoạn (phím I và O) ở chỗ chưa ưng, rồi chọn Bỏ đoạn này, Đổi cảnh khác, Ngắn lại hoặc viết ý khác. Đánh dấu bao nhiêu đoạn cũng được
 - Có timecode giờ, phút, giây, mili giây và thước thời gian. Gõ mốc để nhảy tới, phím dấu phẩy và dấu chấm để đi từng khung hình

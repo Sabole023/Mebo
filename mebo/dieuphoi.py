@@ -400,19 +400,25 @@ class DieuPhoi:
             t["giai_doan"] = GIAI_DOAN[GIAI_DOAN.index(g) + 1]
             if t["nhac"] is None and self._dich(t["giai_doan"], t["muc_duyet"]) == "G3":
                 self._vao_buoc_nhac(du_an, t)
+                if t["nhac"] == "goi_y" and nhac.cac_file(du_an):
+                    if g == "G2" and canhphim.tho(du_an):  # có nhạc, có danh sách phần: hỏi ngay, không cần gọi AI
+                        with self._mot_minh():
+                            trangthai.ghi(du_an, {**t, "trang_thai": "cho_duyet", "viec": None, "ket_qua": None, "thong_bao": "", "giu": {"nhan": "\n".join(dong), "doi_canh": doi_canh}})
+                        return self._khi_doi()
+                    dong.append("Người dùng đã có nhạc trong Sound/Music: ở bước goi_y chỉ viết cam-xuc.json, KHÔNG tìm bài, không viết goi-y.json.")
         dong.append(self._giao(t))
         self._giao_moi(du_an, t, "\n".join(dong), duyet_cuoi=duyet and g == "G5", sua=not duyet, doi_canh=doi_canh)
 
     # --- Nhạc: hai lần dừng nằm trong G3 ---
     def _vao_buoc_nhac(self, du_an: Path, t: dict) -> None:
-        """Có sẵn nhạc thì nghe thử luôn. Dự án thương mại phải xác nhận quyền trước, nên file trong brief chưa được chép."""
+        """Có sẵn nhạc thì người dùng chọn bài cho từng phần, không tìm bài mới. Dự án thương mại phải xác nhận quyền trước, nên file trong brief chưa được chép."""
         b = self.brief(du_an)
         if b.get("nhac") == "khong":
             t["nhac"] = "da_chon"
             return
         if not b.get("thuong_mai") and (ds := nhac.trong_brief(b.get("nhac"))):
             nhac.them(du_an, ds)
-        t["nhac"] = "nghe" if nhac.cac_file(du_an) else "goi_y"
+        t["nhac"] = "goi_y"
 
     def _o_buoc_nhac(self, du_an: Path, *buoc: str) -> dict:
         t = trangthai.doc(du_an)
@@ -420,14 +426,14 @@ class DieuPhoi:
             raise LoiDieuPhoi("Dự án không ở bước chọn nhạc này")
         return t
 
-    def dung_nhac(self, du_an: Path, files: list[str]) -> None:
+    def dung_nhac(self, du_an: Path, files: list[str], gan: dict | None = None) -> None:
         t, co = self._o_buoc_nhac(du_an, "goi_y"), {x["file"] for x in nhac.cac_file(du_an)}
         ds = [f for f in dict.fromkeys(files) if f in co]
         if not ds or len(ds) != len(set(files)):
             raise LoiDieuPhoi("Chọn ít nhất một file nhạc đang có trong dự án")
         t["nhac"] = "nghe"
         quyen = "Dự án thương mại, người dùng đã xác nhận có quyền dùng các bài này. " if self.brief(du_an).get("thuong_mai") else ""
-        self._giao_moi(du_an, t, f"Người dùng đã chọn {len(ds)} bài nhạc:\n" + "\n".join(f"- {f}" for f in ds) + f"\n{quyen}Chỉ dùng những bài này. " + self._giao(t))
+        self._giao_moi(du_an, t, f"Người dùng đã chọn {len(ds)} bài nhạc:\n" + nhac.gan(du_an, ds, gan or {}, canhphim.cac_phan(du_an)) + f"\n{quyen}Chỉ dùng những bài này. " + self._giao(t))
 
     def goi_y_lai(self, du_an: Path, them: str) -> None:
         t = self._o_buoc_nhac(du_an, "goi_y")
@@ -633,6 +639,8 @@ class DieuPhoi:
         return K()
 
     def _giao_moi(self, du_an, t, nhan, ghi_chu_ids=(), duyet_cuoi=False, sua=False, doi_canh=False):
+        if giu := t.pop("giu", None):  # câu trả lời lúc duyệt Phân tích, chưa kịp tới AI vì người dùng chọn nhạc trước
+            nhan, doi_canh = f"{giu['nhan']}\n{nhan}", doi_canh or giu["doi_canh"]
         if "G3" in (t["giai_doan"], self._dich(t["giai_doan"], t["muc_duyet"])) and (loc := locgiong.loi_nhan(du_an)).strip() not in nhan:
             nhan += loc
         self._mo(du_an, {**t, "viec": {"nhan": nhan, "ghi_chu": list(ghi_chu_ids), "duyet_cuoi": duyet_cuoi, "sua": sua, **({"doi_canh": True} if doi_canh else {})}}, nhan)

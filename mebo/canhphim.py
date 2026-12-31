@@ -35,7 +35,8 @@ def _kiem(d) -> dict:
             n = next(i for i in range(1, 9999) if i not in co and i not in goc)
         co.add(n)
         clip = c.get("clip")
-        return {"id": f"SC{n:02}", "ten": str(c["ten"]).strip()[:80], "giay": max(0.0, round(_so(c.get("giay")), 1)), "y": str(c.get("y") or "").strip()[:300],
+        phan = " ".join(str(c.get("phan") or "").split())[:40]
+        return {**({"phan": phan} if phan else {}), "id": f"SC{n:02}", "ten": str(c["ten"]).strip()[:80], "giay": max(0.0, round(_so(c.get("giay")), 1)), "y": str(c.get("y") or "").strip()[:300],
                 "clip": [str(x) for x in clip if isinstance(x, str)][:20] if isinstance(clip, list) else []}
     bo = d.get("bo") if isinstance(d.get("bo"), list) else []
     goc = {_so_canh(c.get("id")) for c in [*d["canh"], *bo] if isinstance(c, dict)}
@@ -122,6 +123,17 @@ def sau_luot(du_an: Path, truoc: dict | None, duoc_doi: bool) -> str:
         _nho(du_an, truoc)
     ghi_json(f, nay)
     return ""
+
+
+def cac_phan(du_an: Path) -> list[dict]:
+    """Các phần nội dung của phim theo thứ tự, để người dùng chọn nhạc cho từng phần. AI chưa chia thì mỗi cảnh là một phần."""
+    ds, ra = (tho(du_an) or {"canh": []})["canh"], {}
+    chia = any(c.get("phan") for c in ds)
+    for c in ds:
+        x = ra.setdefault((c.get("phan") or "Khác") if chia else c["ten"], {"canh": [], "giay": 0})
+        x["canh"].append(c["id"])
+        x["giay"] = round(x["giay"] + c["giay"], 1)
+    return [{"ten": k, **v} for k, v in ra.items()]
 
 
 def loi_nhan(du_an: Path) -> str:
