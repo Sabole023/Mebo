@@ -58,9 +58,16 @@ def _gom(du_an: Path, video: str) -> tuple[list[dict], dict[Path, str], list[str
         co.add(ten.lower())
         cho[p] = f"{folder}/{ten}"
         return cho[p]
+    for d in dong:  # chữ và lớp hiệu ứng không có file riêng; phụ đề đọc thẳng từ dự án, vì vào timeline nó đã thành hình
+        if Path(d["file"]).name == Path(canh.TRONG).name and (d.get("chu") or d.get("fx")):
+            d["file"] = d["moi"] = ""
+            if (d.get("chu") or "").startswith("@"):
+                d["chu"] = "@" + str((goc / d["chu"][1:]).resolve())
+                if not Path(d["chu"][1:]).is_file():
+                    thieu.append(Path(d["chu"]).name)
     for loai in "VA":  # file có hình thì nằm ở folder hình, dù tiếng của nó cũng được dùng
         for d in dong:
-            if t := next((x for x in d["track"].upper().split("+") if x[0] == loai), None):
+            if d["file"] and (t := next((x for x in d["track"].upper().split("+") if x[0] == loai), None)):
                 d.setdefault("moi", dat(d["file"], _loai(t, d)))
     for d in dong:
         if d.get("lut"):
@@ -113,9 +120,9 @@ def _lenh(*a) -> list[str]:
     return [sys.executable, "-X", "utf8", str(VEDIT), *map(str, a)]
 
 
-def _chay(lenh: list[str], huy) -> None:
+def _chay(lenh: list[str], huy, noi: Path | None = None) -> None:
     with tempfile.TemporaryFile() as ra:
-        p = subprocess.Popen(lenh, stdin=subprocess.DEVNULL, stdout=ra, stderr=subprocess.STDOUT, creationflags=AN)
+        p = subprocess.Popen(lenh, cwd=noi, stdin=subprocess.DEVNULL, stdout=ra, stderr=subprocess.STDOUT, creationflags=AN)
         while p.poll() is None:
             if huy():  # tắt cả FFmpeg do lệnh này mở, nếu không file dở còn bị giữ
                 subprocess.run(["taskkill", "/T", "/F", "/PID", str(p.pid)], capture_output=True, creationflags=AN)
@@ -187,9 +194,9 @@ def xuat(du_an: Path, video: str, phan_mem: str, dich: str | None = None, ten: s
         while moi.exists():
             moi, k = noi / f"{goc} ({k})", k + 1
         if phan_mem == "CapCut":
-            _chay(_lenh("layers", plan, tam / KEO, "--fps", fps, "--size", khung), huy)
+            _chay(_lenh("layers", plan, tam / KEO, "--fps", fps, "--size", khung), huy, du_an / canh.DOCS)
         else:
-            _chay(_lenh("build", plan, tam / XML, "--fps", fps, "--size", khung, "--name", goc, "--root", moi, "--home", tam, "--cho", phan_mem.lower(), "--tieng", tam / SAN), huy)
+            _chay(_lenh("build", plan, tam / XML, "--fps", fps, "--size", khung, "--name", goc, "--root", moi, "--home", tam, "--cho", phan_mem.lower(), "--tieng", tam / SAN), huy, du_an / canh.DOCS)  # chạy trong dự án để thấy phông chữ của nó
             for x in (".otio", ".bang.csv", *([".xml"] if phan_mem == "DaVinci" else [])):  # DaVinci đọc XML thì tiếng thành mono, nên có file .fcpxml riêng
                 (tam / XML).with_suffix(x).unlink(missing_ok=True)
         mau, da_nap = (tam / XML).with_suffix(".mau.json"), None
@@ -199,6 +206,7 @@ def xuat(du_an: Path, video: str, phan_mem: str, dich: str | None = None, ten: s
         if d["co_mau"]:
             _bang_mau(tam, dong, da_nap)
         plan.unlink()
+        shutil.rmtree(tam / "anh", ignore_errors=True)  # ảnh trong suốt vedit.py tự đặt cho chữ và lớp hiệu ứng
         for lan in range(20):  # phần mềm diệt virus có thể đang giữ file vừa chép
             try:
                 tam.rename(moi)
