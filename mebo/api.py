@@ -10,7 +10,7 @@ import webbrowser
 from pathlib import Path
 from urllib.parse import urlsplit
 
-from . import bandung, bia, bo_may, bo_sung, brief, caidat, canh, canhphim, capnhat, dieuphoi, ghichu, kichban, locgiong, luu, mau, nhac, phanloai, phong, phude, song, source, tai_lieu, thungrac, token_dem, trangthai, xem, xuat, xemnhe
+from . import bandung, bia, bo_may, bo_sung, brief, caidat, canh, canhphim, capnhat, dieuphoi, ghichu, kho, kichban, locgiong, luu, mau, nhac, phanloai, phong, phude, song, source, tai_lieu, thungrac, token_dem, trangthai, xem, xuat, xemnhe
 from .tep import doc_json, ghi_json
 
 HAM = {"cau_hinh", "danh_sach", "do_xoa", "xoa_du_an", "lay_lai_du_an", "xoa_han_du_an", "chon_lai_source", "dat_ma", "du_an", "kiem_brief", "dem_source", "tao", "chay", "tam_dung", "tra_loi", "hoi",
@@ -18,7 +18,7 @@ HAM = {"cau_hinh", "danh_sach", "do_xoa", "xoa_du_an", "lay_lai_du_an", "xoa_han
        "duyet_source", "dua_ve", "them_ghi_chu", "xoa_ghi_chu", "nghe_giong", "dat_loc_giong", "gui_ghi_chu", "doc_chu", "hien_file",
        "chon_file", "chon_folder", "kiem_tra_may", "dang_xuat_ai", "tim_ai", "chi_cho_ai", "ban_moi", "cap_nhat", "tin_ban", "da_xem_ban", "mo_lai", "mo_link", "luu", "cac_moc", "ve_moc", "do_chep", "chep", "huy_chep", "do_xuat", "xuat", "mo_xuat", "luu_cai_dat", "dat_ai", "dang_nhap_ai", "kiem_ai", "dat_bo_cuc", "dat_xem_kho", "chon", "xem_clip", "anh_lon", "song_kho", "tien_do", "mau_canh", "song", "cho_doi", "toan_man_hinh", "dong_app"}
 HAM |= {"nhap", "luu_nhap", "tao_nhap", "sua_ho_so", "xem_kich_ban", "doc_nhanh", "huy_doc_nhanh", "xac_nhan", "cac_font", "huy_tin", "sua_tin", "xep_canh", "luu_phu_de",
-        "mo_dung", "luu_dung", "bo_dung", "ban_nhe", "song_dung", "khung_net", "tep_kho", "them_anh", "dung_hinh", "phong_chu", "nghe_phu_de", "doc_srt", "ghi_srt", "xong_dung", "dat_phim", "dat_muc_xem",
+        "mo_dung", "luu_dung", "bo_dung", "ban_nhe", "song_dung", "khung_net", "tep_kho", "them_anh", "dung_hinh", "phong_chu", "kho_chung", "lay_kho", "them_kho", "bo_kho", "nghe_phu_de", "doc_srt", "ghi_srt", "xong_dung", "dat_phim", "dat_muc_xem",
         "bo_sung", "tai_bo_sung", "huy_bo_sung", "go_bo_sung"}
 GOC = Path(__file__).resolve().parent.parent
 CHU = (".md", ".csv", ".txt")
@@ -387,6 +387,36 @@ class Api:
         p = p if p.suffix.lower() == ".srt" else p.with_name(p.name + ".srt")
         p.write_text(chu, encoding="utf-8-sig", newline="\n")
         return p.name
+
+    # --- Kho âm thanh, sticker ---
+    def _kho(self) -> dict[str, dict]:
+        return {x["ma"]: x for x in kho.tat_ca(self._f.with_name("cua-toi"))}
+
+    def kho_chung(self) -> list[dict]:
+        return [{k: v for k, v in x.items() if k != "tep"} for x in self._kho().values()]
+
+    def tep_kho_chung(self, ma: str) -> Path | None:
+        x = self._kho().get(ma)
+        return x and x["tep"]
+
+    def lay_kho(self, ten: str, ma: str, fps: list[int]) -> dict:
+        """Chép một món trong kho vào dự án, trả về đường dẫn như trong plan."""
+        da, x = self._du_an(ten), self._kho().get(ma)
+        if not x:
+            raise LoiApi("Món này không còn trong kho")
+        r = self._tt_anh(da, kho.vao_du_an(da, x), fps)
+        if r["tt"].get("mat"):
+            raise LoiApi("Không mở được file này. Có thể file bị hỏng")
+        return r
+
+    def them_kho(self, folder: bool = False) -> dict | None:
+        ds = self._hop_thoai("FOLDER", False) if folder else self._hop_thoai("OPEN", True, (f"Âm thanh, hình ({';'.join('*' + d for d in kho.AM + kho.HINH)})",))
+        return kho.them(self._f.with_name("cua-toi"), ds) if ds else None
+
+    def bo_kho(self, ma: str) -> None:
+        """Chỉ bỏ bản chép trong Của tôi; phim đã dùng vẫn có bản riêng."""
+        if (x := self._kho().get(ma)) and x["rieng"]:
+            x["tep"].unlink(missing_ok=True)
 
     def tep_font(self, ma: str) -> Path | None:
         """Chỉ những file đã liệt kê ở trên mới được đưa cho trang."""

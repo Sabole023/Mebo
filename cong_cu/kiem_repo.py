@@ -4,7 +4,7 @@ import sys
 from pathlib import Path
 
 CAM = {"caidat.json", "nhap.json", "ban-da-xem.txt", "thoi-gian.json", "NHAT-KY.md", "ho-so-nguoi-dung.md", ".env"}
-BO_FOLDER = {"thu-vien", "bo-sung", "__pycache__", ".git", ".venv", "python"}  # python: bản riêng do bộ cài đặt vào
+BO_FOLDER = {"thu-vien", "bo-sung", "cua-toi", "__pycache__", ".git", ".venv", "python"}  # python: bản riêng do bộ cài đặt vào
 MAU = {"email": r"[\w.+-]+@(?!users\.noreply\.github\.com)[\w-]+\.(com|vn|net|org)\b",
        "đường dẫn cá nhân": r"[A-Za-z]:[\\/]+Users[\\/]+(?!<)\w+", "API key": r"sk-[A-Za-z]{2,}-[\w-]{12,}|AIza[\w-]{30,}|gh[pousr]_\w{30,}"}
 KEM = ("mebo/kem/", "ui/phong/GIAY-PHEP.txt")  # thư viện và phông nguyên bản của người khác, phải giữ dòng ghi tên tác giả

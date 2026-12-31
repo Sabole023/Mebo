@@ -8,8 +8,10 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from urllib.parse import unquote, urlsplit
 
+from . import kho
+
 KIEU = {".html": "text/html; charset=utf-8", ".css": "text/css; charset=utf-8", ".js": "text/javascript; charset=utf-8",
-        ".svg": "image/svg+xml", ".mp4": "video/mp4", ".webm": "video/webm", ".m4a": "audio/mp4", ".wav": "audio/wav", ".mp3": "audio/mpeg", ".flac": "audio/flac", ".ogg": "audio/ogg", ".jpg": "image/jpeg", ".png": "image/png", ".ttf": "font/ttf", ".otf": "font/otf"}
+        ".svg": "image/svg+xml", ".mp4": "video/mp4", ".webm": "video/webm", ".m4a": "audio/mp4", ".wav": "audio/wav", ".mp3": "audio/mpeg", ".flac": "audio/flac", ".ogg": "audio/ogg", ".jpg": "image/jpeg", ".png": "image/png", ".jpeg": "image/jpeg", ".gif": "image/gif", ".webp": "image/webp", ".aac": "audio/aac", ".ttf": "font/ttf", ".otf": "font/otf"}
 CUA_DU_AN = (".mp4", ".webm", ".m4a", ".wav", ".mp3", ".flac", ".ogg", ".jpg", ".png")
 CSP = ("default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; font-src 'self'; media-src 'self'; "
        "connect-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'")
@@ -60,6 +62,8 @@ def mo(api, ui: Path):
                 f = (ui / "/".join(p[1:])).resolve()
             elif p[0] == "font" and (f := api.tep_font(p[1])):
                 goc, duoi = f.parent, (".ttf", ".otf")
+            elif p[0] == "kho" and (f := api.tep_kho_chung(p[1])):
+                goc, duoi = f.parent, (*kho.AM, *kho.HINH)
             elif p[0] == "du-an" and (goc := api.folder(p[1], True)):
                 duoi, f = CUA_DU_AN, (goc / "/".join(p[2:])).resolve()
             else:
