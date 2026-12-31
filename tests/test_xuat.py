@@ -155,18 +155,18 @@ class Xuat(unittest.TestCase):
                 kq = self.chay(pm)
                 d = Path(kq["folder"] if isinstance(kq, dict) else kq)
                 san = [x for x in self.ds(d) if "_" in x and x.rsplit("_", 1)[-1].split(".")[0].isalnum() and len(x.rsplit("_", 1)[-1].split(".")[0]) == 20]
-                self.assertEqual(sorted(x[-4:] for x in san), [".mov", ".mov", ".wav"])
+                self.assertEqual(sorted(x[-4:] for x in san), [".mov", ".wav"])  # anh co chuyen dong va tieng doi toc do; hinh doi toc do giu file goc
                 chu = unquote(next(d.glob("*" + duoi)).read_text("utf-8"))
                 for x in san:
                     self.assertIn(Path(x).name, chu)
-                self.assertNotIn("dang-xuat", chu)
+                self.assertNotIn("dang-xuat", chu); self.assertIn("timeremap" if pm == "Premiere" else "<timeMap", chu)
 
     def test_can_tang_qua_nhieu_thi_co_file_chinh_san(self):
         self.dong[4][7] = 15
         self.ghi()
         d = self.chay()
         self.assertEqual(len(list((d / "04 Nhạc").iterdir())), 1)
-        self.assertEqual(len(list((d / "07 Tiếng đã chỉnh sẵn").glob("*.wav"))), 1)
+        self.assertEqual(len(list((d / "07 Đã làm sẵn").glob("*.wav"))), 1)
 
     def test_thieu_file_thi_dung(self):
         (self.tv / "vút.wav").unlink()

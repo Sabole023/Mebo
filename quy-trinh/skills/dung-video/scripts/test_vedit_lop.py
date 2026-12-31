@@ -114,5 +114,31 @@ class Lop(unittest.TestCase):
         self.assertEqual(x.returncode, 0, x.stdout[-800:] + x.stderr[-2500:]); ten = {q.name[:2]: q for q in (self.d / "capcut").iterdir()}; self.assertEqual(sorted(ten), ["A1", "V1", "V2", "V3"])
         self.gan(self.diem(ten["V1"], 45, .95, .5), (32, 32, 192)); self.gan(self.diem(ten["V3"], 65, .5, .5), (223, 223, 63))
 
+    def test_toc_vi_tri_co_xoay_con_sua_duoc(self):
+        import xml.etree.ElementTree as ET
+        ff("-f", "lavfi", "-i", "color=0x208020:s=180x320:r=30:d=2", "-pix_fmt", "yuv420p", self.d / "doc.mp4"); ff("-f", "lavfi", "-i", "sine=600:d=1", "-c:a", "libvorbis", self.d / "coi.ogg")
+        p = self.d / "sua.csv"
+        with open(p, "w", encoding="utf-8-sig", newline="") as h:
+            w = csv.DictWriter(h, COT, restval=""); w.writeheader(); w.writerows([
+                {"track": "V1+A1", "file": "do.mp4", "in": 0, "out": .5}, {"track": "V1+A1", "file": "do.mp4", "in": 0, "out": .5},
+                {"track": "V1", "file": "do.mp4", "in": 0, "out": 1, "toc": 2}, {"track": "V1", "file": "doc.mp4", "in": 0, "out": .5, "hinh": "x:0.1 y:0.2 co:0.5 xoay:10"},
+                {"track": "A2", "file": "coi.ogg", "in": 0, "out": .5, "start": 0}])
+        for cho in ("premiere", "davinci"):
+            x = sp.run(["python", "-X", "utf8", vedit.__file__, "build", str(p), str(self.d / f"s_{cho}.xml"), "--fps", "30", "--size", "320x180", "--name", "x", "--cho", cho], capture_output=True, text=True, encoding="utf-8")
+            self.assertEqual(x.returncode, 0, x.stdout[-800:] + x.stderr[-2500:])
+        ds = ET.parse(self.d / "s_premiere.xml").findall(".//sequence/media/video/track/clipitem")
+        self.assertEqual([(c.findtext("name"), c.findtext("start"), c.findtext("end")) for c in ds], [("do.mp4", "0", "15"), ("do.mp4", "15", "30"), ("do.mp4", "30", "45"), ("doc.mp4", "45", "60")])
+        self.assertEqual(len({c.get("id") for c in ds}), 4); self.assertEqual([[f.findtext("effect/name") for f in c.findall("filter")] for c in ds], [[], [], ["Time Remap"], ["Basic Motion"]])
+        g = {q.findtext("parameterid"): q.find("value") for q in ds[3].iter("parameter")}
+        self.assertAlmostEqual(float(g["scale"].text), 28.125, 3); self.assertEqual(float(g["rotation"].text), 10)
+        self.assertAlmostEqual(float(g["center"].findtext("horiz")), .1 * 320 / 180, 4); self.assertAlmostEqual(float(g["center"].findtext("vert")), .2 * 180 / 320, 4)
+        v = ds[3].find("file/media/video/samplecharacteristics"); self.assertEqual((v.findtext("width"), v.findtext("height")), ("180", "320"))  # thieu co hinh thi Premiere coi la 720x480 va dat lech
+        r = ET.parse(self.d / "s_davinci.fcpxml"); ds = [c for c in r.iter() if c.tag in ("clip", "asset-clip") and c.get("lane") is None]
+        self.assertEqual([c.tag for c in ds], ["clip", "clip", "asset-clip", "clip"]); self.assertEqual(len(ds[2].findall("timeMap/timept")), 2)
+        a = ds[3].find("adjust-transform"); X, Y = map(float, a.get("position").split())
+        self.assertAlmostEqual(X, 10 * (320 / 180) * 320 / 101.25, 2); self.assertAlmostEqual(Y, -20, 3); self.assertEqual(float(a.get("rotation")), -10)
+        nguon = {q.get("id"): q for q in r.iter("asset")}; self.assertIsNone(nguon[ds[2].get("ref")].get("hasAudio"))  # clip doi toc do khong keo theo tieng goc
+        for f in ("s_premiere.xml", "s_davinci.fcpxml"): self.assertNotIn(".ogg", (self.d / f).read_text("utf-8")); self.assertIn("coi.wav", (self.d / f).read_text("utf-8"))
+
 
 if __name__ == "__main__": unittest.main()

@@ -13,7 +13,7 @@ from . import canh, luu
 
 PHAN_MEM = ("Premiere", "DaVinci", "CapCut")
 VEDIT = Path(__file__).resolve().parent.parent / "quy-trinh/skills/dung-video/scripts/vedit.py"
-HINH, CHU, MAU, SAN, KEO = "01 Hình", "02 Chữ", "06 Màu", "07 Tiếng đã chỉnh sẵn", "00 Kéo vào CapCut"
+HINH, CHU, MAU, SAN, KEO = "01 Hình", "02 Chữ", "06 Màu", "07 Đã làm sẵn", "00 Kéo vào CapCut"
 XML, XEM, BANG = "Mở file này.xml", "Xem thử.mp4", "Màu cho từng đoạn.csv"
 AN = getattr(subprocess, "CREATE_NO_WINDOW", 0)
 

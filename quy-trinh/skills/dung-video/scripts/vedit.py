@@ -517,15 +517,17 @@ def ghi_fcpxml(out, ten, tr, fps, khung, where, tc, mau=None):  # cho DaVinci: d
     x = ET.Element("fcpxml", version="1.9"); R = ET.SubElement(x, "resources"); co = {}
     dang = lambda i, w, h, f: ET.SubElement(R, "format", id=i, name="FFVideoFormatRateUndefined", frameDuration=f"{f.denominator}/{f.numerator}s", width=str(w), height=str(h))
     dang("r0", *khung, fps); ET.SubElement(R, "effect", id="r1", name="Cross Dissolve", uid="FxPlug:4731E73A-8DAC-4113-9A30-AE85B1761265")
-    def nguon(c):
-        if c["p"] not in co:
+    def nguon(c, cam=False):  # cam: khai rieng mot ban chi co hinh, vi DaVinci bo qua srcEnable va keo ca tieng theo
+        ma = (c["p"], cam)
+        if ma not in co:
             d, i = c["d"], f"r{len(R)}"; k = dict(id=i, name=c["p"].name, start=g(tc(c)), duration=g(c["end"]))
             if d["v"]: dang(i + "f", d["w"], d["h"], d["fps"]); k.update(hasVideo="1", format=i + "f")
-            if d["a"]: k.update(hasAudio="1", audioSources="1", audioChannels=str(d["a"].get("channels", 1)))
-            u = where(c["p"]).as_posix(); ET.SubElement(ET.SubElement(R, "asset", k), "media-rep", kind="original-media", src="file://localhost/" + quote(u.lstrip("/"), safe="/:")); co[c["p"]] = i
-        return co[c["p"]]
+            if d["a"] and not cam: k.update(hasAudio="1", audioSources="1", audioChannels=str(d["a"].get("channels", 1)))
+            u = where(c["p"]).as_posix(); ET.SubElement(ET.SubElement(R, "asset", k), "media-rep", kind="original-media", src="file://localhost/" + quote(u.lstrip("/"), safe="/:")); co[ma] = i
+        return co[ma]
     def doan(cha, c, loai, cho, **k):
-        s, i = tc(c), nguon(c); e = ET.SubElement(cha, "clip", name=c["p"].name, offset=g(cho), start=g(s + c["a"]), duration=g(c["n"]), tcFormat="NDF", **({"enabled": "0"} if c.get("tat") else {}), **k)
+        nhanh = loai == "V" and c["toc"] != 1 and "bien" in c; s, i = tc(c), nguon(c, nhanh)  # doi toc do: DaVinci goi <clip> thanh compound clip, asset-clip thi giu la clip thuong
+        e = ET.SubElement(cha, "asset-clip" if nhanh else "clip", {"ref": i, "srcEnable": "video"} if nhanh else {}, name=c["p"].name, offset=g(cho), start=g(s + c["a"]), duration=g(c["n"]), tcFormat="NDF", **({"enabled": "0"} if c.get("tat") else {}), **k)
         if loai == "A":
             n = c["d"]["a"].get("channels", 1)
             ds = [(f, f"{max(-100, v):.4f}") for f, v in moc_am(c, fps)]; m = ET.SubElement(e, "adjust-volume", amount=ds[0][1])
@@ -533,7 +535,14 @@ def ghi_fcpxml(out, ten, tr, fps, khung, where, tc, mau=None):  # cho DaVinci: d
                 m = ET.SubElement(ET.SubElement(m, "param", name="amount", value=ds[0][1]), "keyframeAnimation")
                 for f, v in ds: ET.SubElement(m, "keyframe", time=g(s + c["a"] + f), value=v)
             ET.SubElement(e, "audio", ref=i, offset=g(s), start=g(s), duration=g(c["end"]), srcCh="1, 2" if n > 1 else "1")
-        else: ET.SubElement(e, "video", ref=i, offset=g(s), start=g(s), duration=g(c["end"]))
+        else:
+            k, _, x, y, xoay = doi_bien(c, khung)
+            if nhanh:
+                m = ET.SubElement(e, "timeMap")
+                for t in (0, c["end"]): ET.SubElement(m, "timept", time=g(s + t), value=g(s + t * c["toc"]), interp="linear")
+            W, H = map(int, khung); f = min(W / c["d"]["w"], H / c["d"]["h"])  # DaVinci tinh do lech theo co clip khi vua khung, khong theo khung
+            if (k, x, y, xoay) != (1, 0, 0, 0): ET.SubElement(e, "adjust-transform", position=f"{x * 100 * W / H * W / (c['d']['w'] * f):.5f} {-y * 100 * H / (c['d']['h'] * f) + 0:.5f}", scale=f"{k:.6f} {k:.6f}", rotation=f"{-xoay + 0:g}")
+            if not nhanh: ET.SubElement(e, "video", ref=i, offset=g(s), start=g(s), duration=g(c["end"]))
         return e
     dau = 3600 * round(fps); dai = max(c["at"] + c["n"] for L in tr.values() for c in L)
     q = ET.SubElement(ET.SubElement(ET.SubElement(ET.SubElement(x, "library"), "event", name=ten), "project", name=ten), "sequence", format="r0", tcStart=g(dau), tcFormat="NDF", duration=g(dai))
@@ -547,7 +556,7 @@ def ghi_fcpxml(out, ten, tr, fps, khung, where, tc, mau=None):  # cho DaVinci: d
     if dai > cur: trong(cur, dai)
     for lop, (n, L) in enumerate(((n, L) for n, L in tr.items() if n != "V1"), 1):
         for c in L:
-            tu, s, cha = [k for k in khoi if k[0] <= c["at"]][-1]; e = doan(cha, c, n[0], s + c["at"] - tu, lane=str(lop)); nho.append((e, c)) if n[0] == "V" else None
+            tu, s, cha = khoi[0] if n[0] == "A" else [k for k in khoi if k[0] <= c["at"]][-1]; e = doan(cha, c, n[0], s + c["at"] - tu, lane=str(lop)); nho.append((e, c)) if n[0] == "V" else None
     for e, c in nho:  # DTD: ghi chu nam sau cac clip gan kem
         if c["note"]: ET.SubElement(e, "marker", start=g(tc(c) + c["a"]), duration=g(1), value=c["note"])
         if c["lut"] and (m := (mau or {}).get(c["lut"])):  # DaVinci chi doc khi tich "Use color information" luc nhap
@@ -574,6 +583,24 @@ def doc_toc(s):  # cot toc: 2 la nhanh gap doi, 0.5 la cham mot nua, am la tua n
     t = Fraction(s or "1")
     if not Fraction(1, 10) <= abs(t) <= 10: raise ValueError
     return t
+
+def can_ve(p, c):  # chuyen canh giua hai clip phai ve san: kieu rieng cua Mebo, hoac thieu hinh du hai dau
+    h = c["fade"] // 2
+    return bool(p and h) and (c["chuyen"] not in ("", "mo") or not c["anh"] and c["a"] < h or p["a"] + p["n"] + h > p["end"])
+
+def danh_dau_sua(L):  # vi tri, co, xoay, toc do deu thi Premiere va DaVinci co san: de nguyen file goc va ghi thong so, nguoi dung con sua duoc
+    for i, c in enumerate(L):
+        sau = L[i + 1] if i + 1 < len(L) else None; o = dict(x.split(":", 1) for x in c["chinh"].split() if ":" in x)
+        if not c["hinh"] or rong(c["p"]) or c["fx"] or c["toc"] < 0 or can_ve(L[i - 1] if i else None, c) or sau and can_ve(c, sau): continue
+        try: s = {k: float(o.pop(k, g)) for k, g in (("x", 0), ("y", 0), ("co", 1), ("xoay", 0))}
+        except ValueError: continue
+        kin = o.pop("vua", "tron") == "kin"
+        if o: continue
+        if c["chinh"] or c["toc"] != 1: c["bien"] = {**s, "kin": kin}
+
+def doi_bien(c, khung):  # (co so voi vua khung, co so voi diem anh goc, lech ngang, lech doc theo ty le khung, goc xoay)
+    b = c.get("bien") or dict(x=0, y=0, co=1, xoay=0, kin=False); W, H = map(int, khung); a, d = W / c["d"]["w"], H / c["d"]["h"]; k = b["co"] * (max(a, d) / min(a, d) if b["kin"] else 1)
+    return k, k * min(a, d), b["x"], b["y"], b["xoay"]
 
 def san(c, fps, h0, h1, kho):  # lam san doan doi toc do hoac anh (them h0, h1 frame hinh du hai dau), roi thay vao clip: moi lenh sau do doc nhu clip thuong
     t, hinh, anh, p = abs(c["toc"]), c["hinh"], c["anh"], c["p"]; n = c["n"] + h0 + h1; v0 = c["a"] - h0; st = p.stat()
@@ -669,7 +696,7 @@ def san_hinh(c, fps, h0, h1, kho, co, nen_mau, may_ve):  # ve san clip co cot hi
     else: os.utime(q)
     c.setdefault("goc", dict(p=p, a=c["a"], d=d, toc=c["toc"])); c.update(p=q, d=probe(q), a=h0, end=n, lut=None if nen_mau else c["lut"])
 
-def load(plan, fps, noi=None, co=None, nen_mau=True, may_ve=None, phim=False, bao_bo=True):  # may_ve, phim: chi preview dung, giu lai lop hieu ung de ghep sau. plan.csv: track,file,in,out,start,fade,lut,gain,note,muc,toc,hinh; co: khung cua phim, khong co thi bo qua cot hinh; nen_mau: ap LUT luon vao doan ve san   (giay; fade = so frame)
+def load(plan, fps, noi=None, co=None, nen_mau=True, may_ve=None, phim=False, bao_bo=True, sua=False):  # may_ve, phim: chi preview dung, giu lai lop hieu ung de ghep sau. plan.csv: track,file,in,out,start,fade,lut,gain,note,muc,toc,hinh; co: khung cua phim, khong co thi bo qua cot hinh; nen_mau: ap LUT luon vao doan ve san   (giay; fade = so frame)
     base, cache, tracks, err = Path(plan).resolve().parent, {}, {}, []
     fr = lambda s: round(Fraction(str(s)) * fps)
     with open(plan, encoding="utf-8-sig", newline="") as f: rows = [(i, {k: (v or "").strip() for k, v in r.items() if k and not isinstance(v, list)}) for i, r in enumerate(csv.DictReader(f), 2)]
@@ -710,8 +737,9 @@ def load(plan, fps, noi=None, co=None, nen_mau=True, may_ve=None, phim=False, ba
                 elif min(c["n"], prev["n"]) < c["fade"] + prev["fade"] // 2: err.append(f"dong {i}: clip qua ngan so voi dissolve")
             L.append(c)
     if err: sys.exit("LOI PLAN:\n" + "\n".join(err))
+    for L in tracks.values() if sua else (): danh_dau_sua(L)
     lam = [(c, c["fade"] // 2 if c["hinh"] else 0, L[j + 1]["fade"] // 2 if c["hinh"] and j + 1 < len(L) else 0) for L in tracks.values() for j, c in enumerate(L)]
-    ve = [x for x in lam if co and x[0]["hinh"] and (x[0]["chinh"] or x[0]["fx"]) and not rong(x[0]["p"])]; lam = [(c, h0 if c["anh"] else min(h0, c["a"]), min(h1, c["end"] - c["a"] - c["n"])) for c, h0, h1 in lam if (c["toc"] != 1 or c["anh"]) and not rong(c["p"])]
+    ve = [x for x in lam if co and x[0]["hinh"] and (x[0]["chinh"] or x[0]["fx"]) and not rong(x[0]["p"]) and "bien" not in x[0]]; lam = [(c, h0 if c["anh"] else min(h0, c["a"]), min(h1, c["end"] - c["a"] - c["n"])) for c, h0, h1 in lam if (c["toc"] != 1 and "bien" not in c or c["anh"]) and not rong(c["p"])]
     chu = [L for L in tracks.values() if any(rong(c["p"]) for c in L)]
     if lam or ve or chu:
         app = noi_app(plan); kho = Path(noi).resolve() if noi else (app or base) / "san"  # noi: folder project dang xuat, doan lam san phai di kem
@@ -781,6 +809,20 @@ def levels(tr, fps):  # gain "=-27": tu do am luong doan do va dua ve -27 dB tru
 def goc_du_an(plan):  # folder du an: noi co "Video raw", khong co thi dung folder chua plan
     return next((p for p in (plan, *plan.parents) if (p / "Video raw").is_dir()), plan)
 
+def hieu_ung_xml(e, c, khung):  # vi tri, co, xoay, toc do cua Premiere
+    from xml.etree import ElementTree as ET
+    def bo(ten, ma, loai, *ds):
+        g = ET.SubElement(ET.SubElement(e, "filter"), "effect")
+        for k, v in (("name", ten), ("effectid", ma), ("effectcategory", "motion"), ("effecttype", loai), ("mediatype", "video")): ET.SubElement(g, k).text = v
+        for m, t, v in ds:
+            q = ET.SubElement(g, "parameter"); ET.SubElement(q, "parameterid").text = m; ET.SubElement(q, "name").text = t; x = ET.SubElement(q, "value")
+            if isinstance(v, tuple):
+                for k, y in zip(("horiz", "vert"), v): ET.SubElement(x, k).text = f"{y:.6f}"
+            else: x.text = v
+    _, k, x, y, xoay = doi_bien(c, khung)
+    if abs(k - 1) > 1e-6 or x or y or xoay: bo("Basic Motion", "basic", "motion", ("scale", "Scale", f"{k * 100:.4f}"), ("rotation", "Rotation", f"{xoay:g}"), ("center", "Center", (x * int(khung[0]) / c["d"]["w"], y * int(khung[1]) / c["d"]["h"])), ("centerOffset", "Anchor Point", (0, 0)))
+    if c["toc"] != 1 and "bien" in c: bo("Time Remap", "timeremap", "motion", ("variablespeed", "variablespeed", "0"), ("speed", "speed", f"{float(c['toc']) * 100:g}"), ("reverse", "reverse", "FALSE"), ("frameblending", "frameblending", "FALSE"))
+
 def sua_xml(out, khung, fps, cam, tr, kenh):  # Premiere: can file://localhost/F%3a/, ten file thuong, khung hinh cua sequence, khong khai tieng cho file cam
     from urllib.parse import unquote
     from xml.etree import ElementTree as ET
@@ -798,6 +840,10 @@ def sua_xml(out, khung, fps, cam, tr, kenh):  # Premiere: can file://localhost/F
                         (c, "pixelaspectratio", "square"), (c, "fielddominance", "none")): ET.SubElement(e, k).text = str(v)
     for t, L in zip(x.findall(".//sequence/media/video/track"), (L for n, L in tr.items() if n[0] == "V")):  # clip goc di kem: de tat
         for e, c in zip(t.findall("clipitem"), L):
+            hieu_ung_xml(e, c, khung)
+            if (v := e.find("file/media/video")) is not None and v.find("samplecharacteristics") is None:  # thieu thi Premiere coi file la 720x480, vi tri lech het
+                g = ET.SubElement(v, "samplecharacteristics")
+                for k, t in (("width", "w"), ("height", "h")): ET.SubElement(g, k).text = str(c["d"][t])
             if not c.get("tat"): continue
             if (b := e.find("enabled")) is None: b = ET.Element("enabled"); e.insert(1, b)
             b.text = "FALSE"
@@ -817,7 +863,7 @@ def mang_theo(o, tr, fps, co, kho):  # Premiere va DaVinci khong co hieu ung cua
     moi = []
     for c in tr["V1"]:
         p, hd = moi[-1] if moi else None, c["fade"] // 2
-        if p and hd and (c["chuyen"] not in ("", "mo") or not c["anh"] and c["a"] < hd or p["a"] + p["n"] + hd > p["end"]):
+        if can_ve(p, c):
             chung = p["lut"] == c["lut"]; bo = {"lut": None} if chung else {}  # cung LUT thi de clip mang LUT nhu moi clip khac, khac thi ap luon
             q = ve("ChuyenCanh", "", {"V1": [{**p, **bo, "at": 0, "a": p["a"] + p["n"] - hd, "n": hd, "fade": 0}, {**c, **bo, "at": hd, "n": hd}]})
             p["n"] -= hd; moi += [clip(c, q, c["at"] - hd, 0, 2 * hd, f"CHUYEN CANH {c['chuyen'] or 'mo'}", c["lut"] if chung else None)]; c.update(at=c["at"] + hd, a=c["a"] + hd, n=c["n"] - hd, fade=0)
@@ -867,8 +913,14 @@ def build(o):
         if not o.root: return p
         if home not in p.parents: sys.exit(f"LOI: {p} nam ngoai {home}, khong doi sang --root duoc")
         return (PureWindowsPath if re.match(r"[A-Za-z]:", o.root) else Path)(o.root) / p.relative_to(home).as_posix()
-    tr_all = levels(load(o.plan, fps, o.tieng, tuple(map(int, o.size.split("x"))) if o.size else "dau", o.cho != "davinci", bao_bo=False), fps); tieng_san([c for n, L in tr_all.items() if n[0] == "A" for c in L], fps, o.tieng)
+    tr_all = levels(load(o.plan, fps, o.tieng, tuple(map(int, o.size.split("x"))) if o.size else "dau", o.cho != "davinci", bao_bo=False, sua=bool(o.cho)), fps); tieng_san([c for n, L in tr_all.items() if n[0] == "A" for c in L], fps, o.tieng)
+    la = {c["p"] for n, L in tr_all.items() if n[0] == "A" for c in L if c["p"].suffix.lower() in (".ogg", ".oga", ".opus")}  # DaVinci va Premiere khong doc duoc
+    for p in la:
+        q = p.with_suffix(".wav") if o.tieng else ((noi_app(o.plan) or plan) / "san" / f"{p.stem}.wav").resolve(); q.parent.mkdir(parents=True, exist_ok=True); ff("-i", p, "-vn", "-c:a", "pcm_s24le", q); d = probe(q)
+        for L in tr_all.values():
+            for c in L: c.update(p=q, d=d) if c["p"] == p else None
     d = tr_all["V1"][0]["d"]; tr_all = mang_theo(o, tr_all, fps, tuple(map(int, o.size.split("x"))) if o.size else (d["w"], d["h"]), Path(o.tieng).resolve() if o.tieng else (noi_app(o.plan) or plan) / "san")
+    for p in la if o.tieng else (): p.unlink()
     so_tc = lambda c: round(ot.from_timecode(c["d"]["tc"], R).value) if c["d"]["tc"] else 0
     for name, L in tr_all.items():
         tr = S.Track(name=name, kind=S.TrackKind.Video if name[0] == "V" else S.TrackKind.Audio); cur = 0
@@ -878,6 +930,7 @@ def build(o):
             tc = so_tc(c)
             clip = S.Clip(name=c["p"].name, source_range=ot.TimeRange(T(tc + c["a"]), T(c["n"])),
                           media_reference=S.ExternalReference(str(where(c["p"])), ot.TimeRange(T(tc), T(c["end"]))))
+            clip.metadata["mebo"] = {"so": f"{name}-{c['at']}"}  # hai clip giong het nhau thi thu vien ghi clip sau thanh the rong, Premiere bo ca file
             if c.get("tat"): clip.enabled = False
             if c["note"] and name[0] == "V":
                 clip.markers.append(S.Marker(name=c["note"], color="RED" if "MISSING" in c["note"] else "BLUE", marked_range=ot.TimeRange(T(tc + c["a"]), T(1))))

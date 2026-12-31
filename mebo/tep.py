@@ -27,7 +27,12 @@ def ghi_json(p: Path, d) -> None:
 
 
 def doc_json(p: Path, mac_dinh):
-    try:
-        return json.loads(Path(p).read_text(encoding="utf-8-sig"))
-    except FileNotFoundError:
-        return mac_dinh
+    for lan in range(20):  # đúng lúc file đang được thay bằng bản mới thì Windows từ chối
+        try:
+            return json.loads(Path(p).read_text(encoding="utf-8-sig"))
+        except FileNotFoundError:
+            return mac_dinh
+        except PermissionError:
+            if lan == 19:
+                raise
+            time.sleep(0.02)
