@@ -1,8 +1,10 @@
 """Bản xem nhẹ cho màn Tự chỉnh: mỗi file trong bản dựng có một bản hình nhỏ và một bản tiếng, làm ở nền với ưu tiên thấp. Source chỉ được đọc."""
 import array
 import hashlib
+import math
 import os
 import shutil
+import tempfile
 import threading
 from pathlib import Path
 
@@ -42,21 +44,26 @@ class Nhe:
         du_an, ra, cho = Path(du_an).resolve(), {}, {}
         if muc not in MUC:
             raise LoiXem("Mức xem không hợp lệ")
-        for t in tep:
+        for khoa in tep:
+            t, _, toc = khoa.partition("|")  # "đường dẫn|tốc độ"; Windows không cho dấu | trong tên file
+            toc = canh._so(toc, 1) if toc else 1
             p = (du_an / canh.DOCS / t).resolve()
             if not p.is_file():
-                ra[t] = {"loi": "Không thấy file"}
+                ra[khoa] = {"loi": "Không thấy file"}
                 continue
             ten = self._ten(p)
             if not (d := self._biet(ten, p)):
-                ra[t] = {"loi": "File bị hỏng"}
+                ra[khoa] = {"loi": "File bị hỏng"}
                 continue
-            x = ra[t] = {}
+            x = ra[khoa] = {}
             if d["tieng"]:
-                self._mot_ban(x, "tieng", du_an, p, f"{ten}.wav", d, 0, cho)
+                self._mot_ban(x, "tieng", du_an, p, f"{ten}{'' if toc == 1 else f'_{toc:g}'}.wav", {**d, "toc": toc}, 0, cho)
             if d["hinh"]:
-                duoi = ".webm" if d["trong"] else ".mp4"
-                self._mot_ban(x, "hinh", du_an, p, f"{ten}_{MUC[muc]}{duoi}", d, MUC[muc], cho)
+                if d.get("anh"):  # ảnh chỉ cần một bản, đủ nét cho mọi mức
+                    self._mot_ban(x, "hinh", du_an, p, f"{ten}{'.png' if d['trong'] else '.jpg'}", d, 1080, cho)
+                    continue
+                duoi = ("_nguoc" if toc < 0 else "") + (".webm" if d["trong"] else ".mp4")
+                self._mot_ban(x, "hinh", du_an, p, f"{ten}_{MUC[muc]}{duoi}", {**d, "toc": toc}, MUC[muc], cho)
                 if "hinh" not in x and (khac := next((f for m in MUC.values() if (f := f"{ten}_{m}{duoi}") and (du_an / CHO / f).is_file()), None)):
                     x["hinh"] = f"{CHO}/{khac}"  # xem tạm mức khác trong lúc chờ
         with self._khoa:
@@ -118,7 +125,7 @@ class Nhe:
 
     def _don(self, cho: Path) -> None:
         try:
-            ds = sorted((f for f in cho.iterdir() if f.suffix in (".mp4", ".webm", ".wav")), key=lambda f: f.stat().st_mtime)
+            ds = sorted((f for f in cho.iterdir() if f.suffix in (".mp4", ".webm", ".wav", ".jpg", ".png")), key=lambda f: f.stat().st_mtime)
             while ds and shutil.disk_usage(cho).free < CON_TRONG:
                 ds.pop(0).unlink(missing_ok=True)
         except OSError:
@@ -135,15 +142,39 @@ class Nhe:
             try:
                 f.parent.mkdir(parents=True, exist_ok=True)
                 self._don(f.parent)
-                self.xem._ra_file(self._lenh(d, p, cao), f, nhe=True)
+                (self._nguoc if cao and d.get("toc", 1) < 0 else lambda d, p, cao, f: self.xem._ra_file(self._lenh(d, p, cao), f, nhe=True))(d, p, cao, f)
             except (LoiXem, OSError) as e:
                 if not self.xem._cam:
                     self._hong[ten] = str(e)
 
+    def _nguoc(self, d: dict, p: Path, cao: int, f: Path) -> None:
+        """Bản hình chạy ngược: đảo từng 4 giây rồi nối, để file dài không ăn hết RAM."""
+        with tempfile.TemporaryDirectory() as t:
+            t, ds, het = Path(t), [], d["giay"]
+            so = max(1, math.ceil(het / 4))
+            for i in reversed(range(so)):
+                q = t / f"{i:05}{f.suffix}"
+                lenh = self._lenh({**d, "toc": 1}, p, cao)
+                k = lenh.index("-i")
+                lenh[k:k] = ["-ss", i * 4, "-t", 4]
+                k = lenh.index("-vf") + 1
+                lenh[k] += ",reverse"
+                self.xem._chay([*lenh, q], nhe=True)
+                if q.is_file():
+                    ds.append(q)
+            (t / "l.txt").write_text("".join(f"file '{q.name}'\n" for q in ds), encoding="utf-8")
+            self.xem._ra_file(["-f", "concat", "-safe", 0, "-i", t / "l.txt", "-c", "copy"], f, nhe=True)
+
     def _lenh(self, d: dict, p: Path, cao: int) -> list:
-        luong = max(1, (os.cpu_count() or 2) // 2)
+        luong, toc = max(1, (os.cpu_count() or 2) // 2), d.get("toc", 1)
+        if d.get("anh"):
+            return ["-i", p, "-vf", f"scale='trunc(iw*min(1,{cao}/min(iw,ih))/2)*2':'trunc(ih*min(1,{cao}/min(iw,ih))/2)*2'", "-frames:v", 1, *(["-pix_fmt", "rgba"] if d["trong"] else ["-q:v", 3])]
         if not cao:  # đầu file đúng 44 byte để màn hình lấy từng giây một
-            return ["-i", p, "-map", "0:a:0", "-af", "aresample=48000:async=1:first_pts=0", "-ac", 2, "-c:a", "pcm_s16le", "-map_metadata", -1, "-fflags", "+bitexact", "-flags:a", "+bitexact"]
+            v, loc = abs(toc), ["areverse"] if toc < 0 else []
+            while v < .5:
+                v, loc = v / .5, [*loc, "atempo=0.5"]
+            loc += [f"atempo={v:.6f}"] if v != 1 else []
+            return ["-i", p, "-map", "0:a:0", "-af", ",".join(["aresample=48000:async=1:first_pts=0", *loc]), "-ac", 2, "-c:a", "pcm_s16le", "-map_metadata", -1, "-fflags", "+bitexact", "-flags:a", "+bitexact"]
         co = f"scale='if(gt(iw,ih),-2,min({cao},iw))':'if(gt(iw,ih),min({cao},ih),-2)':flags=fast_bilinear:out_color_matrix=bt709:out_range=tv"
         if d["trong"]:  # H.264 không giữ được nền trong
             return ["-i", p, "-map", "0:v:0", "-an", "-vf", f"{co},format=yuva420p", "-fpsmax", 30, "-c:v", "libvpx-vp9", "-crf", 30, "-b:v", 0, "-deadline", "realtime", "-cpu-used", 8, "-g", 15, "-auto-alt-ref", 0, "-threads", luong, *_709]

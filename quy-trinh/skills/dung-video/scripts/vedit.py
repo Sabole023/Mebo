@@ -578,7 +578,7 @@ def doc_toc(s):  # cot toc: 2 la nhanh gap doi, 0.5 la cham mot nua, am la tua n
 def san(c, fps, h0, h1, kho):  # lam san doan doi toc do hoac anh (them h0, h1 frame hinh du hai dau), roi thay vao clip: moi lenh sau do doc nhu clip thuong
     t, hinh, anh, p = abs(c["toc"]), c["hinh"], c["anh"], c["p"]; n = c["n"] + h0 + h1; v0 = c["a"] - h0; st = p.stat()
     trong = anh and bool(re.search(r"^(yuva|gbrap|rgba|argb|bgra|abgr|ya|pal8)", c["d"]["v"].get("pix_fmt", ""))) or hinh and c["d"]["v"].get("pix_fmt", "").startswith(("yuva", "gbrap"))
-    k = hashlib.md5(json.dumps(["s1", str(p), st.st_size, st.st_mtime_ns, str(c["toc"]), hinh, v0, n, str(fps)]).encode()).hexdigest()[:20]; q = kho / f"{p.stem[:40]}_{k}{'.mov' if hinh else '.wav'}"
+    k = hashlib.md5(json.dumps(["s2", str(p), st.st_size, st.st_mtime_ns, str(c["toc"]), hinh, v0, n, str(fps)]).encode()).hexdigest()[:20]; q = kho / f"{p.stem[:40]}_{k}{'.mov' if hinh else '.wav'}"
     if not q.exists():
         kho.mkdir(parents=True, exist_ok=True); tam = q.with_name(f"tam-{os.getpid()}-{q.name}"); s = lambda x: f"{float(x):.6f}"
         ma = ["-c:v", "prores_ks", "-profile:v", 4444 if trong else 3, "-pix_fmt", "yuva444p10le" if trong else "yuv422p10le", "-vendor", "apl0", "-color_range", "tv", "-colorspace", "bt709", "-color_primaries", "bt709", "-color_trc", "bt709", "-an"]
@@ -589,13 +589,14 @@ def san(c, fps, h0, h1, kho):  # lam san doan doi toc do hoac anh (them h0, h1 f
                 if c["toc"] > 0: dau = v0 * t; r = dau - int(dau); dau = int(dau)
                 else: cuoi = (int(K / t + Fraction(1, 10**6)) - v0) * t; E = math.ceil(cuoi); r = E - cuoi; dau = max(0, E - math.ceil(dai + r) - 1)
                 if hinh:
-                    nhan = f"settb=1/1000000,setpts='max(0,(T-{s(r / fps)})/{s(t)}*1000000-300)',fps={fps}:round=up,settb=1/90000,setpts=N/({fps})/TB,tpad=stop=-1:stop_mode=clone"
+                    v = c["d"]["v"]; g = "setparams=colorspace=bt709:color_primaries=bt709:color_trc=bt709," if v.get("pix_fmt", "").startswith("yuv") and v.get("color_space", "unknown") in ("unknown", "bt709") else ""  # khong ghi nhan thi FFmpeg doan la 601 va doi mau
+                    nhan = f"{g}settb=1/1000000,setpts='max(0,(T-{s(r / fps)})/{s(t)}*1000000-300)',fps={fps}:round=up,settb=1/90000,setpts=N/({fps})/TB,tpad=stop=-1:stop_mode=clone"
                     if c["toc"] > 0: ff("-ss", s(dau / fps), "-i", p, "-map", "0:v:0", "-vf", nhan, "-frames:v", n, *ma, tam)
                     else:  # dao tung doan ngan roi noi lai, de clip dai khong an het RAM
                         with tempfile.TemporaryDirectory(dir=kho) as tm:
                             ds, x, doan = [], E, max(8, int(120 * 921600 / max(921600, c["d"]["w"] * c["d"]["h"])))
                             while x > dau:
-                                y = max(dau, x - doan); f = Path(tm) / f"{len(ds):05}.mov"; ff("-ss", s(y / fps), "-t", s((x - y + 2) / fps), "-i", p, "-map", "0:v:0", "-frames:v", x - y, "-vf", f"trim=end_frame={x - y},reverse,setpts=N/({fps})/TB", "-r", fps, *ma, f); ds.append(f); x = y
+                                y = max(dau, x - doan); f = Path(tm) / f"{len(ds):05}.mov"; ff("-ss", s(y / fps), "-t", s((x - y + 2) / fps), "-i", p, "-map", "0:v:0", "-frames:v", x - y, "-vf", f"{g}trim=end_frame={x - y},reverse,setpts=N/({fps})/TB", "-r", fps, *ma, f); ds.append(f); x = y
                             l = Path(tm) / "l.txt"; l.write_text("".join(f"file '{f.name}'\n" for f in ds), encoding="utf-8"); ff("-f", "concat", "-safe", 0, "-i", l, "-vf", nhan, "-frames:v", n, *ma, tam)
                 else:
                     x, loc = float(t), []

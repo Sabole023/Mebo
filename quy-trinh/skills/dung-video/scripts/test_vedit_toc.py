@@ -57,6 +57,13 @@ class Toc(unittest.TestCase):
         co = np.where(np.abs(x) > .08)[0] / 48000; self.assertAlmostEqual(co[0], .5, delta=.04); self.assertAlmostEqual(co[-1], 1, delta=.04)
         s = np.abs(np.fft.rfft(x[int(.6 * 48000):int(.9 * 48000)])); self.assertAlmostEqual(np.argmax(s) / .3, 440, delta=8)
 
+    def test_file_khong_ghi_nhan_mau_thi_giu_dung_mau(self):
+        ff("-f", "lavfi", "-i", "color=0xB87840:s=64x36:r=30:d=2,scale=out_color_matrix=bt709:out_range=tv,format=yuv420p,setparams=colorspace=unknown:color_primaries=unknown:color_trc=unknown:range=unknown", "-c:v", "libx264", "-crf", 4, self.t / "nau.mp4")
+        def giua(toc): return np.frombuffer(subprocess.run(["ffmpeg", "-v", "error", "-i", str(self.lam(dict(track="V1", file="nau.mp4", **{"in": "0", "out": "1"}, toc=toc))), "-frames:v", "1", "-vf", "crop=2:2:30:16,format=yuv444p", "-f", "rawvideo", "-"], capture_output=True).stdout, np.uint8).astype(int)
+        goc = giua("")
+        for toc in ("2", "-1"):
+            with self.subTest(toc=toc): self.assertLessEqual(np.abs(giua(toc) - goc).max(), 1)
+
     def test_anh(self):
         p = self.lam(dict(track="V1", file="m.mp4", **{"in": "0", "out": "2"}), dict(track="V2", file="a.png", **{"in": "0", "out": "1"}, start="0.5"))
         b = subprocess.run(["ffmpeg", "-v", "error", "-i", str(p), "-pix_fmt", "rgb24", "-f", "rawvideo", "-"], capture_output=True).stdout

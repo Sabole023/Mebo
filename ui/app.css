@@ -960,3 +960,5 @@ ol.cach .cach-lenh button:hover { background: #b81a23; }
 .bp-tin { min-height: 44px; display: flex; align-items: center; gap: 12px; color: var(--mo); }
 @media (max-width: 1180px) { #td-cc button span { display: none; } #td-gio { font-size: 14px; } .td-am input { width: 60px; } #td-luu { display: none; } }
 @media (max-height: 640px) { #td-cc { padding-block: 5px; } .td-hang { flex-basis: 25px; } .td-hang.hinh-l { flex-basis: 40px; } .td-hang.td-moi { flex-basis: 10px; } }
+.td-toc { display: grid; gap: 8px; } .td-toc input { width: 68px; text-align: right; background: var(--nen); color: inherit; border: 1px solid var(--vien); border-radius: 6px; padding: 5px 8px; font: inherit; appearance: textfield; } .td-toc input::-webkit-inner-spin-button { display: none; } .td-nutnho { display: grid; grid-template-columns: repeat(3, 1fr); gap: 4px; } .td-nutnho button { padding: 8px 0; min-width: 0; }
+.td-nutnho [aria-pressed=true], .td-toc > [aria-pressed=true] { background: #f1f1f1; color: #111; }

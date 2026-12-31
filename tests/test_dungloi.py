@@ -67,6 +67,10 @@ B = ap(B, d.dbToc(B, [1], 1)); assert.deepStrictEqual(lay(B, "V1"), lay(mau(), "
 assert.strictEqual(d.dbToc(mau(), [1], 0), null); assert.strictEqual(d.dbToc(mau(), [1], 11), null);
 B = ap(mau(), d.dbToc(mau(), [6], .25)); assert.deepStrictEqual(lay(B, "V2"), [["c", 0, 80, 60]]); assert.deepStrictEqual(lay(B, "V1"), lay(mau(), "V1"));""")
 
+    def test_khung_goc(self):
+        self.js("""const B = mau(), c = B.clip[0], x = (toc, v) => [d.dbPhat(B, { ...c, toc }, v), d.dbGoc(B, { ...c, toc }, v), d.dbKhoa({ ...c, toc })];
+assert.deepStrictEqual([x(1, 7), x(2, 7), x(.5, 7), x(-1, 0), x(-1, 99), x(-2, 49)], [[7, 7, "a"], [14, 14, "a|2"], [3.5, 3, "a|0.5"], [0, 99, "a|-1"], [99, 0, "a|-1"], [98, 1, "a|-2"]]);""")
+
     def test_them_anh(self):
         self.js("""const M = mau(); M.tep = { ...TEP, h: { khung: 108000, hinh: true, tieng: false, anh: true } }; const B = ap(M, d.dbThem(M, "h", 50)); assert.deepStrictEqual(lay(B, "V1")[1], ["h", 0, 150, 50]);
 assert.strictEqual(d.dbToc(B, [9], 2), null); // ảnh không có tốc độ""")

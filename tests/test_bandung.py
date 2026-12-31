@@ -158,6 +158,12 @@ class BanDung(unittest.TestCase):
         self.assertAlmostEqual(i["giay"], 4, delta=.06)
         w = (self.da / d[tep[2]]["tieng"]).read_bytes()
         self.assertEqual((w[36:40], len(w)), (b"data", 44 + 9 * 48000 * 4))
+        cham = [f"{tep[0]}|-0.4"]
+        while (y := n.xin(self.da, cham, "nhe")[cham[0]]).get("cho"):
+            time.sleep(.05)
+        hinh, tieng = B.soi(self.da / y["hinh"]), B.soi(self.da / y["tieng"])
+        self.assertAlmostEqual(hinh["giay"], B.soi(self.docs / tep[0])["giay"], delta=.05)
+        self.assertAlmostEqual(tieng["giay"], hinh["giay"] / .4, delta=.15)
         x = n.xin(self.da, tep[:1], "vua")[tep[0]]
         self.assertTrue(x["cho"] and x["hinh"].endswith("_360.mp4"))  # chờ mức mới thì xem tạm mức cũ
         n.thoi()

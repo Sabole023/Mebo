@@ -4,6 +4,9 @@
 
 const dbDai = c => c.ra - c.vao, dbCuoi = c => c.dau + c.ra - c.vao;
 const dbToc_ = c => c.toc || 1, dbKhung = (B, c) => { const f = B.tep[c.tep]; return f ? Math.floor(f.khung / Math.abs(dbToc_(c)) + 1e-6) : 0; }; // clip đổi tốc độ: vao, ra tính theo khung trên phim, nên độ dài luôn là ra - vao; tua ngược thì đếm từ cuối file
+const dbKhoa = c => dbToc_(c) === 1 ? c.tep : `${c.tep}|${dbToc_(c)}`; // tên bản xem nhẹ của clip này
+const dbPhat = (B, c, v) => { const t = dbToc_(c); return t > 0 ? v * t : v * -t + (B.tep[c.tep]?.khung ?? 0) - dbKhung(B, c) * -t; }; // khung v của clip nằm ở khung nào của bản xem (tua ngược thì bản xem đã đảo sẵn)
+const dbGoc = (B, c, v) => { const t = dbToc_(c); return t > 0 ? Math.floor(v * t + 1e-6) : Math.max(0, Math.ceil((dbKhung(B, c) - v) * -t - 1e-6) - 1); }; // và ở khung nào của file gốc
 const dbTheoLop = (ds, lop) => ds.filter(c => c.lop === lop).sort((a, b) => a.dau - b.dau);
 const dbPhim = B => Math.max(0, ...B.clip.filter(c => c.lop === "V1").map(dbCuoi));
 const dbNhom = (B, ids) => { const n = new Set(B.clip.filter(c => ids.includes(c.id) && c.noi).map(c => c.noi)); return B.clip.filter(c => ids.includes(c.id) || n.has(c.noi)).map(c => c.id); };
@@ -203,4 +206,4 @@ const dbLui = S => S.vi ? { ...S, ban: dbDat(S.ban, S.lich[S.vi - 1].nguoc)[0], 
 const dbToi = S => S.vi < S.lich.length ? { ...S, ban: dbDat(S.ban, S.lich[S.vi].xuoi)[0], vi: S.vi + 1 } : S;
 const dbTc = (f, fps) => { const n = Math.round(fps), s = Math.floor(f / n), p = x => String(x).padStart(2, "0"); return `${p(Math.floor(s / 3600))}:${p(Math.floor(s / 60) % 60)}:${p(s % 60)}:${p(f % n)}`; };
 
-if (typeof module !== "undefined") module.exports = { dbBao, dbCat, dbCatDau, dbCatDuoi, dbCatMuc, dbCuoi, dbDai, dbDat, dbDoi, dbGhi, dbHut, dbKhung, dbKiem, dbLui, dbMucTai, dbPhim, dbSua, dbTach, dbTc, dbThem, dbTia, dbToc, dbToi, dbXoa };
+if (typeof module !== "undefined") module.exports = { dbBao, dbCat, dbCatDau, dbCatDuoi, dbCatMuc, dbCuoi, dbDai, dbDat, dbDoi, dbGhi, dbGoc, dbHut, dbKhoa, dbKhung, dbKiem, dbLui, dbMucTai, dbPhat, dbPhim, dbSua, dbTach, dbTc, dbThem, dbTia, dbToc, dbToi, dbXoa };
