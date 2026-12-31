@@ -82,6 +82,11 @@ class Toc(unittest.TestCase):
         for a, b in zip(goc, giam): self.assertAlmostEqual(a - b, 6, delta=.3)
         self.assertLess(max(tat), -80)
 
+    def test_hinh_tren_video_quay_doc(self):
+        ff("-f", "lavfi", "-i", "color=red:s=64x36:r=30:d=1,drawbox=x=0:y=0:w=16:h=36:c=blue:t=fill,scale=out_color_matrix=bt709:out_range=tv,format=yuv420p", "-c:v", "libx264", "-crf", 4, *NHOM, self.t / "n0.mp4"); ff("-display_rotation", "-90", "-i", self.t / "n0.mp4", "-c", "copy", self.t / "doc.mp4")
+        anh = [np.frombuffer(subprocess.run(["ffmpeg", "-v", "error", "-i", str(self.lam(dict(track="V1", file="doc.mp4", **{"in": "0", "out": "0.5"}, hinh=h))), "-frames:v", "1", "-pix_fmt", "rgb24", "-f", "rawvideo", "-"], capture_output=True).stdout, np.uint8).reshape(36, 64, 3).astype(int) for h in ("", "mo:0.999")]
+        self.assertLess(np.abs(anh[0] - anh[1])[:, 24:40].mean(), 14); self.assertGreater(anh[1][3, 32, 2], 150); self.assertGreater(anh[1][30, 32, 0], 150); self.assertLess(anh[1][18, 5].max(), 12)
+
     def test_anh(self):
         p = self.lam(dict(track="V1", file="m.mp4", **{"in": "0", "out": "2"}), dict(track="V2", file="a.png", **{"in": "0", "out": "1"}, start="0.5"))
         b = subprocess.run(["ffmpeg", "-v", "error", "-i", str(p), "-pix_fmt", "rgb24", "-f", "rawvideo", "-"], capture_output=True).stdout

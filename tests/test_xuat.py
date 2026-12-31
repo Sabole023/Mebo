@@ -124,10 +124,10 @@ class Xuat(unittest.TestCase):
 
     def test_clip_doi_toc_do_va_anh_di_kem_du(self):
         ff("-f", "lavfi", "-i", "color=blue:s=64x64", "-frames:v", 1, self.da / "Video raw/A/anh.png")
-        self.dong = [[*d, ""] for d in self.dong] + [["V3", "../../Video raw/A/anh.png", 0, 1, 1, "", "", "", "Ảnh", "", ""]]
-        self.dong[0][-1] = 2
+        self.dong = [[*d, "", ""] for d in self.dong] + [["V3", "../../Video raw/A/anh.png", 0, 1, 1, "", "", "", "Ảnh", "", "", "co:0.5@0~em>0.8@1~em x:0.2"]]
+        self.dong[0][-2] = 2
         with open(self.da / "Project/Docs/plan_Edit_002.csv", "w", encoding="utf-8-sig", newline="") as f:
-            csv.writer(f).writerows([[*COT, "toc"], *self.dong])
+            csv.writer(f).writerows([[*COT, "toc", "hinh"], *self.dong])
         for pm, duoi in (("Premiere", ".xml"), ("DaVinci", ".fcpxml")):
             with self.subTest(pm=pm):
                 kq = self.chay(pm)

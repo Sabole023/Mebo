@@ -276,7 +276,7 @@ def loi_nhan(du_an: Path) -> str:
         return ""
     bo = f" Người dùng đã bỏ: {', '.join(d['bo'][:12])}; đừng đưa lại." if d.get("bo") else ""
     return (f"\nNgười dùng đã tự chỉnh bản dựng trong Mebo: {d['video']}, kế hoạch Project/Docs/{d['plan']}. Nếu chưa có bản nào mới hơn thì plan.csv chính là nó: làm tiếp từ đó, đừng dựng lại từ bản cũ. "
-            f"Dòng có giu=x là người dùng đã chỉnh: giữ nguyên track, file, in, out, toc, hinh, trừ khi ghi chú của họ nói tới. Giữ cột giu và mọi cột khác. Chỉnh màu thì chỉ đổi cột lut, và chỉnh cả đoạn mới thêm chưa có lut.{bo}")
+            f"Dòng có giu=x là người dùng đã chỉnh: giữ nguyên track, file, in, out, toc, hinh, trừ khi ghi chú của họ nói tới. Giữ cột giu, lopdb và mọi cột khác. Chỉnh màu thì chỉ đổi cột lut, và chỉnh cả đoạn mới thêm chưa có lut.{bo}")
 
 
 def mat(du_an: Path, plan: str) -> list[str]:
@@ -287,8 +287,17 @@ def mat(du_an: Path, plan: str) -> list[str]:
 
     def khoa(x):
         return {(t, _tim(docs, x["file"]), round(canh._so(x.get("in")), 2), round(canh._so(x.get("out")), 2), round(canh._so(x.get("toc"), 1), 3), " ".join(sorted((x.get("hinh") or "").split())) if t[0] == "V" else "") for t in x["track"].upper().split("+")}
+
+    def lop(p):  # âm lượng cả lớp, mỗi lớp lấy ở dòng đầu có ghi
+        ra = {}
+        for x in canh._doc(docs / p):
+            for t in (x.get("track") or "").upper().split("+"):
+                if t[:1] == "A" and x.get("lopdb"):
+                    ra.setdefault(t, x["lopdb"])
+        return ra
     moi = set().union(*[khoa(x) for x in canh._doc(docs / plan) if x.get("track") and x.get("file")])
-    return [canh._ten(x.get("note") or "") or PureWindowsPath(x["file"]).stem for x in canh._doc(docs / d["plan"]) if x.get("giu") and x.get("track") and x.get("file") and not khoa(x) <= moi]
+    sau = lop(plan)
+    return [f"âm lượng lớp {t}" for t, v in lop(d["plan"]).items() if sau.get(t) != v] + [canh._ten(x.get("note") or "") or PureWindowsPath(x["file"]).stem for x in canh._doc(docs / d["plan"]) if x.get("giu") and x.get("track") and x.get("file") and not khoa(x) <= moi]
 
 
 def doc_lut(du_an: Path, lut: str) -> dict | None:

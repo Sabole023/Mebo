@@ -110,6 +110,20 @@ class BanDung(unittest.TestCase):
             B.ghi_plan({**ban, "lop": lop}, self.docs / "p3.csv")
             self.assertEqual(B.doc_plan(self.da, "p3.csv", Fraction(30))["lop"], lop)
 
+    def test_nhap_anh_dien_thoai_xoay_dung_chieu(self):
+        f = self.da / "chụp dọc.jpg"
+        ff("-f", "lavfi", "-i", "color=red:s=80x40,drawbox=x=0:y=0:w=20:h=40:c=blue:t=fill", "-frames:v", 1, "-pix_fmt", "yuvj444p", f)
+        b = f.read_bytes()  # gắn EXIF Orientation 6: máy cầm dọc, hiện ra phải xoay phải 90 độ
+        exif = b"Exif\0\0MM\0*\0\0\0\x08\0\x01\x01\x12\0\x03\0\0\0\x01\0\x06\0\0\0\0\0\0"
+        f.write_bytes(b[:2] + b"\xff\xe1" + (len(exif) + 2).to_bytes(2, "big") + exif + b[2:])
+        p = B.nhap_anh(self.da, f)
+        d = B.soi(p)
+        self.assertEqual((d["w"], d["h"], p.parent.name), (40, 80, "anh"))
+        px = subprocess.run(["ffmpeg", "-v", "error", "-i", str(p), "-vf", "crop=2:2:19:4,format=rgb24", "-f", "rawvideo", "-"], capture_output=True).stdout
+        self.assertGreater(px[2], 200)  # cạnh trái của file gốc lên trên
+        self.assertNotEqual(B.nhap_anh(self.da, f), p)
+        self.assertIsNone(B.nhap_anh(self.da, self.da / "không có.jpg"))
+
     def test_tach_tieng_va_kiem(self):
         ban = B.mo(self.da, "Export/Preview/Edit_001.mp4")
         a = next(c for c in ban["clip"] if c["lop"] == "A1")
@@ -149,6 +163,9 @@ class BanDung(unittest.TestCase):
         f = self.docs / "plan_Edit_003.csv"
         f.write_text(f.read_text("utf-8-sig").replace("A1.mp4,0.5,3,", "A1.mp4,0.5,2,"), encoding="utf-8-sig")
         self.assertEqual(B.mat(self.da, "plan_Edit_003.csv"), ["Cau Sang"])
+        shutil.copy(self.docs / "plan_Edit_002.csv", f)
+        B.ghi_plan({**ban, "lop": {"A1": {"db": -6, "tat": False}}}, self.docs / "plan_Edit_002.csv")
+        self.assertEqual(B.mat(self.da, "plan_Edit_003.csv"), ["âm lượng lớp A1"])
 
     def test_ban_xem_nhe(self):
         n = xemnhe.Nhe(xem.Xem(lambda: None))
@@ -173,7 +190,10 @@ class BanDung(unittest.TestCase):
         self.assertAlmostEqual(tieng["giay"], hinh["giay"] / .4, delta=.15)
         x = n.xin(self.da, tep[:1], "vua")[tep[0]]
         self.assertTrue(x["cho"] and x["hinh"].endswith("_360.mp4"))  # chờ mức mới thì xem tạm mức cũ
+        luong = n._luong
         n.thoi()
+        if luong:
+            luong.join(30)  # file đang làm dở phải xong, không thì folder tạm chưa xóa được
         self.assertEqual(B.soi(self.da / n.khung(self.da, tep[0], 1.5))["w"], 320)
         self.assertAlmostEqual(len(n.song(self.da, tep[2])), 180, delta=2)
         self.assertEqual(n.song(self.da, tep[1]), [])
