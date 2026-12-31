@@ -1,4 +1,4 @@
-"""Bản xem nhẹ cho màn Tự chỉnh: mỗi file trong bản dựng một bản nhỏ, làm ở nền với ưu tiên thấp. Source chỉ được đọc."""
+"""Bản xem nhẹ cho màn Tự chỉnh: mỗi file trong bản dựng có một bản hình nhỏ và một bản tiếng, làm ở nền với ưu tiên thấp. Source chỉ được đọc."""
 import array
 import hashlib
 import os
@@ -14,6 +14,7 @@ CHO = f"{bandung.APP}/nhe"
 MUC = {"nhe": 360, "vua": 540, "net": 720}
 CON_TRONG = 5 * 10**9  # ổ còn ít hơn thì dọn bản nhẹ lâu không dùng
 _TAN, _NHIP = 4000, 20
+_709 = ["-color_range", "tv", "-color_primaries", "bt709", "-color_trc", "bt709", "-colorspace", "bt709"]  # không ghi thì trình duyệt đoán hình nhỏ là 601 và đổi màu
 
 
 def dinh(b: bytes) -> list[int]:
@@ -24,15 +25,20 @@ def dinh(b: bytes) -> list[int]:
 
 class Nhe:
     def __init__(self, xem: Xem):
-        self.xem, self._khoa = xem, threading.Condition()
-        self._cho, self._dang, self._hong, self._luong = {}, None, {}, None
+        self.xem, self._khoa = xem, threading.Lock()
+        self._cho, self._hong, self._luong, self._loai = {}, {}, None, {}
 
-    def _ten(self, p: Path, muc: str) -> str:
+    def _ten(self, p: Path) -> str:
         s = p.stat()
-        return hashlib.md5(f"{p}|{s.st_size}|{s.st_mtime_ns}".encode()).hexdigest()[:16] + f"_{MUC[muc]}"
+        return hashlib.md5(f"1|{p}|{s.st_size}|{s.st_mtime_ns}".encode()).hexdigest()[:16]
+
+    def _biet(self, ten: str, p: Path) -> dict | None:
+        if ten not in self._loai:
+            self._loai[ten] = bandung.soi(p)
+        return self._loai[ten]
 
     def xin(self, du_an: Path, tep: list[str], muc: str) -> dict:
-        """Trả ngay thứ đã có; thứ còn thiếu thì xếp hàng làm, theo đúng thứ tự được hỏi."""
+        """{tep: hinh, tieng (đường trong dự án), cho, loi}. Thứ còn thiếu thì xếp hàng làm, theo đúng thứ tự được hỏi."""
         du_an, ra, cho = Path(du_an).resolve(), {}, {}
         if muc not in MUC:
             raise LoiXem("Mức xem không hợp lệ")
@@ -41,25 +47,38 @@ class Nhe:
             if not p.is_file():
                 ra[t] = {"loi": "Không thấy file"}
                 continue
-            ten = self._ten(p, muc)
-            co = next((f for d in (".mp4", ".webm", ".m4a") if (f := du_an / CHO / (ten + d)).is_file()), None)
-            if co:
-                try:
-                    os.utime(co)
-                except OSError:
-                    pass
-                ra[t] = {"duong": f"{CHO}/{co.name}"}
-            elif ten in self._hong:
-                ra[t] = {"loi": self._hong[ten]}
-            else:
-                ra[t] = {"cho": True}
-                cho[ten] = (du_an, p, muc)
+            ten = self._ten(p)
+            if not (d := self._biet(ten, p)):
+                ra[t] = {"loi": "File bị hỏng"}
+                continue
+            x = ra[t] = {}
+            if d["tieng"]:
+                self._mot_ban(x, "tieng", du_an, p, f"{ten}.wav", d, 0, cho)
+            if d["hinh"]:
+                duoi = ".webm" if d["trong"] else ".mp4"
+                self._mot_ban(x, "hinh", du_an, p, f"{ten}_{MUC[muc]}{duoi}", d, MUC[muc], cho)
+                if "hinh" not in x and (khac := next((f for m in MUC.values() if (f := f"{ten}_{m}{duoi}") and (du_an / CHO / f).is_file()), None)):
+                    x["hinh"] = f"{CHO}/{khac}"  # xem tạm mức khác trong lúc chờ
         with self._khoa:
             self._cho = cho  # chỉ làm thứ màn hình đang cần; đổi mức hay đổi phim thì bỏ hàng cũ
             if cho and not (self._luong and self._luong.is_alive()):
                 self._luong = threading.Thread(target=self._lam, daemon=True)
                 self._luong.start()
         return ra
+
+    def _mot_ban(self, x: dict, loai: str, du_an: Path, p: Path, ten: str, d: dict, cao: int, cho: dict) -> None:
+        f = du_an / CHO / ten
+        if f.is_file():
+            try:
+                os.utime(f)
+            except OSError:
+                pass
+            x[loai] = f"{CHO}/{ten}"
+        elif ten in self._hong:
+            x["loi"] = self._hong[ten]
+        else:
+            x["cho"] = True
+            cho[ten] = (f, p, d, cao)
 
     def thoi(self) -> None:
         with self._khoa:
@@ -70,22 +89,36 @@ class Nhe:
         p = (du_an / canh.DOCS / tep).resolve()
         if not p.is_file():
             return []
-        f = du_an / CHO / (self._ten(p, "nhe")[:16] + ".json")
+        f = du_an / CHO / f"{self._ten(p)}.json"
         try:
             if isinstance(d := doc_json(f, None), list):
                 return d
         except ValueError:
             pass
         try:
-            d = dinh(self.xem._chay(["-i", p, "-map", "0:a:0", "-ac", 1, "-ar", _TAN, "-f", "s16le", "-"], nhe=True))
+            d = dinh(self.xem._chay(["-i", p, "-map", "0:a:0", "-af", "aresample=async=1:first_pts=0", "-ac", 1, "-ar", _TAN, "-f", "s16le", "-"], nhe=True))
         except (LoiXem, OSError):
             return []
         ghi_json(f, d)
         return d
 
+    def khung(self, du_an: Path, tep: str, giay: float) -> str:
+        """Một khung nét lấy thẳng từ source, cho lúc đang dừng."""
+        du_an, giay = Path(du_an).resolve(), max(0.0, float(giay))
+        p = (du_an / canh.DOCS / tep).resolve()
+        if not p.is_file() or not (d := self._biet(ten := self._ten(p), p)) or not d["hinh"]:
+            raise LoiXem("Không lấy được hình của file này")
+        f = du_an / CHO / f"khung/{ten}_{round(giay * 1000)}.png"
+        if not f.is_file():
+            cu = sorted(f.parent.glob("*.png"), key=lambda x: x.stat().st_mtime) if f.parent.is_dir() else []
+            for x in cu[:-40]:
+                x.unlink(missing_ok=True)
+            self.xem._ra_file(["-ss", f"{giay:.6f}", "-i", p, "-frames:v", 1, "-vf", "scale='if(gt(iw,ih),-2,min(1080,iw))':'if(gt(iw,ih),min(1080,ih),-2)'" + ("" if d["trong"] else ":in_color_matrix=bt709") + f",format={'rgba' if d['trong'] else 'rgb24'}"], f)
+        return f.relative_to(du_an).as_posix()
+
     def _don(self, cho: Path) -> None:
         try:
-            ds = sorted((f for f in cho.iterdir() if f.suffix in (".mp4", ".webm", ".m4a")), key=lambda f: f.stat().st_mtime)
+            ds = sorted((f for f in cho.iterdir() if f.suffix in (".mp4", ".webm", ".wav")), key=lambda f: f.stat().st_mtime)
             while ds and shutil.disk_usage(cho).free < CON_TRONG:
                 ds.pop(0).unlink(missing_ok=True)
         except OSError:
@@ -98,24 +131,20 @@ class Nhe:
                     self._luong = None
                     return
                 ten = next(iter(self._cho))
-                du_an, p, muc = self._cho.pop(ten)
+                f, p, d, cao = self._cho.pop(ten)
             try:
-                d = bandung.soi(p)
-                if not d:
-                    raise LoiXem("File bị hỏng")
-                (du_an / CHO).mkdir(parents=True, exist_ok=True)
-                self._don(du_an / CHO)
-                self._mot(d, p, du_an / CHO / ten, MUC[muc])
+                f.parent.mkdir(parents=True, exist_ok=True)
+                self._don(f.parent)
+                self.xem._ra_file(self._lenh(d, p, cao), f, nhe=True)
             except (LoiXem, OSError) as e:
                 if not self.xem._cam:
                     self._hong[ten] = str(e)
 
-    def _mot(self, d: dict, p: Path, dich: Path, cao: int) -> None:
+    def _lenh(self, d: dict, p: Path, cao: int) -> list:
         luong = max(1, (os.cpu_count() or 2) // 2)
-        tieng = ["-map", "0:a:0?", "-c:a", "aac", "-b:a", "128k", "-ac", "2", "-ar", "48000"]
-        if not d["hinh"]:
-            return self.xem._ra_file(["-i", p, *tieng, "-movflags", "+faststart"], dich.with_suffix(".m4a"), nhe=True)
-        co = f"scale='if(gt(iw,ih),-2,min({cao},iw))':'if(gt(iw,ih),min({cao},ih),-2)':flags=fast_bilinear"
+        if not cao:  # đầu file đúng 44 byte để màn hình lấy từng giây một
+            return ["-i", p, "-map", "0:a:0", "-af", "aresample=48000:async=1:first_pts=0", "-ac", 2, "-c:a", "pcm_s16le", "-map_metadata", -1, "-fflags", "+bitexact", "-flags:a", "+bitexact"]
+        co = f"scale='if(gt(iw,ih),-2,min({cao},iw))':'if(gt(iw,ih),min({cao},ih),-2)':flags=fast_bilinear:out_color_matrix=bt709:out_range=tv"
         if d["trong"]:  # H.264 không giữ được nền trong
-            return self.xem._ra_file(["-i", p, "-map", "0:v:0", "-an", "-vf", f"{co},format=yuva420p", "-fpsmax", 30, "-c:v", "libvpx-vp9", "-crf", 34, "-b:v", 0, "-deadline", "realtime", "-cpu-used", 8, "-g", 15, "-auto-alt-ref", 0, "-threads", luong], dich.with_suffix(".webm"), nhe=True)
-        self.xem._ra_file(["-hwaccel", "auto", "-i", p, "-map", "0:v:0", "-vf", f"{co},format=yuv420p", "-fpsmax", 30, "-c:v", "libx264", "-preset", "veryfast", "-crf", 26, "-g", 15, "-bf", 0, "-threads", luong, *tieng, "-movflags", "+faststart"], dich.with_suffix(".mp4"), nhe=True)
+            return ["-i", p, "-map", "0:v:0", "-an", "-vf", f"{co},format=yuva420p", "-fpsmax", 30, "-c:v", "libvpx-vp9", "-crf", 30, "-b:v", 0, "-deadline", "realtime", "-cpu-used", 8, "-g", 15, "-auto-alt-ref", 0, "-threads", luong, *_709]
+        return ["-hwaccel", "auto", "-i", p, "-map", "0:v:0", "-an", "-vf", f"{co},format=yuv420p", "-fpsmax", 30, "-c:v", "libx264", "-preset", "veryfast", "-crf", 25, "-g", 15, "-bf", 0, "-threads", luong, *_709, "-movflags", "+faststart"]

@@ -82,6 +82,9 @@ class BanDung(unittest.TestCase):
         a["dau"] += 3
         a["ra"] -= 3
         self.assertEqual([d["track"] for d in B.dong_plan(ban)[1]], ["V1", "A2", "A1", "V2", "V1+A1"])
+        B.ghi_plan(ban, self.docs / "p2.csv")
+        lai = B.doc_plan(self.da, "p2.csv", Fraction(30))["clip"]
+        self.assertEqual(len({c["noi"] for c in lai if c["dau"] in (0, 3) and c["lop"] in ("V1", "A1")}), 1)  # tiếng lệch hình vẫn nhớ là đi cùng
         ban["clip"][-1]["lop"] = "A1"
         self.assertIn("đè", B.kiem(ban))
         self.assertIn("trống", B.kiem({**ban, "clip": []}))
@@ -122,10 +125,16 @@ class BanDung(unittest.TestCase):
         while any("cho" in x for x in d.values()) and time.time() < het:
             time.sleep(.1)
             d = n.xin(self.da, tep, "nhe")
-        self.assertEqual([Path(d[t]["duong"]).suffix for t in tep[:3]], [".mp4", ".webm", ".m4a"])
-        i = B.soi(self.da / d[tep[0]]["duong"])
-        self.assertEqual((i["w"], i["h"], i["tieng"]), (320, 180, True))  # nhỏ sẵn thì không phóng to
+        self.assertEqual([sorted((k, Path(v).suffix) for k, v in d[t].items()) for t in tep[:3]], [[("hinh", ".mp4"), ("tieng", ".wav")], [("hinh", ".webm")], [("tieng", ".wav")]])
+        i = B.soi(self.da / d[tep[0]]["hinh"])
+        self.assertEqual((i["w"], i["h"], i["tieng"]), (320, 180, False))  # nhỏ sẵn thì không phóng to
         self.assertAlmostEqual(i["giay"], 4, delta=.06)
+        w = (self.da / d[tep[2]]["tieng"]).read_bytes()
+        self.assertEqual((w[36:40], len(w)), (b"data", 44 + 9 * 48000 * 4))
+        x = n.xin(self.da, tep[:1], "vua")[tep[0]]
+        self.assertTrue(x["cho"] and x["hinh"].endswith("_360.mp4"))  # chờ mức mới thì xem tạm mức cũ
+        n.thoi()
+        self.assertEqual(B.soi(self.da / n.khung(self.da, tep[0], 1.5))["w"], 320)
         self.assertAlmostEqual(len(n.song(self.da, tep[2])), 180, delta=2)
         self.assertEqual(n.song(self.da, tep[1]), [])
 

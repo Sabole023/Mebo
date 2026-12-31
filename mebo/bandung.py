@@ -106,8 +106,8 @@ def doc_plan(du_an: Path, plan: str, fps: Fraction) -> dict:
         for t in lop:
             n += 1
             clip.append({"id": n, "lop": t, "tep": d["file"], "vao": a, "ra": b, "dau": dau, "fade": int(canh._so(d.get("fade"))) if t[0] == "V" or len(lop) == 1 else 0,
-                         "gain": d.get("gain") or "0", "db": db[i] if t[0] == "A" else 0, "muc": d.get("muc") or "", "lut": d.get("lut") or "", "note": d.get("note") or "", "noi": i + 1 if len(lop) > 1 else 0,
-                         "giu": bool(d.get("giu")), "cot": {k: v for k, v in d.items() if k not in COT and k != "giu" and v}})
+                         "gain": d.get("gain") or "0", "db": db[i] if t[0] == "A" else 0, "muc": d.get("muc") or "", "lut": d.get("lut") or "", "note": d.get("note") or "", "noi": i + 1 if len(lop) > 1 else 10**6 + int(d["noi"]) if (d.get("noi") or "").isdigit() else 0,
+                         "giu": bool(d.get("giu")), "cot": {k: v for k, v in d.items() if k not in COT and k not in ("giu", "noi") and v}})
             cuoi[t] = dau + b - a
     return {"clip": clip, "tep": tep}
 
@@ -154,11 +154,11 @@ def dong_plan(ban: dict) -> tuple[list[str], list[dict]]:
         if c["id"] in da:
             continue
         cap = next((x for x in ds if c["noi"] and x["noi"] == c["noi"] and x["id"] != c["id"] and x["id"] not in da and x["lop"][0] != c["lop"][0]
-                    and all(x[k] == c[k] for k in ("tep", "vao", "ra", "dau"))), None) if c["lop"][0] == "V" else None
+                    and not x["fade"] and all(x[k] == c[k] for k in ("tep", "vao", "ra", "dau"))), None) if c["lop"][0] == "V" else None
         tieng = cap or c
         da |= {c["id"], *([cap["id"]] if cap else [])}
         ra.append({"track": f"{c['lop']}+{cap['lop']}" if cap else c["lop"], "file": c["tep"], "in": s(c["vao"]), "out": s(c["ra"]), "start": s(c["dau"]), "fade": c["fade"] or "", "lut": c["lut"],
-                   "gain": tieng["gain"] if tieng["gain"] != "0" else "", "note": c["note"], "muc": tieng["muc"], **c["cot"], "giu": "x" if c["giu"] or (cap and cap["giu"]) else ""})
+                   "gain": tieng["gain"] if tieng["gain"] != "0" else "", "note": c["note"], "muc": tieng["muc"], **c["cot"], "giu": "x" if c["giu"] or (cap and cap["giu"]) else "", **({"noi": str(c["noi"])} if c["noi"] and not cap else {})})
     them = list(dict.fromkeys(k for d in ra for k in d if k not in COT and k != "giu"))
     return [*COT, *them, "giu"], ra
 
@@ -233,3 +233,46 @@ def mat(du_an: Path, plan: str) -> list[str]:
         return {(t, _tim(docs, x["file"]), round(canh._so(x.get("in")), 2), round(canh._so(x.get("out")), 2)) for t in x["track"].upper().split("+")}
     moi = set().union(*[khoa(x) for x in canh._doc(docs / plan) if x.get("track") and x.get("file")])
     return [canh._ten(x.get("note") or "") or PureWindowsPath(x["file"]).stem for x in canh._doc(docs / d["plan"]) if x.get("giu") and x.get("track") and x.get("file") and not khoa(x) <= moi]
+
+
+def doc_lut(du_an: Path, lut: str) -> dict | None:
+    """{"n": cỡ, "so": [r, g, b...]} từ file .cube, để màn xem hiện đúng màu của bản dựng."""
+    try:
+        chu = _tim(Path(du_an) / canh.DOCS, lut).read_text(encoding="utf-8", errors="replace")
+    except OSError:
+        return None
+    n = re.search(r"^\s*LUT_3D_SIZE\s+(\d+)", chu, re.M)
+    so = [x for d in chu.splitlines() if re.match(r"\s*[-+.\d]", d) for x in d.split()]
+    try:
+        so = [round(float(x), 5) for x in so]
+    except ValueError:
+        return None
+    return {"n": int(n[1]), "so": so} if n and 2 <= int(n[1]) <= 65 and len(so) == int(n[1]) ** 3 * 3 else None
+
+
+# --- Tạo phim từ bản đã chỉnh ---
+def tao_phim(du_an: Path, ban: dict, lenh, huy) -> str:
+    """Ra bản mới Edit_00N, bản cũ còn nguyên. plan.csv chỉ đổi khi phim đã xong. lenh(plan, ra, fps, cỡ) chạy tới khi xong."""
+    du_an = Path(du_an)
+    if loi := kiem(ban):
+        raise LoiDung(loi)
+    docs, ten = du_an / canh.DOCS, ten_moi(du_an)
+    truoc = doc_plan(du_an, ban["plan"], Fraction(*ban["fps"]))["clip"]
+    plan, tam = docs / f"plan_{ten}.csv", du_an / APP / "dang-dung.mp4"
+    ghi_plan(ban, plan)
+    try:
+        lenh(plan, tam, f"{ban['fps'][0]}/{ban['fps'][1]}", f"{ban['w']}x{ban['h']}")
+        if huy() or not tam.is_file():
+            raise LoiDung("Đã hủy, bản nháp vẫn còn")
+        (du_an / "Export/Preview").mkdir(parents=True, exist_ok=True)
+        ghi_tay(du_an, ten, ban, truoc)
+        os.replace(tam, du_an / f"Export/Preview/{ten}.mp4")
+    except BaseException:
+        plan.unlink(missing_ok=True)
+        tam.unlink(missing_ok=True)
+        raise
+    nhap = docs / "plan.csv.tam"
+    nhap.write_bytes(plan.read_bytes())
+    os.replace(nhap, docs / "plan.csv")
+    bo_nhap(du_an)
+    return f"Export/Preview/{ten}.mp4"

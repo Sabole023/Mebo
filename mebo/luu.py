@@ -17,7 +17,7 @@ GIU = {".csv", ".json", ".md", ".txt", ".otio", ".xml", ".prproj", ".drp", ".drt
 CHU = {".csv", ".json", ".md", ".txt", ".otio", ".xml", ".py"}  # file chữ có thể ghi đường dẫn của dự án
 KHOI = 4 * 1024 * 1024
 NHAT_KY = "Project/Docs/nhat-ky-nhap.csv"
-TAM = (f"{APP}/chat-truoc", f"{APP}/doc-nhanh", f"{APP}/doan", f"{APP}/may", f"{APP}/mau", f"{APP}/xem")  # đoạn dựng sẵn, số đo tiến độ, ảnh màu, bản xem nhẹ: máy tự làm lại được
+TAM = (f"{APP}/chat-truoc", f"{APP}/doc-nhanh", f"{APP}/doan", f"{APP}/may", f"{APP}/mau", f"{APP}/xem", f"{APP}/nhe")  # đoạn dựng sẵn, số đo tiến độ, ảnh màu, bản xem nhẹ: máy tự làm lại được
 
 
 class LoiLuu(Exception):

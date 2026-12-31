@@ -62,6 +62,18 @@ def kho_hop_le(d) -> dict | None:
     return ra
 
 
+MUC_XEM = ("tu_dong", "nhe", "vua", "net")
+
+
+def phim_hop_le(d) -> dict | None:
+    """{"bo": tên bộ phím, "rieng": {lệnh: phím người dùng đổi}}"""
+    if not isinstance(d, dict) or d.get("bo") not in ("mebo", "capcut", "premiere", "davinci") or not isinstance(d.get("rieng"), dict) or len(d["rieng"]) > 200:
+        return None
+    if any(not re.fullmatch(r"[a-z0-9_]{1,30}", str(k)) or not isinstance(v, str) or len(v) > 40 for k, v in d["rieng"].items()):
+        return None
+    return {"bo": d["bo"], "rieng": d["rieng"]}
+
+
 MAC_DINH = {
     "goc": "",
     "thu_vien": "",
@@ -77,6 +89,8 @@ MAC_DINH = {
     "bo_cuc": "rap_phim",  # hoặc ban_dung: cách bày màn xem phim
     "ban_cuoi": "nhanh",  # nén bản cuối bằng card NVIDIA nếu có; ky: bằng CPU, chậm hơn, hình nhỉnh hơn một chút
     "kho": KHO,  # cách xem tab Phân loại
+    "phim": {"bo": "mebo", "rieng": {}},  # phím tắt của màn Tự chỉnh
+    "muc_xem": "tu_dong",  # độ nét lúc xem trong màn Tự chỉnh
     "ngoai": [],  # dự án người dùng lưu ra ngoài folder gốc
 }
 
@@ -93,6 +107,9 @@ def doc(path: Path) -> dict:
     d = {**MAC_DINH, **{k: v for k, v in d.items() if k in MAC_DINH}}
     d["ngoai"] = [str(x) for x in d["ngoai"]] if isinstance(d["ngoai"], list) else []
     d["kho"] = kho_hop_le(d["kho"]) or KHO
+    d["phim"] = phim_hop_le(d["phim"]) or MAC_DINH["phim"]
+    if d["muc_xem"] not in MUC_XEM:
+        d["muc_xem"] = "tu_dong"
     if d["bo_cuc"] not in BO_CUC:
         d["bo_cuc"] = MAC_DINH["bo_cuc"]
     if not d["goc"] or not d["thu_vien"]:

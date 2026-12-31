@@ -197,7 +197,7 @@ async function moXuat() {
 function veChep() {
   const e = $("#chep"), tai = !dangChep && dangTai; e.hidden = !dangChep && !tai; if (e.hidden) return thay(e);
   if (!e.firstChild) thay(e, h("span", {}), h("i", {}, h("b")), h("button", { type: "button", class: "phang", onclick: () => goi(dangChep ? "huy_chep" : "huy_bo_sung") }, "Hủy"));
-  const p = Math.round((dangChep || tai).phan * 100); e.firstChild.textContent = tai ? `${tai.viec === "cai" ? "Đang cài" : "Đang tải"} ${TEN_BS[tai.ten]}, ${p}%` : dangChep.viec === "xuat" ? "Đang tạo project, chờ một chút" : `${dangChep.viec === "chep" ? "Đang gom file" : "Đang chép và so khớp dự án"}, ${p}%`; $("b", e).style.width = p + "%";
+  const p = Math.round((dangChep || tai).phan * 100); e.firstChild.textContent = tai ? `${tai.viec === "cai" ? "Đang cài" : "Đang tải"} ${TEN_BS[tai.ten]}, ${p}%` : dangChep.viec === "dung" ? `Đang tạo phim, ${p}%` : dangChep.viec === "xuat" ? "Đang tạo project, chờ một chút" : `${dangChep.viec === "chep" ? "Đang gom file" : "Đang chép và so khớp dự án"}, ${p}%`; $("b", e).style.width = p + "%";
 }
 document.addEventListener("keydown", e => { if (e.ctrlKey && !e.altKey && !e.shiftKey && e.key.toLowerCase() === "s") { e.preventDefault(); if (!$("dialog[open]") && $("#nut-luu:not(:disabled)")) moLuu(); } });
 

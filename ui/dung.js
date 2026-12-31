@@ -7,7 +7,7 @@ const laPhim = g => "G3G4G5".includes(g) && D.video.length > 0;
 
 function veMan(g) {
   const mau = laMau(g), phim = laPhim(g) && !mau, bc = phim ? (CH.cd.bo_cuc === "ban_dung" ? "phim ban-dung" : "phim rap-phim") : "";
-  neuDoi("man", ["man", g, bc, mau], () => { const m = khoa.man; khoa = { man: m }; dongLayer();
+  neuDoi("man", ["man", g, bc, mau], () => { const m = khoa.man; khoa = { man: m };
     thay($("#chinh"), h("div", { class: `man ${bc}` }, h("div", { id: "cong-cu" }), h("div", { id: "giua-man" }), h("div", { id: "quyet" }), phim && h("div", { id: "duoi" }))); });
   if (phim || mau) {
     const ds = cacBan(g);
@@ -18,7 +18,7 @@ function veMan(g) {
   } else if (g === "G1" && D.canh.length) neuDoi("giua", ["kho", D.ten], () => thay($("#giua-man"), khungKho()));
   else neuDoi("giua", ["doc", g, D.giai_doan, D.ket_qua], veDoc);
   neuDoi("cong-cu", [mau, D.trang_thai, D.dang_hoi, g, D.timeline, D.canh.map(c => c.chon), KHO.tab, KHO.loc, D.da_di_chuyen, D.nhac.buoc, !!daiNay(), !!dangChep, D.video.length, chuaDoc(), D.phu_de], () => veCongCu(g));
-  neuDoi("quyet", [g === "G1" && [tomKho(), loiDoi(), D.canh_kb], D.bo_ma_dung, D.trang_thai, D.dang_hoi, g, D.ket_qua, D.ghi_chu, D.di_chuyen_du, D.bang, D.thong_bao, go.chon, canSoat(), D.lech_canh], () => veQuyet(g));
+  neuDoi("quyet", [g === "G1" && [tomKho(), loiDoi(), D.canh_kb], D.bo_ma_dung, D.trang_thai, D.dang_hoi, g, D.ket_qua, D.ghi_chu, D.di_chuyen_du, D.bang, D.thong_bao, go.chon, canSoat(), D.lech_canh, D.mat_chinh], () => veQuyet(g));
 }
 
 // ---------- Trái: công cụ ----------
@@ -30,7 +30,7 @@ function veCongCu(g) {
     g === "G1" && D.canh.length > 0 && nutLoc("cc"),
     g === "G4" && phim && nutLon(mau ? VE.phat : HINH.G4, mau ? "Xem phim" : "Xem màu", () => { xem.phim = mau; veDuAn(); }),
     phim && !mau && Object.assign(nutLon(VE.ghi, "Ghi chú", () => $("#giua-man video")?.ghi(), "M"), { id: "cc-ghi" }),
-    phim && daiNay() && Object.assign(nutLon(VE.lop, "Xem layer", moLayer, "V"), { id: "cc-lop" }),
+    phim && daiNay() && Object.assign(nutLon(VE.lop, "Tự chỉnh", () => moDung(), "V"), { id: "cc-lop" }),
     phim && daiNay() && Object.assign(nutLon(VE.xuat, "Xuất project", moXuat), { id: "cc-xuat", disabled: D.trang_thai === "dang_chay" || D.dang_hoi || !!dangChep }),
     "G3G4".includes(g) && D.phu_de && D.trang_thai === "cho_duyet" && !xem.buoc && nutLon(O_CB.phude[1], "Phụ đề", moPhuDe),
     g === "G3" && nutLamLai(), g === "G3" && phim && daiNay() && nutLon(VE.mic, "Lọc giọng", moLocGiong), cl,
@@ -78,6 +78,7 @@ function veQuyet(g) {
     return Object.assign(nut([h("span", {}, chu), viec === "hoi" && h("b", { class: "dem" }, String(con.length))], f, lop + " lon"), { disabled: khoa_ }); };
   thay(e, h("div", { class: "tin-q" }, xong && h("h1", {}, "Đã xong"), tinKho(g) || (!laPhim(g) && !xong && h("h1", {}, XEM[D.giai_doan])),
       phimCa && D.bo_ma_dung.length > 0 && h("p", { class: "loi" }, `Bản này còn ${D.bo_ma_dung.length} clip bạn đã bỏ`, hoi(D.bo_ma_dung.join(", ") + ". Bấm Cần sửa để AI thay clip khác.", "Clip nào")),
+      phimCa && D.mat_chinh.length > 0 && h("p", { class: "loi" }, `Bản này đổi ${D.mat_chinh.length} đoạn bạn đã tự chỉnh`, hoi(D.mat_chinh.join(", ") + ". Bấm Cần sửa để AI giữ lại như bạn đã chỉnh.", "Đoạn nào")),
       phimCa && D.lech_canh.length > 0 && h("p", { class: "loi" }, "Bản này lệch danh sách cảnh", hoi(D.lech_canh.join(". ") + ". Bấm Cần sửa nếu bạn muốn AI dựng lại cho đúng.", "Lệch chỗ nào")),
       D.thong_bao && h("p", { class: "loi" }, D.thong_bao), chan && h("p", { class: "mo" }, `${CH.ai} đang trả lời bạn...`),
       !xong && hetClip() && h("p", { class: "loi" }, "Chọn ít nhất một video để dựng"),
@@ -106,7 +107,6 @@ async function moSua() {
 // ---------- Giữa: phim ----------
 let ghiDo = null; // ghi chú đang gõ, chưa lưu
 function veVideo() {
-  dongLayer();
   const v = h("video", { preload: "metadata", src: media(D.ten, video) }), nutVe = (id, viec, nhan) => h("button", { type: "button", id, "aria-label": nhan, title: nhan, onclick: viec });
   const phat = nutVe("nut-phat", () => v.onclick(), "Phát (phím cách)"), loa = nutVe("nut-loa", () => { am.tat = !am.tat; datAm(); }, "Tắt tiếng"), to = nutVe("nut-to", () => document.fullscreenElement ? document.exitFullscreen() : khung.requestFullscreen(), "Toàn màn hình (phím F)");
   const muc = h("input", { type: "range", min: "0", max: "1", step: "0.05", "aria-label": "Âm lượng", oninput: () => { am = { muc: +muc.value, tat: +muc.value === 0 }; datAm(); } });
@@ -180,11 +180,11 @@ function veMoc() { // số ghi chú trên dải cảnh và trên hàng đầu c�
 }
 document.addEventListener("keydown", e => {
   if (e.key.toLowerCase() === "m" && $("#mau") && !$("dialog[open]") && !e.ctrlKey && !e.altKey && !e.metaKey && !e.target.closest?.("input, textarea, select")) { e.preventDefault(); return ghiMau(); }
-  const v = $("video"); if (!v || e.ctrlKey || e.altKey || e.metaKey || $("dialog[open]:not(#lop-lon)") || e.target.closest?.("input:not([type=range]), textarea, select") || (e.target.type === "range" && e.key.startsWith("Arrow"))) return;
+  const v = $("video"); if (!v || e.ctrlKey || e.altKey || e.metaKey || $("dialog[open]") || e.target.closest?.("input:not([type=range]), textarea, select") || (e.target.type === "range" && e.key.startsWith("Arrow"))) return;
   if (e.key === " " && e.target.closest?.("button, summary")) return;
-  const p = e.key.length === 1 ? e.key.toLowerCase() : e.key, nhay = { ArrowLeft: -1, ArrowRight: 1, j: -5, l: 5 }[p], lop = $("#lop-lon").open; // Caps Lock vẫn dùng được phím tắt
+  const p = e.key.length === 1 ? e.key.toLowerCase() : e.key, nhay = { ArrowLeft: -1, ArrowRight: 1, j: -5, l: 5 }[p]; // Caps Lock vẫn dùng được phím tắt
   if (e.repeat && !nhay) return; // giữ phím thì chỉ tua là lặp
   if (p === " " || p === "k") v.onclick(); else if (nhay && v.duration) v.currentTime = Math.min(v.duration, Math.max(0, v.currentTime + nhay));
-  else if (p === "v") lop ? dongLayer() : $("#cc-lop")?.click(); else if (p === "m" && !lop) $("#cc-ghi")?.click(); else if ("io,.".includes(p) && $(".thanh-doan")) p === "i" || p === "o" ? danhDau(v, p === "i" ? "vao" : "ra") : buocKhung(v, p === "," ? -1 : 1); else if (p === "f" && !lop) $("#nut-to")?.click(); else return;
+  else if (p === "v") $("#cc-lop")?.click(); else if (p === "m") $("#cc-ghi")?.click(); else if ("io,.".includes(p) && $(".thanh-doan")) p === "i" || p === "o" ? danhDau(v, p === "i" ? "vao" : "ra") : buocKhung(v, p === "," ? -1 : 1); else if (p === "f" && !lop) $("#nut-to")?.click(); else return;
   e.preventDefault();
 });

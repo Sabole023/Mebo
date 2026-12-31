@@ -51,11 +51,19 @@ B = ap(mau(), d.dbDoi(mau(), 5, 30, "V2")); assert.deepStrictEqual([lay(B, "V1")
 B = ap(mau(), d.dbDoi(mau(), 1, 70, "V2")); assert.strictEqual(lay(B, "V1")[0][0], "b"); const [v, a] = B.clip.filter(c => c.noi === 1); assert.strictEqual(v.dau, a.dau);
 assert.strictEqual(d.dbDoi(mau(), 6, 10, "A1"), null);""")
 
+    def test_nhac_nen_nam_yen_khi_doi_thu_tu(self):
+        self.js("""let B = ap(mau(), d.dbDoi(mau(), 3, 0)); assert.deepStrictEqual([lay(B, "V1").map(c => c[0]), lay(B, "A2")], [["b", "a", "c"], [["n", 0, 160, 0]]]);
+B = ap(mau(), d.dbThem(mau(), "c", 0)); assert.strictEqual(lay(B, "A2")[0][3], 0); // chèn vào đầu phim cũng vậy""")
+
     def test_them_tach_hut(self):
         self.js("""let B = ap(mau(), d.dbThem(mau(), "a", 55)); assert.deepStrictEqual([lay(B, "V1").map(c => c[3]), lay(B, "A1").map(c => c[3])], [[0, 50, 150, 220], [0, 50, 150]]);
 B = ap(mau(), d.dbThem(mau(), "s", 10)); assert.strictEqual(B.clip.find(c => c.id === 9).lop, "A3");
 B = ap(mau(), d.dbTach(mau(), [1])); B = ap(B, d.dbXoa(B, [2])); assert.deepStrictEqual([lay(B, "V1").length, lay(B, "A1").length], [3, 1]);
 assert.strictEqual(d.dbHut(mau(), 53, 5), 50); assert.strictEqual(d.dbHut(mau(), 53, 2), null); assert.strictEqual(d.dbTc(3723 * 30 + 7, 30), "01:02:03:07");""")
+
+    def test_am_luong_luc_phat(self):
+        self.js("""const c = clip(1, "A2", "n", 0, 300, 0, { db: -6, fade: 30, muc: "2:0 3:-12" }), b = d.dbBao(c, 30), tai = t => { let i = b.findIndex(x => x[0] >= t); if (!i) return b[0][1]; const [p, q] = [b[i - 1], b[i]]; return p[1] + (q[1] - p[1]) * (t - p[0]) / (q[0] - p[0]); };
+const gan = (x, y) => assert(Math.abs(x - y) < .01, x + " " + y); gan(tai(0), 0); gan(tai(.5), .25); gan(tai(1.5), .501); gan(tai(2.5), .251); gan(tai(5), .126); gan(tai(9.5), .063); gan(tai(10), 0);""")
 
     def test_thao_tac_ngau_nhien_roi_hoan_tac_het(self):
         self.js("""let hat = 7; const r = n => (hat = (hat * 1103515245 + 12345) % 2147483648) % n;

@@ -27,6 +27,12 @@ function dbMucFade(c, fps) { // to dần nhỏ dần viết thành đường âm
   return [...t].sort((a, b) => a - b).map(x => `${x}:${+Math.max(-99, dbMucTai(c.muc, x) + them(x)).toFixed(2)}`).join(" ");
 }
 
+function dbBao(c, fps) { // [[giây, hệ số]] để phát: âm lượng, đường âm lượng và to dần nhỏ dần, giống loc_tieng của vedit.py
+  const d = dbDai(c) / fps, f = Math.min(c.fade / fps || .02, d / 2), m = c.muc.split(/\s+/).filter(Boolean).map(x => x.split(":").map(Number)), t = new Set([0, f, d - f, d]);
+  m.forEach(([a, u], i) => { t.add(a); const [b, v] = m[i + 1] || [a, u], n = Math.ceil(Math.abs(v - u)); for (let k = 1; k < n; k++) t.add(a + (b - a) * k / n); });
+  return [...t].filter(x => x >= 0 && x <= d).sort((a, b) => a - b).map(x => [x, 10 ** ((c.db + dbMucTai(c.muc, x)) / 20) * Math.max(0, Math.min(1, x / f, (d - x) / f))]);
+}
+
 function dbSuaFade(B, ds) { // dissolve thiếu hình dư hoặc clip quá ngắn thì rút lại, đúng luật của vedit.py load
   for (const lop of new Set(ds.filter(c => c.lop[0] === "V").map(c => c.lop))) {
     let truoc = null;
@@ -58,7 +64,7 @@ function dbKiem(B) {
 // ---------- Khung làm việc ----------
 function dbDat(B, va) { // áp bản vá; trả về [bản mới, bản vá ngược]
   const nguoc = {}, m = new Map(B.clip.map(c => [c.id, c]));
-  for (const [k, c] of Object.entries(va)) { const id = +k; nguoc[id] = m.get(id) ?? null; if (c) m.set(id, c); else m.delete(id); }
+  for (const [k, c] of Object.entries(va)) { const id = +k; nguoc[id] = m.get(id) ?? null; if (c) m.set(id, { ...m.get(id), ...c }); else m.delete(id); }
   return [{ ...B, clip: [...m.values()].sort((a, b) => a.id - b.id) }, nguoc];
 }
 function dbLam(B, viec) { // viec sửa thẳng trên bản chép; sai luật thì cả thao tác bị bỏ
@@ -75,12 +81,12 @@ function dbLam(B, viec) { // viec sửa thẳng trên bản chép; sai luật th
   return Object.keys(va).length ? va : null;
 }
 function dbDay(L, tu, n, tru = []) { // đẩy mọi thứ bắt đầu từ mốc tu đi n khung, cả các lớp khác, để tiếng và chữ còn khớp hình
-  if (!n) return;
+  if (!n) return; const V1 = L.ds.filter(c => c.lop === "V1"), nen_ = c => n > 0 && c.dau === tu && c.lop[0] === "A" && !c.noi && V1.some(v => v.dau > c.dau && v.dau < dbCuoi(c)); // nhạc chạy dưới nhiều cảnh thì nằm yên khi chèn ngay đầu nó
   for (const lop of new Set(L.ds.map(c => c.lop))) {
     let truoc = null;
     for (const c of dbTheoLop(L.ds, lop)) {
       if (tru.includes(c.id)) continue;
-      if (c.dau >= tu) {
+      if (c.dau >= tu && !nen_(c)) {
         let d = c.dau + n;
         if (truoc && d < dbCuoi(truoc)) {
           if (c.noi) { if (d <= truoc.dau) L.bo([truoc.id]); else { truoc.ra = truoc.vao + d - truoc.dau; truoc.noi = 0; } } // tiếng đi liền hình thì phải khớp hình; tiếng tràn của clip trước nhường chỗ
@@ -174,11 +180,14 @@ function dbHut(B, f, gan, tru = [], them = []) { // mốc để hút tới: mép
 
 // ---------- Lịch sử ----------
 function dbGhi(S, ten, va) { // S: { ban, lich, vi } ; trả về trạng thái mới
-  if (!va) return S; const [ban, nguoc] = dbDat(S.ban, va), lich = [...S.lich.slice(0, S.vi), { ten, xuoi: va, nguoc }].slice(-100);
+  if (!va) return S; const [ban, day] = dbDat(S.ban, va), nguoc = {}; // cả hai chỉ còn giữ phần đã đổi, để bản nháp nhẹ
+  va = { ...va };
+  for (const [id, cu] of Object.entries(day)) { const moi = va[id]; if (cu && moi) { const k = Object.keys(moi).filter(x => JSON.stringify(cu[x]) !== JSON.stringify(moi[x])); va[id] = Object.fromEntries(k.map(x => [x, moi[x]])); nguoc[id] = Object.fromEntries(k.map(x => [x, cu[x]])); } else nguoc[id] = cu; }
+  const lich = [...S.lich.slice(0, S.vi), { ten, xuoi: va, nguoc }].slice(-100);
   return { ...S, ban, lich, vi: lich.length };
 }
 const dbLui = S => S.vi ? { ...S, ban: dbDat(S.ban, S.lich[S.vi - 1].nguoc)[0], vi: S.vi - 1 } : S;
 const dbToi = S => S.vi < S.lich.length ? { ...S, ban: dbDat(S.ban, S.lich[S.vi].xuoi)[0], vi: S.vi + 1 } : S;
 const dbTc = (f, fps) => { const n = Math.round(fps), s = Math.floor(f / n), p = x => String(x).padStart(2, "0"); return `${p(Math.floor(s / 3600))}:${p(Math.floor(s / 60) % 60)}:${p(s % 60)}:${p(f % n)}`; };
 
-if (typeof module !== "undefined") module.exports = { dbCat, dbCatDau, dbCatDuoi, dbCatMuc, dbCuoi, dbDai, dbDat, dbDoi, dbGhi, dbHut, dbKiem, dbLui, dbMucTai, dbPhim, dbSua, dbTach, dbTc, dbThem, dbTia, dbToi, dbXoa };
+if (typeof module !== "undefined") module.exports = { dbBao, dbCat, dbCatDau, dbCatDuoi, dbCatMuc, dbCuoi, dbDai, dbDat, dbDoi, dbGhi, dbHut, dbKiem, dbLui, dbMucTai, dbPhim, dbSua, dbTach, dbTc, dbThem, dbTia, dbToi, dbXoa };

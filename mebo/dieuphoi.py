@@ -15,7 +15,7 @@ from pathlib import Path
 from typing import Callable
 
 from . import brief as B
-from . import bo_may, canh, canhphim, claude_code, ghichu, khotang, kichban, locgiong, luu, macanh, nhac, nhom, phanloai, phude, source, tiendo, token_dem, trangthai
+from . import bandung, bo_may, canh, canhphim, claude_code, ghichu, khotang, kichban, locgiong, luu, macanh, nhac, nhom, phanloai, phude, source, tiendo, token_dem, trangthai
 from .tep import doc_json, ghi_chu, ghi_json
 from .trangthai import APP, GIAI_DOAN
 
@@ -377,7 +377,7 @@ class DieuPhoi:
             raise LoiDieuPhoi("Soát phụ đề trước khi duyệt")
         if duyet and g == "G5" and not hoi and not them:
             trangthai.ghi(du_an, {**t, "trang_thai": "xong", "thong_bao": ""})
-            for x in ("doan", "xem"):  # đoạn dựng tạm và bản xem nhẹ của source; bản cuối đã chốt nên không cần nữa
+            for x in ("doan", "xem", "nhe"):  # đoạn dựng tạm và bản xem nhẹ của source; bản cuối đã chốt nên không cần nữa
                 shutil.rmtree(du_an / APP / x, ignore_errors=True)
             self._khi_doi()
             return
@@ -643,6 +643,8 @@ class DieuPhoi:
             nhan, doi_canh = f"{giu['nhan']}\n{nhan}", doi_canh or giu["doi_canh"]
         if "G3" in (t["giai_doan"], self._dich(t["giai_doan"], t["muc_duyet"])) and (loc := locgiong.loi_nhan(du_an)).strip() not in nhan:
             nhan += loc
+        if (tay := bandung.loi_nhan(du_an)).strip() not in nhan:
+            nhan += tay
         self._mo(du_an, {**t, "viec": {"nhan": nhan, "ghi_chu": list(ghi_chu_ids), "duyet_cuoi": duyet_cuoi, "sua": sua, **({"doi_canh": True} if doi_canh else {})}}, nhan)
 
     def tien_do(self, du_an: Path) -> dict | None:

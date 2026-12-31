@@ -107,17 +107,4 @@ function nhipLayer(v) {
     e.style.setProperty("--p", p); const c = e.parentNode, d = c.clientWidth - 134, x = p * (e.clientWidth - 134);
     if (!v.paused && e.clientWidth > c.clientWidth + 2 && (x < c.scrollLeft || x > c.scrollLeft + d - 20)) c.scrollLeft = x - 40;
   }
-  for (const e of document.querySelectorAll("#lop-lon .thanh-doan")) e.nhip();
-  const g = $("#lop-gio"); if (g) g.textContent = `${phut(v.currentTime)} / ${phut(v.duration)}`;
-  const b = $("#lop-phat"); if (b && b.dataset.chay !== String(!v.paused)) { b.dataset.chay = !v.paused; thay(b, hinh(v.paused ? VE.phat : VE.dung, v.paused ? "dac" : "dam"), h("span", {}, v.paused ? "Phát" : "Dừng")); }
 }
-
-// ---------- Màn chỉ có layer ----------
-function moLayer() {
-  const v = $("#giua-man video"), d = $("#lop-lon"); if (!v?.duration || d.open) return;
-  const noi = h("div", { class: "cho-lop" });
-  thay(d, h("div", { class: "lop-dau" }, h("button", { type: "button", class: "chinh co-hinh", onclick: dongLayer }, hinh(VE.lui), h("span", {}, "Quay lại phim")), h("h1", {}, "Các layer"), h("span", { id: "lop-gio", class: "so" }),
-    h("button", { type: "button", id: "lop-phat", class: "co-hinh", title: "Phát hoặc dừng (phím cách)", onclick: () => v.onclick() })), thanhDoan(v), noi);
-  d.showModal(); veLayer(noi, v);
-}
-function dongLayer() { const d = $("#lop-lon"); if (d.open) d.close(); thay(d); }

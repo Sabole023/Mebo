@@ -43,7 +43,7 @@ function thanhDoan(v) {
     if (moi === truoc) return; truoc = moi;
     const nutMoc = (chu, phim, g, viec) => h("button", { type: "button", class: "td-moc" + (g !== null ? " co" : ""), title: `${chu} (phím ${phim})${g === null ? "" : `: ${tcMs(g)}`}`, onclick: viec }, chu, g !== null && h("span", { class: "so" }, tcMs(g)));
     thay(giua, nutMoc("Đầu đoạn", "I", d.vao, () => danhDau(v, "vao")), nutMoc("Cuối đoạn", "O", d.ra, () => danhDau(v, "ra")), (d.vao !== null || d.ra !== null) && h("button", { type: "button", class: "td-xoa", title: "Bỏ đánh dấu", "aria-label": "Bỏ đánh dấu", onclick: () => { d.vao = d.ra = null; capDoan(v); } }, hinh("M6 6l12 12M18 6L6 18")));
-    thay(phai, doanDu() ? [NHANH.map(([chu, loi]) => nut(chu, () => ghiDoan(v, loi))), h("button", { type: "button", onclick: () => { dongLayer(); v.ghi(); } }, "Ý khác")]
+    thay(phai, doanDu() ? [NHANH.map(([chu, loi]) => nut(chu, () => ghiDoan(v, loi))), h("button", { type: "button", onclick: () => { v.ghi(); } }, "Ý khác")]
       : ds.length > 1 && h("button", { type: "button", class: "td-ban", title: "Xem và đổi bản quay của cảnh này", onclick: () => moBanQuay(v) }, `Bản quay ${ds.indexOf(k) + 1}/${ds.length}`, h("small", {}, k.ma_day)));
   };
   return e;

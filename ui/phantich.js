@@ -83,7 +83,7 @@ function veChat() {
 const xepDuoc = () => D.giai_doan === "G2" && D.trang_thai === "cho_duyet" && !D.dang_hoi;
 function veChatMan() {
   const nay = !xem.buoc || D.giai_doan === "G2";
-  neuDoi("man", ["pt", D.ten, nay], () => { const m = khoa.man; khoa = { man: m }; dongLayer(); thay($("#chinh"), h("div", { class: "kb pt" }, h("div", { class: "pt-chat" }, h("div", { id: "pt-tin", class: "ct-ds", role: "log" }), nay && oNhan()), h("div", { class: "kb-cot", id: "pt-phai" }))); });
+  neuDoi("man", ["pt", D.ten, nay], () => { const m = khoa.man; khoa = { man: m }; thay($("#chinh"), h("div", { class: "kb pt" }, h("div", { class: "pt-chat" }, h("div", { id: "pt-tin", class: "ct-ds", role: "log" }), nay && oNhan()), h("div", { class: "kb-cot", id: "pt-phai" }))); });
   daDoc[D.ten] = dauLoi();
   neuDoi("tin", [khoaTin(), go.chon, TIN.tuGhi], () => { doTin($("#pt-tin"), cacTin(true)); });
   if (nay) $(".pt .ct-nhan").goiY(D.dang_hoi ? "Nhắn tiếp, tin sẽ gửi khi AI trả lời xong" : "Nhắn cho AI, ví dụ: cho cảnh chợ dài hơn");
