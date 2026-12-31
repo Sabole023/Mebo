@@ -81,12 +81,12 @@ class TuChinh(Nen):
         self.buoc("G3", "dang_chay")
         self.assertIn("AI", self.goi("xong_dung", loi=True, ban=ban))
 
-    def test_da_xong_thi_quay_ve_buoc_mau(self):
+    def test_da_xong_thi_van_o_buoc_xuat(self):  # sửa tay không gọi AI, người dùng xuất lại bản mới
         ban = self.goi("mo_dung", video="Export/Preview/Edit_001.mp4")["ban"]
         self.buoc("G5", "xong")
         self.goi("xong_dung", ban=ban)
         t = trangthai.doc(self.da)
-        self.assertEqual((t["giai_doan"], t["trang_thai"], t["ket_qua"]["giai_doan"]), ("G4", "cho_duyet", "G4"))
+        self.assertEqual((t["giai_doan"], t["trang_thai"]), ("G5", "xong"))
 
     def test_phim_tat_va_lut(self):
         self.goi_cd = self.api.goi("dat_phim", {"phim": {"bo": "capcut", "rieng": {"cat": "Ctrl+K"}}})

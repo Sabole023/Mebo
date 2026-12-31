@@ -315,6 +315,63 @@ class TestBoCuc(Nen):
         self.assertEqual(self.api.goi("song", {"ten": self.tao()}), {"ok": True, "du_lieu": {}})
 
 
+class TestXuatPhim(Nen):
+    def setUp(self):
+        super().setUp()
+        self.ten = self.tao()
+        da = self.goc / self.ten
+        (da / "Project/Docs/plan_Edit_001.csv").write_text("track,file,in,out,lut,giu\nV1,../../C1.mp4,0,1,a.cube,\nV1,../../C2.mp4,0,1,,x\n", encoding="utf-8")
+        (da / "Project/Docs/a.cube").write_text("LUT_3D_SIZE 2\n" + "".join(f"{r} {g} {b}\n" for b in (0, 1) for g in (0, 1) for r in (0, 1)), encoding="utf-8")
+        for p in ("C1.mp4", "C2.mp4", "Export/Preview/Edit_001.mp4"):
+            (da / p).parent.mkdir(parents=True, exist_ok=True)
+            subprocess.run(["ffmpeg", "-v", "error", "-y", "-f", "lavfi", "-i", "testsrc2=s=320x180:r=30:d=1", "-pix_fmt", "yuv420p", str(da / p)], check=True)
+        trangthai.ghi(da, {**trangthai.doc(da), "giai_doan": "G5", "trang_thai": "xong", "nhac": "da_chon"})
+        self.da, self.k = da, {"ten": self.ten, "video": "Export/Preview/Edit_001.mp4"}
+        self.addCleanup(self.api.hang.tat)
+
+    def g(self, ham, **k):
+        r = self.api.goi(ham, k)
+        self.assertTrue(r["ok"], r)
+        return r["du_lieu"]
+
+    def test_mo_tinh_xuat_xem(self):
+        d = self.g("xuat_mo", **self.k)
+        self.assertEqual((d["ten"], d["ts"]["nen"], d["phim"]["thieu"]), ("Huế", "auto", []))
+        self.assertGreater(self.g("xuat_tinh", **self.k, ts=d["ts"])["mb"], 0)
+        self.g("xuat_them", **self.k, ts={**d["ts"], "canh": 720, "nen": "khong"}, ten_file="Huế_v01")
+        self.assertFalse(self.api.goi("xoa_du_an", {"ten": self.ten})["ok"])
+        het = time.time() + 60
+        while self.api.hang.ban() and time.time() < het:
+            time.sleep(.05)
+        x = self.api.cho_doi(-1)["xuat"][0]
+        self.assertEqual((x["tt"], x["loi"], x["du_an"]), ("xong", "", self.ten))
+        self.g("xuat_don")
+        self.assertEqual(self.api.cho_doi(-1)["xuat"], [])
+        with mock.patch("os.startfile", create=True) as mo:
+            self.g("xuat_xem", ten=self.ten, file=x["file"], mo=True)
+        mo.assert_called_once()
+        self.assertFalse(self.api.goi("xuat_xem", {"ten": self.ten, "file": str(self.src), "mo": True})["ok"])
+
+    def test_nen_ky_cua_ban_truoc(self):
+        self.api.cd["ban_cuoi"] = "ky"
+        self.assertEqual(self.g("xuat_mo", **self.k)["ts"]["nen"], "khong")
+
+    def test_mau_rieng(self):
+        self.g("xuat_luu_mau", ten_mau=" Khách  A ", ts={"canh": 1440, "tu": 1, "den": 2})
+        m = self.g("xuat_mo", **self.k)["mau"][-1]
+        self.assertEqual((m["ten"], m["ts"]["canh"], m["ts"]["den"]), ("Khách A", 1440, 0))
+        self.g("xuat_bo_mau", ten_mau="Khách A")
+        self.assertFalse(any(m.get("rieng") for m in self.g("xuat_mo", **self.k)["mau"]))
+        self.assertFalse(self.api.goi("xuat_luu_mau", {"ten_mau": " ", "ts": {}})["ok"])
+
+    def test_clip_them_sau_khi_lam_mau(self):
+        self.assertEqual(self.g("du_an", ten=self.ten)["chua_mau"], ["C2"])
+        with mock.patch.object(self.api.dp, "_giao_moi") as gui:
+            self.g("gui_ghi_chu", ten=self.ten, them="Chỉnh màu C2")
+        self.assertEqual(gui.call_args.args[1]["giai_doan"], "G4")
+        self.assertIn("Chỉnh màu C2", gui.call_args.args[2])
+
+
 class TestPhienBan(Nen):
     def test_bao_ban_moi_mot_lan_va_ghi_o_may_nay(self):
         (self.t / "ban-da-xem.txt").write_text("0.0.1", encoding="utf-8")

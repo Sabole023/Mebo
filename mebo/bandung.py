@@ -332,6 +332,12 @@ def loi_nhan(du_an: Path) -> str:
             f"Dòng có giu=x là người dùng đã chỉnh: giữ nguyên track, file, in, out, toc, hinh, fx, chuyen, chu, kieu, trừ khi ghi chú của họ nói tới. Giữ cột giu, lopdb và mọi cột khác. Chỉnh màu thì chỉ đổi cột lut, và chỉnh cả đoạn mới thêm chưa có lut.{bo}")
 
 
+def chua_mau(du_an: Path, plan: str) -> list[str]:
+    """Clip người dùng tự thêm sau khi AI đã làm màu: phim có màu mà riêng clip đó thì chưa."""
+    ds = [d for d in canh._doc(Path(du_an) / canh.DOCS / plan) if d["track"].upper().startswith("V1")]
+    return [Path(d["file"]).stem for d in ds if (d.get("giu") or "").strip() and not (d.get("lut") or "").strip()] if any((d.get("lut") or "").strip() for d in ds) else []
+
+
 def mat(du_an: Path, plan: str) -> list[str]:
     """Tên các đoạn người dùng đã chỉnh mà bản mới hơn của AI không còn giữ đúng."""
     d, docs = tu_chinh(du_an), Path(du_an) / canh.DOCS

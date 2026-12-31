@@ -10,7 +10,7 @@ import webbrowser
 from pathlib import Path
 from urllib.parse import urlsplit
 
-from . import bandung, bia, bo_may, bo_sung, brief, caidat, canh, canhphim, capnhat, dieuphoi, ghichu, hocfx, kho, kichban, locgiong, luu, mau, may, nhac, phanloai, phong, phude, song, source, tai_lieu, thungrac, token_dem, trangthai, xem, xuat, xemnhe
+from . import bandung, bia, bo_may, bo_sung, brief, caidat, canh, canhphim, capnhat, dieuphoi, ghichu, hocfx, kho, kichban, locgiong, luu, mau, may, nhac, phanloai, phong, phude, song, source, tai_lieu, thungrac, token_dem, trangthai, xem, xuat, xuatphim, xemnhe
 from .tep import doc_json, ghi_json
 
 HAM = {"cau_hinh", "danh_sach", "do_xoa", "xoa_du_an", "lay_lai_du_an", "xoa_han_du_an", "chon_lai_source", "dat_ma", "du_an", "kiem_brief", "dem_source", "tao", "chay", "tam_dung", "tra_loi", "hoi",
@@ -19,6 +19,7 @@ HAM = {"cau_hinh", "danh_sach", "do_xoa", "xoa_du_an", "lay_lai_du_an", "xoa_han
        "chon_file", "chon_folder", "kiem_tra_may", "dang_xuat_ai", "tim_ai", "chi_cho_ai", "ban_moi", "cap_nhat", "tin_ban", "da_xem_ban", "mo_lai", "mo_link", "luu", "cac_moc", "ve_moc", "do_chep", "chep", "huy_chep", "do_xuat", "xuat", "mo_xuat", "luu_cai_dat", "dat_ai", "dang_nhap_ai", "kiem_ai", "dat_bo_cuc", "dat_xem_kho", "chon", "xem_clip", "anh_lon", "song_kho", "tien_do", "mau_canh", "song", "cho_doi", "toan_man_hinh", "dong_app"}
 HAM |= {"nhap", "luu_nhap", "tao_nhap", "sua_ho_so", "xem_kich_ban", "doc_nhanh", "huy_doc_nhanh", "xac_nhan", "cac_font", "huy_tin", "sua_tin", "xep_canh", "luu_phu_de",
         "mo_dung", "luu_dung", "bo_dung", "ban_nhe", "song_dung", "khung_net", "tep_kho", "them_anh", "dung_hinh", "phong_chu", "kho_chung", "hieu_ung_rieng", "hoc_hieu_ung", "dung_hoc", "nhan_hieu_ung", "bo_hieu_ung", "lay_kho", "them_kho", "bo_kho", "nghe_phu_de", "doc_srt", "ghi_srt", "xong_dung", "dat_phim", "dat_muc_xem",
+        "xuat_mo", "xuat_tinh", "xuat_them", "xuat_huy", "xuat_don", "xuat_xem", "xuat_luu_mau", "xuat_bo_mau",
         "do_may", "nhan_thiet_lap", "bo_thiet_lap", "bo_sung", "tai_bo_sung", "huy_bo_sung", "go_bo_sung"}
 GOC = Path(__file__).resolve().parent.parent
 CHU = (".md", ".csv", ".txt")
@@ -47,6 +48,8 @@ class Api:
         self._mau, self._xem = mau.Mau(self._doi), xem.Xem(self._doi, self.cd["ffmpeg"])
         self._nhe = xemnhe.Nhe(self._xem)
         self._huy, self.dang_chep, self._da_xuat = threading.Event(), None, None
+        self.hang = xuatphim.HangCho(self._doi)
+        self._f_mau = self._f.with_name("mau-xuat.json")  # mẫu xuất người dùng tự lưu, chỉ ở máy này
         self.cua_so, self.dang_thoat, self._to = None, False, False  # mebo.pyw gắn cửa sổ vào
         if Path(self.cd["goc"]).is_dir():
             trangthai.khoi_phuc(self.cd["goc"], self.cd["ngoai"])
@@ -68,6 +71,9 @@ class Api:
                 self._don_rac()
             goc = Path(self.cd["goc"])
             ds = trangthai.danh_sach(goc, self.cd["ngoai"]) if goc.is_dir() else []
+            if dau and not self.hang.ban():
+                for d in ds:
+                    xuatphim.don(Path(d["duong"]))
             if any([bia.lam(Path(d["duong"]), self.cd["ffmpeg"]) for d in ds if d["trong_app"] and not thungrac.doc(d["duong"])]):
                 self._doi()
         except OSError:  # ổ dự án vừa rút, lần sau làm tiếp
@@ -117,7 +123,7 @@ class Api:
             return {"ok": False, "loi": "Lệnh không hợp lệ"}
         try:
             return {"ok": True, "du_lieu": getattr(self, ham)(**ts)}
-        except (dieuphoi.LoiDieuPhoi, bandung.LoiDung, source.LoiSource, luu.LoiLuu, xuat.LoiXuat, phanloai.LoiPhanLoai, xem.LoiXem, kichban.LoiKichBan, hocfx.LoiHoc, bo_sung.LoiBoSung, thungrac.LoiThungRac, canhphim.LoiCanh, phude.LoiPhuDe, LoiApi) as e:
+        except (dieuphoi.LoiDieuPhoi, bandung.LoiDung, source.LoiSource, luu.LoiLuu, xuat.LoiXuat, xuatphim.LoiXuatPhim, phanloai.LoiPhanLoai, xem.LoiXem, kichban.LoiKichBan, hocfx.LoiHoc, bo_sung.LoiBoSung, thungrac.LoiThungRac, canhphim.LoiCanh, phude.LoiPhuDe, LoiApi) as e:
             return {"ok": False, "loi": str(e)}
         except Exception as e:
             traceback.print_exc()
@@ -140,7 +146,7 @@ class Api:
             self._cho.wait_for(lambda: self._v != v, timeout=0 if v < 0 else 25)
             dang = self.dp.dang_chay
             return {"v": self._v, "tin": [t for t in self._tin if v >= 0 and t["v"] > v],
-                    "dang_chay": dang.name if dang else None, "chep": self.dang_chep, "bo_sung": self.bs.dang, "han_muc": self.dp.han_muc}
+                    "dang_chay": dang.name if dang else None, "chep": self.dang_chep, "bo_sung": self.bs.dang, "xuat": self.hang.hien(), "han_muc": self.dp.han_muc}
 
     # --- Dự án ---
     def folder(self, ten: str, ca_rac: bool = False) -> Path | None:
@@ -160,6 +166,7 @@ class Api:
     def xoa_du_an(self, ten: str, ca_source: bool = False):
         """Chỉ đánh dấu, không đụng file nào."""
         da = self._trong_app(ten)
+        self._khong_xuat(ten)
         if da in (self.dp.dang_chay, self.dn.dang) or self.dang_chep:
             raise LoiApi("Dự án đang có việc chạy. Chờ xong hoặc tạm dừng rồi xóa")
         with self.dp._mot_minh():
@@ -177,6 +184,10 @@ class Api:
         with self.dp._mot_minh():
             self._xoa_that(da, ca_source is True)
         self._doi()
+
+    def _khong_xuat(self, ten: str) -> None:
+        if self.hang.ban_cua(ten):
+            raise LoiApi("Phim của dự án này đang xuất. Chờ xong hoặc hủy rồi làm tiếp")
 
     def _du_an(self, ten: str) -> Path:
         if not (p := self.folder(ten)):
@@ -229,7 +240,7 @@ class Api:
         return {"chon_lai_duoc": self.dp.chon_lai_duoc(da, t), **{k: t[k] for k in ("giai_doan", "trang_thai", "thong_bao", "ket_qua", "muc_duyet", "luot_bat_dau")},
                 "dang_hoi": dang_hoi, "canh": kho, "canh_kb": phanloai.canh_kb(da, kho), "doi_kho": doi_kho, "doi_ma": doi_kho and not source._nhat_ky(da), "mat_chinh": bandung.mat(da, plan) if plan else [], "bo_ma_dung": phanloai.dung_nham(da, plan) if plan else [], "dai": dai, "nhac": {"phan": canhphim.cac_phan(da), "buoc": t["nhac"], **nhac.doc(da)},
                 "ho_so": {**self.dn.trang_thai(da), "thieu": brief.thieu_ho_so(b) if t["trang_thai"] == "nhap" else [], "sua_duoc": self.dp.sua_duoc(da, t)},
-                "phim": canhphim.doc(da, kho), "lech_canh": canhphim.lech(da, plan) if plan else [], "tin_cho": self.dp.tin_cho(da), "kq_ma": dieuphoi.ma_kq(t), "dang_nhan": self.dp._dang_nhan if self.dp.dang_chay == da else None, "phu_de": phude.doc(da),
+                "phim": canhphim.doc(da, kho), "lech_canh": canhphim.lech(da, plan) if plan else [], "chua_mau": bandung.chua_mau(da, plan) if plan and t["giai_doan"] in ("G4", "G5") else [], "tin_cho": self.dp.tin_cho(da), "kq_ma": dieuphoi.ma_kq(t), "dang_nhan": self.dp._dang_nhan if self.dp.dang_chay == da else None, "phu_de": phude.doc(da),
                 "ten": ten, "brief": b, "bang": bang, "token": token_dem.bang(da), "da_di_chuyen": bool(source._nhat_ky(da)),
                 "di_chuyen_du": source.da_di_chuyen(da) if (da / "Project/Docs/bang.csv").exists() else False,
                 "video": video,
@@ -494,6 +505,7 @@ class Api:
         return n
 
     def dua_ve(self, ten: str) -> int:
+        self._khong_xuat(ten)
         with self._xem.nghi():
             n = self.dp.dua_ve(self._du_an(ten))
         self._doi()
@@ -594,6 +606,49 @@ class Api:
             raise LoiApi("Chưa có folder nào vừa xuất")
         subprocess.Popen(f'explorer "{self._da_xuat}"')
 
+    # --- Xuất phim: Mebo tự làm, không gọi AI ---
+    def xuat_mo(self, ten: str, video: str) -> dict:
+        da = self._du_an(ten)
+        self._file(ten, video)
+        d = xuatphim.mac_dinh(da, video, self.dp.brief(da).get("ten") or da.name, doc_json(self._f_mau, []))
+        if self.cd.get("ban_cuoi") == "ky" and not (da / xuatphim.F_NHO).exists():  # người dùng bản trước đã chọn nén kỹ trong Cài đặt
+            d["ts"]["nen"] = "khong"
+        return d
+
+    def xuat_tinh(self, ten: str, video: str, ts: dict, folder: str = "") -> dict:
+        da = self._du_an(ten)
+        self._file(ten, video)
+        return xuatphim.tinh(ts, xuatphim.phim_cua(da, video), folder or str(da / "Export/Final"))
+
+    def xuat_them(self, ten: str, video: str, ts: dict, ten_file: str, folder: str = "") -> list[str]:
+        self._file(ten, video)
+        return self.hang.them(self._du_an(ten), video, ts, ten_file, folder)
+
+    def xuat_huy(self, id: str):
+        self.hang.huy(id)
+
+    def xuat_don(self):
+        self.hang.bo_xong()
+
+    def xuat_xem(self, ten: str, file: str, mo: bool = False):
+        """Chỉ mở file do chính Mebo xuất ra."""
+        p = Path(file)
+        if file not in [x["file"] for x in doc_json(self._du_an(ten) / xuatphim.F_XONG, [])] or not p.is_file():
+            raise LoiApi("Không còn thấy file này")
+        if mo:
+            os.startfile(p)
+        else:
+            subprocess.Popen(f'explorer /select,"{p}"')
+
+    def xuat_luu_mau(self, ten_mau: str, ts: dict):
+        chu = " ".join(str(ten_mau).split())[:40]
+        if not chu:
+            raise LoiApi("Đặt tên cho mẫu trước")
+        ghi_json(self._f_mau, [*[m for m in doc_json(self._f_mau, []) if m["ten"] != chu], {"ten": chu, "ts": {**xuatphim.hop_le(ts), "tu": 0, "den": 0}}][-20:])
+
+    def xuat_bo_mau(self, ten_mau: str):
+        ghi_json(self._f_mau, [m for m in doc_json(self._f_mau, []) if m["ten"] != ten_mau])
+
     # --- Tự chỉnh ---
     def mo_dung(self, ten: str, video: str, moi: bool = False) -> dict:
         """Bản dựng để chỉnh. Có bản nháp của chính bản này thì mở lại nháp; nháp của bản khác thì báo để người dùng chọn."""
@@ -691,8 +746,6 @@ class Api:
             finally:
                 self.dang_chep = None
                 self._doi()
-            if t["giai_doan"] == "G5" or t["trang_thai"] == "xong":  # bản cuối cũ không còn khớp: xem màu rồi xuất lại
-                trangthai.ghi(da, {**t, "giai_doan": "G4", "trang_thai": "cho_duyet", "viec": None, "thong_bao": "Bạn vừa tự chỉnh nên cần xuất lại bản cuối", "ket_qua": {**(t["ket_qua"] or {}), "giai_doan": "G4", "cau_hoi": []}})
         self._doi()
         return video
 
@@ -939,6 +992,7 @@ class Api:
             self.cua_so.minimize()
         elif kieu == "thoat":
             self.dang_thoat = True
+            self.hang.tat()
             self._huy.set()
             for _ in range(100):  # chờ dọn bản chép dở rồi mới đóng
                 if not self.dang_chep:

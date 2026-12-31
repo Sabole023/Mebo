@@ -45,7 +45,7 @@ def main() -> None:
         w.dom.document.events.drop += DOMEventHandler(tha, True, True)
 
     def dang_dong():
-        if (api.dp.dang_chay or api.dang_chep) and not api.dang_thoat:
+        if (api.dp.dang_chay or api.dang_chep or api.hang.ban()) and not api.dang_thoat:
             threading.Thread(target=api.bao, args=("hoi_dong",), daemon=True).start()
             return False
 

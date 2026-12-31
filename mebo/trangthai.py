@@ -93,8 +93,6 @@ def doc_cho_duyet(du_an: Path, tu_luc: float) -> dict:
         i = h.get("de_xuat")
         h["de_xuat"] = i if type(i) is int and 0 <= i < len(h["lua_chon"]) else None
         h.update(_the(du_an, h))
-    if d["trang_thai"] == "xong" and not ban_cuoi(du_an):
-        raise KetQuaLoi("báo xong nhưng chưa có bản cuối trong Export/Final")
     xem, thieu = [], []
     for x in d.get("xem") or []:
         p = (du_an / str(x)).resolve()

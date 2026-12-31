@@ -568,13 +568,15 @@ class DieuPhoi:
 
     def gui_ghi_chu(self, du_an: Path, tra_loi: dict | None = None, them: str = "") -> None:
         t, ds = trangthai.doc(du_an), ghichu.chua_gui(du_an)
-        if not ds:
+        if not ds and not them.strip():
             raise LoiDieuPhoi("Chưa có ghi chú nào để gửi")
         if t["trang_thai"] not in ("cho_duyet", "xong"):
             raise LoiDieuPhoi("Chờ Claude làm xong lượt này rồi gửi ghi chú")
         if t["nhac"] in ("goi_y", "nghe"):
             raise LoiDieuPhoi("Chọn nhạc trước, ghi chú vẫn được giữ")
-        nhan = ("Người dùng xem bản xem thử và ghi chú theo mốc thời gian:\n" + ghichu.thanh_loi_nhan(ds, lambda v: canh.lop(du_an, p).get("V1", []) if (p := canh.plan_cua(du_an, v)) else []) +
+        if t["giai_doan"] == "G5":  # sửa sau khi đã xong thì AI làm trên hình và màu, rồi người dùng xuất lại
+            t["giai_doan"] = "G4"
+        nhan = (("Người dùng xem bản xem thử và ghi chú theo mốc thời gian:\n" if ds else "Người dùng muốn sửa bản dựng mới nhất.") + ghichu.thanh_loi_nhan(ds, lambda v: canh.lop(du_an, p).get("V1", []) if (p := canh.plan_cua(du_an, v)) else []) +
                 "".join(f"\n- {h['hoi']} → {tra_loi[h['id']]}" for h in (t["ket_qua"] or {}).get("cau_hoi") or [] if (tra_loi or {}).get(h["id"])) +
                 (f"\nLời nhắn thêm: {them.strip()}" if them.strip() else "") +
                 "\nSửa theo ghi chú, xuất phiên bản mới (không ghi đè bản cũ). " + self._giao(t))

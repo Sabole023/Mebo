@@ -123,15 +123,8 @@ class TrangThai(unittest.TestCase):
         d = tt.doc_cho_duyet(self.da, 0)
         self.assertEqual((d["xem"], d["thieu_file"]), ([], ["../x.txt"]))
 
-    def test_bao_xong_ma_khong_co_ban_cuoi(self):
-        self.viet(cong="G5", trang_thai="xong")
-        self.assertIn("bản cuối", self.loi())
-
-    def test_bao_xong_co_ban_cuoi(self):
-        p = self.da / "Export/Final"
-        p.mkdir(parents=True)
-        (p / "a.mp4").write_bytes(b"x")
-        self.viet(cong="G5", trang_thai="xong")
+    def test_bao_xong_khong_can_ban_cuoi(self):  # xuất file là việc của người dùng, AI không phải làm ra bản cuối
+        self.viet(cong="G4", trang_thai="xong")
         self.assertEqual(tt.doc_cho_duyet(self.da, 0)["trang_thai"], "xong")
 
     def test_danh_sach(self):
