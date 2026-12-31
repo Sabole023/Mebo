@@ -113,6 +113,24 @@ class TrenBang(unittest.TestCase):
         source.dua_ve(self.da, SKILL)
         self.assertEqual([f.read_bytes() for f in self.f], [f.name.encode() for f in self.f])
 
+    def test_tieng_thu_roi(self):
+        thu = self.f[5]
+        with open(self.docs / "scan/khop-tieng.csv", "w", encoding="utf-8-sig", newline="") as h:
+            csv.writer(h).writerows([["video", "tieng", "lech", "dau", "cuoi", "khop", "troi_ms"], [self.f[0], thu, "12.4", "0", "9", "0.6", ""], [self.f[2], thu, "-1.5", "1.5", "8", "0.5", "40"]])
+        ds = P.kho(self.da)
+        self.assertEqual((ds[5]["canh"], ds[5]["kieu"], len(ds[5]["thu_roi"])), (["A5", "A6"], "mic", 2))
+        self.assertEqual((ds[0]["thu_roi"], ds[1]["thu_roi"], ds[0]["canh"]), ([ds[5]["id"]], [], []))
+        P.chot_ma(self.da)
+        source.di_chuyen(self.da, SKILL, [str(self.goc)])
+        P.tieng_roi(self.da)
+        with open(self.docs / "tieng-roi.csv", encoding="utf-8-sig", newline="") as h:
+            d = list(csv.DictReader(h))
+        self.assertEqual([(x["ban"], Path(x["video"]).name, x["lech"], x["troi_ms"]) for x in d], [(P.kho(self.da)[0]["ma_day"], Path(d[0]["video"]).name, "12.4", ""), ("A6", "A6.MP4", "-1.5", "40.0")])
+        self.assertTrue(all(Path(x[k]).is_file() for x in d for k in ("video", "tieng")))  # đường dẫn sau khi chuyển vào dự án
+        P.chon(self.da, {ds[5]["id"]: {"chon": False}})
+        P.tieng_roi(self.da)
+        self.assertFalse((self.docs / "tieng-roi.csv").exists())
+
     def test_dung_giua_chung_roi_chay_lai(self):
         P.chot_ma(self.da)
         T = source.nap(SKILL)
