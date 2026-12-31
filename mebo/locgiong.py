@@ -5,7 +5,7 @@ import subprocess
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
-from . import canh, ghichu, phanloai
+from . import canh, ghichu, may, phanloai
 from .tep import doc_json, ghi_json
 from .trangthai import APP
 
@@ -81,6 +81,6 @@ def nghe(du_an: Path, plan: str, giay: float, python: str, vedit: Path) -> dict:
             tam.unlink(missing_ok=True)
             raise LoiLoc("Máy thiếu numpy nên chưa lọc được" if b"numpy" in r.stderr else "Không lọc được tiếng của đoạn này")
         tam.replace(dich)
-    with ThreadPoolExecutor(3) as ex:
+    with ThreadPoolExecutor(may.luong(3)) as ex:
         list(ex.map(mot, ra.items()))
     return ra

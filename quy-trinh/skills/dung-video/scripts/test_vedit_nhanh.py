@@ -111,19 +111,28 @@ class Nhanh(unittest.TestCase):
         self.assertEqual(sorted(p.stem for p in kho.iterdir()), ["0", "3"])  # đang dùng, và vừa dùng trong một giờ
 
     def test_card_hong_van_ra_phim(self):
-        for i, (co, thu) in enumerate(((False, None), (True, ["-c:v", "bo_nen_khong_co"]))):
+        for i, (co, thu) in enumerate(((None, None), ("nvidia", {"nvidia": ["-c:v", "bo_nen_khong_co"]}))):
             out = self.g / f"e{i}.mp4"
-            with mock.patch.object(vedit, "co_card", lambda: co), mock.patch.object(vedit, "NVENC", thu or vedit.NVENC), mock.patch("builtins.print"):
+            with mock.patch.object(vedit, "co_card", lambda: co), mock.patch.object(vedit, "NEN", thu or vedit.NEN), mock.patch("builtins.print"):
                 vedit.export(N(src=str(self.plan), out=str(out), fps="30", size="320x180", mbps=2, lufs=-14, h265=False, card=None))
             self.assertEqual(self.so_khung(out), 180)
 
     def test_chon_ky_nhat_thi_khong_dung_card(self):
         (self.app / "ban-cuoi.txt").write_text("ky", encoding="utf-8")
-        with mock.patch.object(vedit, "co_card", lambda: True):
+        with mock.patch.object(vedit, "co_card", lambda: "intel"):
             self.assertFalse(vedit.dung_card(N(card=None), self.app))
             self.assertTrue(vedit.dung_card(N(card="auto"), self.app))
             (self.app / "ban-cuoi.txt").write_text("nhanh", encoding="utf-8")
             self.assertTrue(vedit.dung_card(N(card=None), self.app))
+
+    def test_tim_card_theo_thu_tu(self):
+        for duoc, ra in (("h264_qsv h264_amf", "intel"), ("h264_amf", "amd"), ("h264_amf h264_nvenc", "nvidia"), ("", None)):
+            with mock.patch.object(vedit, "CARD", []), mock.patch.object(vedit.sp, "run", side_effect=lambda l, **k: N(returncode=0 if l[l.index("-c:v") + 1] in duoc.split() else 1)):
+                self.assertEqual(vedit.co_card(), ra)
+
+    def test_may_yeu_lam_it_viec_cung_luc(self):
+        with mock.patch.object(vedit.os, "cpu_count", return_value=4):
+            self.assertEqual((vedit.so_luong(4), vedit.so_luong(3), vedit.so_luong(1)), (2, 1, 1))
 
     def test_ghi_tien_do(self):
         self.xem()

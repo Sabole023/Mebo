@@ -9,7 +9,7 @@ from concurrent.futures import ThreadPoolExecutor
 from fractions import Fraction
 from pathlib import Path, PureWindowsPath
 
-from . import canh, phude, source
+from . import canh, may, phude, source
 from .tep import doc_json, ghi_chu, ghi_json
 
 APP = f"{canh.DOCS}/app"
@@ -75,7 +75,7 @@ def thong_tin(du_an: Path, tep: list[str], fps: Fraction) -> dict[str, dict]:
         d = soi(p) if p.is_file() else None
         co = {"ten": PureWindowsPath(t).name}
         return {**co, "mat": True, "khung": 0, "hinh": False, "tieng": False} if d is None else {**co, **d, "khung": int(Fraction(d["giay"]).limit_denominator(10**6) * fps + Fraction(1, 2))}
-    with ThreadPoolExecutor(4) as ex:
+    with ThreadPoolExecutor(may.luong(4)) as ex:
         return dict(zip(tep, ex.map(mot, tep)))
 
 
@@ -123,7 +123,7 @@ def doc_plan(du_an: Path, plan: str, fps: Fraction) -> dict:
     dong = canh.bung(docs, [d for d in canh._doc(docs / plan) if d.get("track") and d.get("file")])
     dong = [{**d, "file": canh.TRONG} if canh.loai_lop(d) else d for d in dong]
     tep = thong_tin(du_an, list(dict.fromkeys(d["file"] for d in dong)), fps)
-    with ThreadPoolExecutor(4) as ex:
+    with ThreadPoolExecutor(may.luong(4)) as ex:
         db = list(ex.map(lambda d: _db(docs, d) if "A" in d["track"].upper() else 0.0, dong))
 
     def fr(s):

@@ -10,7 +10,7 @@ from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path, PureWindowsPath
 from typing import Callable
 
-from . import canh
+from . import canh, may
 from .canh import DOCS, _doc, _so, _ten
 from .trangthai import APP
 
@@ -108,6 +108,6 @@ class Mau:
                 self._dang.discard(p)
             if next(dem) % 6 == 0:
                 self._khi_doi()
-        with ThreadPoolExecutor(3) as ex:
+        with ThreadPoolExecutor(may.luong(3)) as ex:
             list(ex.map(mot, viec.items()))
         self._khi_doi()

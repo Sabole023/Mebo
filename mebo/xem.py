@@ -9,7 +9,7 @@ from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 from typing import Callable
 
-from . import phanloai
+from . import may, phanloai
 from .phanloai import TIENG, XEM as CHO
 from .tep import doc_json, ghi_json
 
@@ -120,7 +120,7 @@ class Xem:
                 self._dang.discard(p)
             if next(dem) % 12 == 0:
                 self._khi_doi()
-        with ThreadPoolExecutor(3) as ex:
+        with ThreadPoolExecutor(may.luong(3)) as ex:
             list(ex.map(mot, viec.items()))
         self._khi_doi()
 
@@ -144,7 +144,7 @@ class Xem:
         viec = {ma: d["file"] for ma, d in phanloai.file_goc(du_an).items() if Path(d["file"]).suffix.lower() in TIENG}
         moi = [ma for ma in viec if ma not in cu]
         if moi:
-            with ThreadPoolExecutor(4) as ex:
+            with ThreadPoolExecutor(may.luong(4)) as ex:
                 cu |= {ma: s for ma, s in zip(moi, ex.map(lambda ma: self._dinh(viec[ma]), moi)) if s is not None}
             ghi_json(f, cu)
         return {ma: cu.get(ma, []) for ma in viec}

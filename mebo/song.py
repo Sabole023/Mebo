@@ -5,7 +5,7 @@ import subprocess
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
-from . import canh
+from . import canh, may
 from .tep import doc_json, ghi_json
 
 LUU, NHIP, TAN, DAI_NHAT = "Project/Docs/app/song.json", 20, 8000, 4 * 3600  # 20 cột mỗi giây, đoạn dài nhất 4 giờ
@@ -50,7 +50,7 @@ def doc(du_an: Path, thu_vien: Path, plan: str = "plan.csv") -> dict[str, list]:
         return k
     lop = {t: [khoa(c) for c in ds] for t, ds in canh.lop(du_an, plan).items() if t[0] == "A"}
     moi = [k for k in viec if k not in cu]
-    with ThreadPoolExecutor(4) as ex:
+    with ThreadPoolExecutor(may.luong(4)) as ex:
         co = {k: cu[k] for k in viec if k in cu} | dict(zip(moi, ex.map(lambda k: _dinh(*viec[k]), moi)))
     if co != cu:
         ghi_json(du_an / LUU, co)
