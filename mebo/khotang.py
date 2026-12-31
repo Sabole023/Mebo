@@ -12,6 +12,7 @@ from .trangthai import APP
 DOCS = "Project/Docs"
 QUY_TRINH = f"{DOCS}/quy-trinh"  # nơi antigravity.chuan_bi chép quy trình vào dự án
 MO_THEM = 3
+HAI = r"(?<!\w)hài(?!\w)"
 HIEU_UNG = "quy-trinh/3b-hieu-ung-va-chu.md"  # tra cứu, chỉ mở khi cần
 
 # Dấu hiệu trong kịch bản và brief -> vì sao đáng chú ý
@@ -62,7 +63,7 @@ NEN = {
     "phim_ai": Nen("Phim AI, hoạt hình", r"phim ai|hoạt hình|animation", DAU_HIEU["ai"][1], (3, 4, 5), "", ((3, "10. "), (6, "4. "))),
 }
 VI = {"nhac": "có nhạc", "nhieu_bai": "có từ hai bài nhạc", "chu": "có chữ, phụ đề", "doc": "khung dọc", "ngan": "phim ngắn, tới một phút", "dai": "phim từ năm phút", "nhieu_noi": "đi qua nhiều cảnh",
-      "log": "source log, HDR hoặc chưa rõ màu", "nhieu_may": "source từ nhiều máy", "nhieu_clip": "có từ 20 clip", "video_mau": "có video mẫu"}
+      "log": "source log, HDR hoặc chưa rõ màu", "nhieu_may": "source từ nhiều máy", "nhieu_clip": "có từ 20 clip", "video_mau": "có video mẫu", "hai": "thuộc thể loại Hài do người dùng chọn"}
 
 # (file, đầu tên mục, giai đoạn, cần dấu hiệu nào). "" là luôn có. N là bước chọn nhạc.
 BANG = [
@@ -82,6 +83,8 @@ BANG = [
     (7, "1. ", "G4", ""), (7, "2. ", "G4", ""), (7, "3. ", "G4", ""), (7, "4. ", "G4", ""), (7, "5. ", "G3", "loi+nhac"), (7, "6. ", "G3", "nhieu_clip"),
     (8, "1. ", "G3", ""), (8, "2. ", "G3", "dien_thoai hanh_trinh"), (8, "3. ", "G3", ""), (8, "4. ", "G3", ""), (8, "5. ", "G3 N", "ngan+nhac"), (8, "6. ", "G3 N", "nhac"),
     (8, "7. ", "G3", "doc"), (8, "8. ", "G3", ""), (8, "9. ", "G3", ""),
+    (9, "1. ", "G2 G3", "hai"), (9, "2. ", "G2 G3", "hai"), (9, "3. ", "G3", "hai"), (9, "4. ", "G2 G3", "hai"), (9, "5. ", "G3", "hai"), (9, "6. ", "G3", "hai"), (9, "7. ", "G3 G5", "hai"),
+    (10, "1. ", "G2 G3", ""), (10, "2. ", "G2 G3", ""), (10, "3. ", "G2 G3", ""), (10, "4. ", "G3", ""),
 ]
 # Mẫu dựng của file 5: điểm từ dấu hiệu trong kịch bản, cộng điểm nền của thể loại, rồi lấy ba mẫu hợp nhất
 MAU = {1: "ky_niem ky_niem xuc_dong lop", 2: "mat_mat mat_mat ky_niem", 3: "dai dai", 4: "nhieu_noi", 5: "bung bung mat_mat", 6: "nghe nghe",
@@ -113,11 +116,15 @@ def _tim(mau: str, chu: str, khong_dau: bool) -> bool:
     return bool(re.search(rf"(?<!\w)(?:{_bo_dau(mau) if khong_dau else mau})(?!\w)", chu))
 
 
+def _kho(skill: Path) -> list[tuple[int, Path]]:
+    return sorted((int(m[1]), f) for f in (Path(skill) / "kho-tang").glob("*.md") if (m := re.match(r"(\d+)-", f.name)))
+
+
 def doc(skill: Path) -> list[Muc]:
     """Mỗi mục `##` là một phần; riêng mục F của file 6 rất dài nên tách tới `###`."""
     ra = []
-    for f in sorted((Path(skill) / "kho-tang").glob("[0-9]-*.md")):
-        so, dong, dau, sau_f = int(f.name[0]), f.read_text(encoding="utf-8-sig").splitlines(), [], False
+    for so, f in _kho(skill):
+        dong, dau, sau_f = f.read_text(encoding="utf-8-sig").splitlines(), [], False
         for i, d in enumerate(dong):
             if d.startswith("## "):
                 sau_f = so == 6 and d.startswith("## F.")
@@ -128,9 +135,9 @@ def doc(skill: Path) -> list[Muc]:
 
 
 def thieu(skill: Path) -> list[str]:
-    """Kho tàng riêng của người dùng có thể khác: thiếu mục nào trong bảng chọn thì không dùng bản gọn."""
+    """Kho tàng riêng của người dùng có thể khác: thiếu mục nào trong bảng chọn thì không dùng bản gọn. File 9 và 10 ra sau nên thiếu cả file thì thôi."""
     co = doc(skill)
-    ra = [f"{f}: {d}" for f, d, *_ in BANG if not any(m.file == f and m.ten.startswith(d) for m in co)]
+    ra = [f"{f}: {d}" for f, d, *_ in BANG if (f <= 8 or any(m.file == f for m in co)) and not any(m.file == f and m.ten.startswith(d) for m in co)]
     return ra + [x for x in ("SKILL.md", *(f"quy-trinh/{i}-*.md" for i in range(7))) if not any(Path(skill).glob(x))]
 
 
@@ -182,6 +189,7 @@ def tin_hieu(du_an: Path, b: dict) -> dict[str, str]:
     bai = [x for x in (b.get("nhac") if isinstance(b.get("nhac"), list) else []) if x]
     thu_muc = du_an / "Sound/Music"
     so_bai = max(len(bai), sum(f.is_file() for f in thu_muc.iterdir()) if thu_muc.is_dir() else 0)
+    them("hai", bool(re.search(HAI, loai)) and "the_loai" not in (b.get("ai_the") or []))  # chỉ khi người dùng chọn, không suy từ kịch bản
     them("nhac", b.get("nhac") != "khong")
     them("nhieu_bai", b.get("nhac") != "khong" and so_bai > 1)
     them("chu", b.get("phu_de") in ("nghe", "kich_ban", "file") or bool(b.get("chu")))
@@ -305,7 +313,7 @@ def ghep(skill: Path, quy_uoc: Path, du_an: Path, b: dict, gd: list[str], nhac: 
     if {"G0", "G3"} & set(gd) and (hs := _ho_so(skill)):
         p.append("# Gu của người dùng\n\n" + hs)
     p.append("# Kho tàng cho phim này\n\n" + "\n\n".join(f"## [File {m.file}] {m.ten}\n(Vì sao: {m.vi})\n\n{m.chu}".strip() for m in dung))
-    ten = {int(f.name[0]): f.name for f in (skill / "kho-tang").glob("[0-9]-*.md")}
+    ten = {so: f.name for so, f in _kho(skill)}
     p.append(f"# Mục còn lại\n\nPhim cần kỹ thuật nào dưới đây thì mở đúng số dòng đó, tối đa {MO_THEM} mục, và ghi vào bảng kho tàng như mục khác. Folder: `{QUY_TRINH}/kho-tang/`.\n\n"
              + "\n".join(f"- `{ten[f]}`: " + "; ".join(f"{m.ten} (dòng {m.tu}-{m.den})" for m in con if m.file == f) for f in sorted({m.file for m in con})))
     x = _bo_link("\n\n".join(x for x in p if x)).replace("${CLAUDE_SKILL_DIR}", QUY_TRINH)

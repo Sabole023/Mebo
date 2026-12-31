@@ -74,6 +74,16 @@ Ba video thêm ở lượt sau, xem bằng khung hình cách đều và phụ đ
 - **Recap và xu hướng 2026:** [cind.erxlla](https://www.tiktok.com/@cind.erxlla/video/7632709997633424647), [lermer1210](https://www.tiktok.com/@lermer1210/video/7723237617692593409), [tho.lamm49](https://www.tiktok.com/@tho.lamm49/video/7722717754712755457), [dzit_hi](https://www.tiktok.com/@dzit_hi/video/7723075721261894918), [justcreate_1](https://www.tiktok.com/@justcreate_1/video/7605995905761873168)
 - **Hướng dẫn:** [xuanquyen2k](https://www.tiktok.com/@xuanquyen2k/video/7670159981466897672)
 
+## Video hài, 30 nguồn, xem ngày 31/12/2026
+
+Xem ngay trên trang, tua nhanh hai lần, đo điểm cắt và chỗ lặng, xem bảng khung hình. Video dài chỉ xem đoạn ghi kèm. Không nghe được giọng và tiếng cười. Vài video ngắn là phim nước ngoài đăng lại có lồng tiếng, chỉ dùng để xem cách quay.
+
+- **Bài dạy, đọc lời giảng:** [Edgar Wright, Every Frame a Painting](https://youtu.be/3FOzD4Sfgag), [Buster Keaton, Every Frame a Painting](https://youtu.be/UWEjxkkB8Xs) (hình 4 phút đầu), [Austen Menges, ba luật cắt hài](https://youtu.be/iEmaCsCCmfY), [Daniel Thrasher, cách cắt hài](https://youtu.be/sbUrWuyJ43Q) (hình 2 phút đầu, lời từ phút 5), [StudioBinder, vì sao phim hài buồn cười](https://youtu.be/veSYRK8Sjbg) (hình 1 phút đầu, lời từ phút 9)
+- **Phim và sitcom:** [Shaun of the Dead](https://youtu.be/MeJzHSxRq40), [Hot Fuzz](https://youtu.be/fuEG_PSb_Ts), [Mr Bean](https://youtu.be/QTli1HU9axY) (4 phút đầu), [The Office](https://youtu.be/mRox23WtU_4) (2 phút rưỡi đầu), [Brooklyn Nine-Nine](https://youtu.be/HlBYdiXdUa8)
+- **Tiểu phẩm, nhái, vlog Việt:** [1977 Vlog](https://youtu.be/5V39cdKw9fc), [Kem Xôi TV](https://youtu.be/7tw8e3bP3vE) (4 phút đầu), [Huỳnh Lập](https://youtu.be/0qJj49UZvN8) (4 phút đầu), [Giáo Dục Thường Xuyên](https://youtu.be/6kx86vAtxvE) (3 phút rưỡi đầu), [PewPew](https://youtu.be/bLJma8qW65Q) (3 phút rưỡi đầu), [Jenny Huỳnh](https://youtu.be/8Harvhvwgo8) (3 phút đầu)
+- **Video ngắn Việt:** [Hết Cứu](https://youtu.be/hciY5idfyRE), con Cò đây [quán bún](https://www.tiktok.com/@littlequanzz/video/7501909755888291080) và [lớp học](https://www.tiktok.com/@littlequanzz/video/7567342713427938568), [FAPtv](https://youtu.be/jmMW5-UsJIc), Việt Phương Thoa [mẹ và con](https://youtu.be/xy9hSfXmRj8) và [nhận nhầm](https://youtu.be/xTTDaDp5Oa4), [Bé Đậu Hậu Đậu](https://youtu.be/FTxoQD_8zeQ)
+- **Video ngắn nước ngoài hoặc lồng tiếng:** [Bear vui vẻ](https://youtu.be/ogLqr9SRdmQ), [Văn phòng GenZ](https://youtu.be/8lpeBwrMvyo), [BaoAn-Stories](https://youtu.be/hEG6opbivjg), [Smile Yuri](https://youtu.be/D163Jfpucxg), [MC Squared90](https://youtu.be/nlKgf_LMPSA), [Kyle Zheng](https://youtu.be/Sa8nU_bFhwE), [CRAZY GREAPA](https://youtu.be/iGnP3TNSJUo)
+
 ## Skill mã nguồn mở, đọc tài liệu ngày 27/12/2026
 
 Chỉ đọc chữ, không xem video và không chạy mã. Nội dung viết lại bằng tiếng Việt trong file 8.

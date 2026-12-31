@@ -1,4 +1,4 @@
-> **Trước khi làm:** đọc trọn `kho-tang/1-tong-quan.md`, `kho-tang/3-dung-va-tieng-mean-tinh.md`, `kho-tang/4-cac-thay-khac.md`, `kho-tang/5-mau-dung-mv-rice.md`, `kho-tang/6-so-do-nhip-va-the-loai.md`, `kho-tang/8-moi-noi-va-chon-nhac.md`. Trước cổng G3: ghi `kho-tang-ap-dung.md` và chạy `kiem_kho_tang.py G3` (cách làm ở SKILL.md).
+> **Trước khi làm:** đọc trọn `kho-tang/1-tong-quan.md`, `kho-tang/3-dung-va-tieng-mean-tinh.md`, `kho-tang/4-cac-thay-khac.md`, `kho-tang/5-mau-dung-mv-rice.md`, `kho-tang/6-so-do-nhip-va-the-loai.md`, `kho-tang/8-moi-noi-va-chon-nhac.md`, `kho-tang/10-goc-may-theo-y.md`; phim có thể loại Hài thêm `kho-tang/9-hai.md`. Trước cổng G3: ghi `kho-tang-ap-dung.md` và chạy `kiem_kho_tang.py G3` (cách làm ở SKILL.md).
 
 # Giai đoạn 3: Dựng (cổng G3)
 
@@ -211,5 +211,6 @@ Xem lại storyboard và kết quả `pace` như một người xem khó tính, 
 6. Có khoảng lặng và ít nhất một chỗ tiếng thật được nghe rõ không?
 7. Hình nặng nhất có được giữ lâu nhất và nằm đúng chỗ không?
 8. `nhac.py soi` còn dòng `LOI` nào không?
+9. Phim có thể loại Hài: `pace` còn dòng `XEM LAI hai` nào không? Tắt tiếng xem storyboard, miếng nào vẫn hiểu được?
 
 **G3:** gửi preview, bảng cảnh theo mốc thời gian, placeholder còn lại và 1 đến 3 câu hỏi về nhịp hoặc lựa chọn. Góp ý có mốc thời gian (từ chat hoặc Frame.io) thì chuyển thành bảng: Mốc | Yêu cầu | Cách sửa | Xong chưa, sửa hết rồi gửi bản Edit số tiếp theo kèm bảng đó. Góp ý mâu thuẫn hoặc cần footage không có thì hỏi lại. Lặp đến khi chốt hình rồi mới làm màu kỹ, vì đổi cắt sau khi grade sẽ tốn công gấp đôi.

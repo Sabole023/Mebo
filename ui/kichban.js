@@ -1,7 +1,7 @@
 "use strict";
 // Tab Kịch bản: mọi thứ của một phim được khai ở đây. Chưa có folder dự án thì là bản nháp, bấm AI đọc kịch bản hoặc Xác nhận mới tạo.
 
-const KHAC = Symbol("khác"), AI = "de_xuat";
+const KHAC = Symbol("khác"), HAI = Symbol("hài"), AI = "de_xuat";
 const THE_PHIM = { the_loai: ["Vlog", "MV", "Recap", "Quảng cáo", "Phỏng vấn", "Phim ngắn"], cam_xuc: ["Hoài niệm", "Vui", "Bình yên", "Hào hứng", "Xúc động", "Sang trọng"], noi_dang: ["TikTok", "YouTube", "Facebook"], thoi_luong: ["30 giây", "1 phút", "3 phút", "10 phút"] };
 const CHIP = {
   thuong_mai: [[false, "Cá nhân"], [true, "Kiếm tiền"]],
@@ -267,8 +267,12 @@ async function moO(k) {
   $(`[data-o="${k}"]`)?.focus();
 }
 async function chonThe(k) {
-  const v = await hop(NHAN[k], dong => luoiChon([...THE_PHIM[k].map(x => [x, x]), [AI, "AI chọn", "Theo source và kịch bản"], [KHAC, "Khác", "Tự ghi"]], HS.b[k], dong), ["Đóng", null]);
-  const x = v === KHAC ? await hoiCau(NHAN[k], "Ghi ngắn gọn", "Dùng") : v; if (!x) return;
+  const kieu = k === "the_loai", co = HS.b[k], hai = kieu && coHai(co);
+  const v = await hop(NHAN[k], dong => { const l = luoiChon([...THE_PHIM[k].map(x => [x, x]), [AI, "AI chọn", "Theo source và kịch bản"], [KHAC, "Khác", "Tự ghi"]], kieu ? gocKieu(co) : co, dong);
+    if (kieu) l.append(h("button", { type: "button", class: "kb-hai", "aria-pressed": String(hai), onclick: () => dong(HAI) }, h("b", {}, "Hài"), h("small", {}, hai ? "Đang bật, bấm để tắt" : "Bấm để thêm vào kiểu video ở trên")));
+    return l; }, ["Đóng", null]);
+  const y = v === KHAC ? await hoiCau(NHAN[k], "Ghi ngắn gọn", "Dùng") : v; if (!y) return;
+  const x = y === HAI ? doiHai(co) : kieu ? doiKieu(co, y) : y;
   datHS({ [k]: x, ...(k === "noi_dang" && khung(x) && (!HS.b.ty_le || HS.b.ty_le === AI) ? { ty_le: khung(x) } : {}) });
 }
 const MO_O = {

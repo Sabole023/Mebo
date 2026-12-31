@@ -1,6 +1,6 @@
 # Mối nối, đoạn nhạc và câu mở đầu
 
-> Phần 8/8 của kho tàng editor. **Bắt buộc làm theo**, không phải tài liệu tham khảo. Khi hai chỗ nói khác nhau, xem mục "Khi các nguồn khác nhau" trong SKILL.md.
+> Phần 8 của kho tàng editor. **Bắt buộc làm theo**, không phải tài liệu tham khảo. Khi hai chỗ nói khác nhau, xem mục "Khi các nguồn khác nhau" trong SKILL.md.
 
 **Mức chứng cứ:** cả file này là **[đọc]**: viết lại từ tài liệu của hai skill mã nguồn mở, chưa đo từ video thật và chưa thử trên dự án của người dùng. Nguồn: **[FTE]** family-travel-editor (phim gia đình, du lịch), **[VVE]** viral-video-edit-skills (video ngắn cắt theo nhạc); link ở `nguon-da-xem.md`. Chỗ nào ghi **[suy ra]** là mình đề xuất. File 1 đến 7 có số đo từ video thật; trái nhau thì theo file đó.
 

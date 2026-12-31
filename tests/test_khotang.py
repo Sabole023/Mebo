@@ -103,7 +103,7 @@ class KhoTang(unittest.TestCase):
         qt = {}
         for p in (SKILL / "quy-trinh").glob("*.md"):  # một bước có thể có hai file, như 3-dung và 3b
             qt[p.name[0]] = qt.get(p.name[0], 0) + len(p.read_text(encoding="utf-8"))
-        kt = {int(p.name[0]): len(p.read_text(encoding="utf-8")) for p in (SKILL / "kho-tang").glob("[0-9]*.md")}
+        kt = {int(p.name.split("-")[0]): len(p.read_text(encoding="utf-8")) for p in (SKILL / "kho-tang").glob("[0-9]*.md")}
         luat = len((SKILL / "SKILL.md").read_text(encoding="utf-8")) + len(QUY_UOC.read_text(encoding="utf-8"))
         for g, q in ((["G0", "G1"], "01"), (["G2"], "2"), (["G3"], "3"), (["G4"], "45"), (["G5"], "6")):
             du = luat + sum(qt[i] for i in q) + sum(kt[i] for i in {i for x in g for i in CAN[x]})
@@ -129,6 +129,33 @@ class KhoTang(unittest.TestCase):
         for p in K.NEN.values():
             self.assertTrue(set(p.mau) <= set(K.MAU) and len(p.mau) == 3, p.ten)
             self.assertIn("| " + p.hang if p.hang else "", bang, p.ten)
+
+    def test_hai_chi_khi_nguoi_dung_chon(self):
+        """Kịch bản có vui tới đâu cũng không tự bật phần Hài; chọn Vlog + Hài thì vẫn giữ nền Vlog."""
+        chu = "Kịch bản hài hước, tấu hài, comedy, cả nhà cười."
+        for b in ({"the_loai": "Vlog"}, {"the_loai": "de_xuat"}, {"the_loai": "Vlog + Hài", "ai_the": ["the_loai"]}, {"the_loai": "Vlog", "ghi_chu": "hài"}):
+            for g in CAN:
+                self.assertFalse(any(f == 9 for f, _ in self.ten([g], b, chu)), (b, g))
+        b = {"the_loai": "Vlog + Hài"}
+        ds = self.ten(["G3"], b, "chuyến đi hà giang")
+        self.assertEqual({t for f, t in ds if f == 9}, {m.ten for m in K.doc(SKILL) if m.file == 9})
+        self.assertEqual(K.tin_hieu(self.da, b)["nen"].split()[0], "vlog_di")
+        self.assertTrue(any(f == 9 for f, _ in self.ten(["G2"], {"the_loai": "Hài"}, chu)))
+        self.assertIn("[gài 1]", self.ghep(["G3"], b))
+
+    def test_doc_duoc_file_hai_chu_so(self):
+        self.assertTrue(any(m.file == 10 for m in K.doc(SKILL)))
+        self.assertTrue(any(f == 10 for f, _ in self.ten(["G3"], {"the_loai": "Vlog"})))
+
+    def test_kho_rieng_chua_co_hai_file_moi_van_dung_ban_gon(self):
+        import shutil
+        k = self.da / "skill"
+        shutil.copytree(SKILL, k, ignore=shutil.ignore_patterns("scripts", "__pycache__"))
+        for f in (*k.glob("kho-tang/9-*.md"), *k.glob("kho-tang/10-*.md")):
+            f.unlink()
+        self.assertEqual(K.thieu(k), [])
+        (k / "kho-tang/8-moi-noi-va-chon-nhac.md").unlink()
+        self.assertNotEqual(K.thieu(k), [])
 
     def test_moi_phim_chon_lai(self):
         """Đổi kịch bản thì lựa chọn phải đổi theo, không dùng lại của lần trước."""

@@ -1,6 +1,6 @@
 # Số đo nhịp và khác biệt theo thể loại
 
-> Phần 6/8 của kho tàng editor. **Bắt buộc làm theo**, không phải tài liệu tham khảo. Khi hai chỗ nói khác nhau, xem mục "Khi các nguồn khác nhau" trong SKILL.md. "Mình" là Claude đã xem và ghi lại các video này.
+> Phần 6 của kho tàng editor. **Bắt buộc làm theo**, không phải tài liệu tham khảo. Khi hai chỗ nói khác nhau, xem mục "Khi các nguồn khác nhau" trong SKILL.md. "Mình" là Claude đã xem và ghi lại các video này.
 
 Mức chứng cứ: **[xem]** đã xem hình và đo điểm cắt (vài video thiếu một đoạn, ghi ở `nguon-da-xem.md`); **[khung]** xem khung hình cách nhau 0,25 đến 0,75 giây; **[đọc]** lời người dạy nói trong video; **[suy ra]** mình đề xuất. Không có bài nào dựa vào nghe nhạc: âm thanh chỉ đo độ lớn. Điểm cắt sai số khoảng 0,1 s (TikTok: 0,25 s).
 

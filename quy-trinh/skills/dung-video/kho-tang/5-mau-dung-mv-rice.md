@@ -1,6 +1,6 @@
 # Làm lại theo MV, RICE và vlogger
 
-> Phần 5/8 của kho tàng editor. **Bắt buộc làm theo**, không phải tài liệu tham khảo. Khi hai chỗ nói khác nhau, xem mục "Khi các nguồn khác nhau" trong SKILL.md. "Mình" là Claude đã xem và ghi lại các video này.
+> Phần 5 của kho tàng editor. **Bắt buộc làm theo**, không phải tài liệu tham khảo. Khi hai chỗ nói khác nhau, xem mục "Khi các nguồn khác nhau" trong SKILL.md. "Mình" là Claude đã xem và ghi lại các video này.
 
 Mỗi mẫu dưới đây là cấu trúc đo được từ một video, viết thành các bước để dựng lại bằng footage của mình. Độ dài và mốc giờ là số đo. Phần “cách làm” là mình suy ra từ những gì thấy trên hình, không phải lời tác giả, trừ chỗ ghi rõ.
 

@@ -297,6 +297,8 @@ def kiem(chu: str, ma: list[str], font: list[str], co_kich_ban: bool, so_hinh: i
 
     def clip(x):
         return [ma[i - 1] for i in dict.fromkeys(x if isinstance(x, list) else []) if type(i) is int and 1 <= i <= len(ma)]
+    if isinstance(d.get("the_loai"), str):  # Hài do người dùng tự bật
+        d["the_loai"] = re.sub(r"(?i)[\s,+&/]*\b(?:hài(?:\s+hước)?|comedy)\b[\s,+&/]*", " ", d["the_loai"])
     ra = {"the": {k: v for k in THE if (v := ngan(d.get(k), 40)) and "|" not in v}, "canh": [], "nhom": []}
     ten = {f.lower(): f for f in font}
     ra["font"] = list(dict.fromkeys(ten[x.strip().lower()] for x in d.get("font") or [] if isinstance(x, str) and x.strip().lower() in ten))[:3] if isinstance(d.get("font"), list) else []

@@ -4,11 +4,17 @@ Script chi kiem duoc viec ghi chep: du file, muc co that, co noi ap dung. Khong 
 import re, sys, unicodedata
 from pathlib import Path
 
-CAN = {"G0": (1, 5), "G1": (3, 4), "G2": (1, 4), "G3": (1, 3, 4, 5, 6, 8), "G4": (2, 4, 7), "G5": (3, 4)}
+CAN = {"G0": (1, 5), "G1": (3, 4), "G2": (1, 4, 10), "G3": (1, 3, 4, 5, 6, 8, 10), "G4": (2, 4, 7), "G5": (3, 4)}
+HAI = {"G2": (9,), "G3": (9,)}  # them khi the loai trong brief.md co Hai
 
 def chuan(s):
     s = unicodedata.normalize("NFC", s).lower()
     return " ".join(re.sub(r"[^\w]+", " ", s).split())
+
+def la_hai(docs):
+    try: x = unicodedata.normalize("NFC", (Path(docs) / "brief.md").read_text(encoding="utf-8-sig"))
+    except OSError: return False
+    return bool(re.search(r"(?im)^[-*\s]*(?:thể loại|kiểu video)\b.*\bhài\b", x))
 
 def main():
     for st in (sys.stdout, sys.stderr): st.reconfigure(encoding="utf-8")
@@ -18,20 +24,21 @@ def main():
     if not so.is_file(): sys.exit(f"FAIL: chua co {so}")
     loi, co = [], set()
     muc = {}
-    for f in kho.glob("[0-9]-*.md"):
-        muc[int(f.name[0])] = [chuan(a or b) for a, b in re.findall(r"^#{1,4} +(.+)$|^(?:[-*] +|\d+\. +)?\*\*(.+?)\*\*", f.read_text(encoding="utf-8"), re.M)]  # tieu de, hoac cum in dam dau dong
+    for f in kho.glob("[0-9]*-*.md"):
+        muc[int(f.name.split("-")[0])] = [chuan(a or b) for a, b in re.findall(r"^#{1,4} +(.+)$|^(?:[-*] +|\d+\. +)?\*\*(.+?)\*\*", f.read_text(encoding="utf-8"), re.M)]  # tieu de, hoac cum in dam dau dong
     for n, dong in enumerate(so.read_text(encoding="utf-8-sig").splitlines(), 1):
         o = [x.strip() for x in dong.strip().strip("|").split("|")]
         if not dong.strip().startswith("|") or o[0].upper() != cong: continue
         if len(o) < 4: loi.append(f"dong {n}: can 4 cot Cong | File | Muc | Ap dung o dau"); continue
-        m = re.match(r"`?(\d)", o[1])
+        m = re.match(r"`?(\d+)", o[1])
         if not m or int(m[1]) not in muc: loi.append(f"dong {n}: khong co file kho tang '{o[1]}'"); continue
         k, ten = int(m[1]), chuan(o[2])
         if len(ten) < 4 or not any(ten in h for h in muc[k]): loi.append(f"dong {n}: file {k} khong co muc '{o[2]}'"); continue
         if len(o[3]) < 15: loi.append(f"dong {n}: ghi ro shot, moc giay hoac viec da lam, hoac ly do khong dung"); continue
         co.add(k)
-    loi += [f"thieu dong cho file {k} (bat buoc o {cong})" for k in CAN[cong] if k not in co]
-    print("\n".join("FAIL: " + x for x in loi) if loi else f"DAT: {cong} da ghi du file {', '.join(map(str, CAN[cong]))}")
+    can = [k for k in CAN[cong] + (HAI.get(cong, ()) if la_hai(so.parent) else ()) if k <= 8 or k in muc]  # kho tang rieng co the chua co file 9, 10
+    loi += [f"thieu dong cho file {k} (bat buoc o {cong})" for k in can if k not in co]
+    print("\n".join("FAIL: " + x for x in loi) if loi else f"DAT: {cong} da ghi du file {', '.join(map(str, can))}")
     sys.exit(bool(loi))
 
 if __name__ == "__main__": main()

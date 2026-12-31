@@ -1,6 +1,6 @@
 """vedit.py - scan | soi | prep | convert | card | beat | lut | build | layers | preview | match | export | pace | qc | xong   (Python 3.10+, FFmpeg 5.1+)
 pip install opentimelineio otio-fcp-adapter pillow numpy"""
-import argparse, csv, hashlib, json, math, os, re, shutil, statistics, subprocess as sp, sys, tempfile, threading, time
+import argparse, csv, hashlib, json, math, os, re, shutil, statistics, subprocess as sp, sys, tempfile, threading, time, unicodedata
 from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime
 from fractions import Fraction
@@ -696,7 +696,7 @@ def san_hinh(c, fps, h0, h1, kho, co, nen_mau, may_ve):  # ve san clip co cot hi
     else: os.utime(q)
     c.setdefault("goc", dict(p=p, a=c["a"], d=d, toc=c["toc"])); c.update(p=q, d=probe(q), a=h0, end=n, lut=None if nen_mau else c["lut"])
 
-def load(plan, fps, noi=None, co=None, nen_mau=True, may_ve=None, phim=False, bao_bo=True, sua=False):  # may_ve, phim: chi preview dung, giu lai lop hieu ung de ghep sau. plan.csv: track,file,in,out,start,fade,lut,gain,note,muc,toc,hinh; co: khung cua phim, khong co thi bo qua cot hinh; nen_mau: ap LUT luon vao doan ve san   (giay; fade = so frame)
+def load(plan, fps, noi=None, co=None, nen_mau=True, may_ve=None, phim=False, bao_bo=True, sua=False, tho=False):  # may_ve, phim: chi preview dung, giu lai lop hieu ung de ghep sau. plan.csv: track,file,in,out,start,fade,lut,gain,note,muc,toc,hinh; co: khung cua phim, khong co thi bo qua cot hinh; nen_mau: ap LUT luon vao doan ve san   (giay; fade = so frame)
     base, cache, tracks, err = Path(plan).resolve().parent, {}, {}, []
     fr = lambda s: round(Fraction(str(s)) * fps)
     with open(plan, encoding="utf-8-sig", newline="") as f: rows = [(i, {k: (v or "").strip() for k, v in r.items() if k and not isinstance(v, list)}) for i, r in enumerate(csv.DictReader(f), 2)]
@@ -737,6 +737,7 @@ def load(plan, fps, noi=None, co=None, nen_mau=True, may_ve=None, phim=False, ba
                 elif min(c["n"], prev["n"]) < c["fade"] + prev["fade"] // 2: err.append(f"dong {i}: clip qua ngan so voi dissolve")
             L.append(c)
     if err: sys.exit("LOI PLAN:\n" + "\n".join(err))
+    if tho: return tracks
     for L in tracks.values() if sua else (): danh_dau_sua(L)
     lam = [(c, c["fade"] // 2 if c["hinh"] else 0, L[j + 1]["fade"] // 2 if c["hinh"] and j + 1 < len(L) else 0) for L in tracks.values() for j, c in enumerate(L)]
     ve = [x for x in lam if co and x[0]["hinh"] and (x[0]["chinh"] or x[0]["fx"]) and not rong(x[0]["p"]) and "bien" not in x[0]]; lam = [(c, h0 if c["anh"] else min(h0, c["a"]), min(h1, c["end"] - c["a"] - c["n"])) for c, h0, h1 in lam if (c["toc"] != 1 and "bien" not in c or c["anh"]) and not rong(c["p"])]
@@ -772,7 +773,7 @@ def load(plan, fps, noi=None, co=None, nen_mau=True, may_ve=None, phim=False, ba
         if noi:  # folder project chi giu ban cuoi cua moi doan
             for q in {c["p"] for c, *_ in lam} | set(kho.glob("*.mov")):
                 if q.parent.resolve() == kho.resolve() and re.search("_[0-9a-f]{20}$", q.stem) and q not in {c["p"] for L in tracks.values() for c in L}: q.unlink(missing_ok=True)
-        else: don_kho(kho, giu, 20 * 10**9)
+        elif kho.is_dir(): don_kho(kho, giu, 20 * 10**9)
     return dict(sorted(tracks.items(), key=lambda t: (t[0][0] != "V", int(t[0][1:]))))
 
 def tieng():  # tieng_noi.py nam canh file nay
@@ -1141,7 +1142,7 @@ def match(o):  # bang khung giua moi shot tren V1 (da ap LUT) + so do, de tim sh
 
 def pace(o):  # do nhip dung cua plan.csv, hoac cua video mau (chi thay cat thang, khong thay dissolve)
     if o.src.lower().endswith(".csv"):
-        fps = rate(o.fps); V = load(o.src, fps)["V1"]; L = [float(c["n"] / fps) for c in V]; F = [c["fade"] for c in V if c["fade"]]
+        fps = rate(o.fps); V = load(o.src, fps, tho=True)["V1"]; L = [float(c["n"] / fps) for c in V]; F = [c["fade"] for c in V if c["fade"]]
     else:
         d = probe(o.src); _, e = ff("-i", o.src, "-an", "-vf", "scale=320:-2,scdet=t=10", "-f", "null", "-")
         T = [0.0] + [float(x) for x in re.findall(r"lavfi.scd.time: ([\d.]+)", e)] + [d["dur"]]; L = [b - a for a, b in zip(T, T[1:]) if b - a > .1]; F = []
@@ -1153,6 +1154,45 @@ def pace(o):  # do nhip dung cua plan.csv, hoac cua video mau (chi thay cat than
     if len(L) > 7 and q3 / q1 < 1.8: print(f"XEM LAI nhip deu: nua so shot nam trong {q1:.1f}-{q3:.1f}s (dung neu co y: recap theo phach, vlog yen tinh)")
     if len(L) > 7 and max(meds) / min(meds) < 1.5: print("XEM LAI cac phan cung mot toc do, chua co doan don nhip hoac doan nghi")
     if len(F) > 3 and max(set(F), key=F.count) and F.count(max(set(F), key=F.count)) / len(F) > .8: print(f"XEM LAI {len(F)} dissolve gan nhu cung do dai {max(set(F), key=F.count)} frame")
+    if o.src.lower().endswith(".csv"): xem_hai(o.src, fps)
+
+def la_hai(plan):  # nguoi dung chon the loai Hai trong brief.md canh plan
+    try: x = unicodedata.normalize("NFC", (Path(plan).resolve().parent / "brief.md").read_text(encoding="utf-8-sig"))
+    except OSError: return False
+    return bool(re.search(r"(?im)^[-*\s]*(?:thể loại|kiểu video)\b.*\bhài\b", x))
+
+def soat_hai(plan, fps):  # doc dau [gài 1: kiểu] [nghỉ 1: 2-3] [chốt 1] [phản ứng 1] trong note, tra ve cac cho nen xem lai
+    T = load(plan, fps, tho=True); M, ra, thay, tat = {}, [], set(), {t for t, L in T.items() if any(c.get("lopdb") == "tat" for c in L)}; s = lambda n: float(n / fps)
+    for L in T.values():
+        for c in L:
+            for loai, so, them in re.findall(r"\[(gài|nghỉ|chốt|phản ứng) (\d+)(?::\s*([^\]]*))?\]", unicodedata.normalize("NFC", c["note"]).lower()):
+                if (c["row"], loai, so) in thay: continue
+                thay.add((c["row"], loai, so)); a, b = c["at"], c["at"] + c["n"]
+                if loai == "nghỉ" and (m := re.match(r"([\d.]+)\s*-\s*([\d.]+)", them)): a, b = a + round(float(m[1]) * fps), a + round(float(m[2]) * fps)
+                M.setdefault(int(so), {}).setdefault(loai, []).append((a, b, them.strip()))
+    if not M: return ["chua danh dau mieng hai nao trong cot note"]
+    for n, m in sorted(M.items()):
+        if x := [ten for k, ten in (("gài", "gai"), ("chốt", "chot"), ("phản ứng", "phan ung")) if k not in m]: ra.append(f"mieng {n} thieu {', '.join(x)}")
+        elif min(x[0] for x in m["chốt"]) < min(x[0] for x in m["gài"]): ra.append(f"mieng {n} chot truoc khi gai")
+        for a, b, _ in m.get("nghỉ", []):
+            de = [f"dong {c['row']}" for t, L in T.items() for c in L if t not in ("V1", "A1") and t not in tat and (c["chu"] and a <= c["at"] < b or t[0] == "A" and c["at"] < b and c["at"] + c["n"] > a and not im_o(c, (a + b) / 2, fps))]
+            if de: ra.append(f"mieng {n} cho nghi {s(a):.1f}-{s(b):.1f}s bi de boi {', '.join(de)}")
+    kieu = [next((x[2] for k in ("gài", "chốt") for x in m.get(k, []) if x[2]), "") for m in M.values()]
+    ra += [f"kieu '{k}' dung {kieu.count(k)} lan, tu lan thu ba phai doi" for k in dict.fromkeys(kieu) if k and kieu.count(k) >= 3]
+    at = sorted(min(x[0] for x in m["chốt"]) for m in M.values() if "chốt" in m); g = [b - a for a, b in zip(at, at[1:])]
+    if len(g) >= 3 and statistics.pstdev(g) < .15 * statistics.mean(g): ra.append(f"{len(at)} mieng roi cach deu {s(statistics.mean(g)):.1f}s, nguoi xem doan duoc")
+    return ra
+
+def im_o(c, t, fps):  # tieng nay da ha tu 20 dB o khung t khong
+    M, x = c["muc"], float((t - c["at"]) / fps)
+    if not M: return False
+    if x <= M[0][0] or x >= M[-1][0]: return (M[0] if x <= M[0][0] else M[-1])[1] <= -20
+    (a, p), (b, q) = next(z for z in zip(M, M[1:]) if z[0][0] <= x <= z[1][0])
+    return p + (q - p) * (x - a) / (b - a or 1) <= -20
+
+def xem_hai(plan, fps):
+    if la_hai(plan):
+        for x in soat_hai(plan, fps): print("XEM LAI hai:", x)
 
 def qc(o):
     d, bad, warn = probe(o.file), [], []; v, a = d["v"], d["a"]
@@ -1222,6 +1262,7 @@ def xong(o):  # mot lenh thay cho build, preview, qc va match; hai buoc kiem cha
     goi = lambda *a: sp.run([sys.executable, "-X", "utf8", __file__, *map(str, a)], capture_output=True, text=True, encoding="utf-8", errors="replace")
     with ThreadPoolExecutor(2) as ex: ds = list(ex.map(lambda a: goi(*a), (("match", o.plan, out.with_suffix(".mau.jpg"), "--fps", o.fps), ("qc", out, "--fps", o.fps, "--size", o.size, "--plan", o.plan))))
     for r in ds: print(r.stdout, r.stderr, sep="")
+    xem_hai(o.plan, rate(o.fps))
     if any(r.returncode for r in ds): sys.exit("LOI: buoc kiem khong chay het")
 
 A = argparse.ArgumentParser(); s = A.add_subparsers(required=True)

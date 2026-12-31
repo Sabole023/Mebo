@@ -1,6 +1,6 @@
 # Kho tàng editor: tổng quan
 
-> Phần 1/8 của kho tàng editor. **Bắt buộc làm theo**, không phải tài liệu tham khảo. Khi hai chỗ nói khác nhau, xem mục "Khi các nguồn khác nhau" trong SKILL.md. "Mình" là Claude đã xem và ghi lại các video này.
+> Phần 1 của kho tàng editor. **Bắt buộc làm theo**, không phải tài liệu tham khảo. Khi hai chỗ nói khác nhau, xem mục "Khi các nguồn khác nhau" trong SKILL.md. "Mình" là Claude đã xem và ghi lại các video này.
 
 Kỹ thuật dựng phim rút ra từ 72 video YouTube và 15 video TikTok. Trang này là bản tóm tắt để tra nhanh. Muốn làm theo từng bước, có lý do, thông số và lỗi hay gặp, mở các file:
 

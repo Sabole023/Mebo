@@ -1,6 +1,6 @@
 # Số liệu màu và âm thanh theo Mean Tính
 
-> Phần 7/8 của kho tàng editor. **Bắt buộc làm theo**, không phải tài liệu tham khảo. Khi hai chỗ nói khác nhau, xem mục "Khi các nguồn khác nhau" trong SKILL.md. "Mình" là Claude đã xem và ghi lại các video này.
+> Phần 7 của kho tàng editor. **Bắt buộc làm theo**, không phải tài liệu tham khảo. Khi hai chỗ nói khác nhau, xem mục "Khi các nguồn khác nhau" trong SKILL.md. "Mình" là Claude đã xem và ghi lại các video này.
 
 Nguồn: 14 video của kênh Mean Tính, đọc hết lời; 7 video người dùng gửi đã xem lại cả hình để lấy số trên màn hình. Mốc giờ để kiểm lại. "Studio" = không dùng được ở bản Free. Dòng "Suy ra" là đề xuất của mình, không phải lời Mean Tính.
 Link: youtu.be/ + mã. PDL=PDLRea610Mg màu cơ bản, HFl=HFll9nod0Og film look, SnA=SnAEWJu7ryQ node, HIP=HIP-X7i9Sic log, Xo8=Xo8sy37eRbQ màu điện thoại, 7g6=7g69GVbqung MV Trốn Tìm, o9B=o9B6fMKnF9g khớp màu, MYZ=MYZl_4XaXBE, SXW=SXWLaypCOQE, lBo=lBo1TORVQoM, yNB=yNB-yuJevqo, BAr=BArjQit8eMI, iBo=iBoFABO_aPE, Rm7=-Rm72yDkD9U.

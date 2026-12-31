@@ -62,6 +62,11 @@ class Kiem(unittest.TestCase):
         kq = K.kiem(json.dumps({**d, "nhom": []}), MA, [], False)
         self.assertEqual((kq["nhan_xet"], list(kq["chuan_bi"])), (None, ["ty_le"]))  # không có kịch bản thì không nhận xét, không lấy lời từ kịch bản
 
+    def test_ai_khong_tu_them_hai(self):
+        for ai, con in (("Vlog + Hài", "Vlog"), ("Vlog hài", "Vlog"), ("Hài hước, Recap", "Recap"), ("Hài", None), ("Comedy", None), ("Vlog", "Vlog")):
+            kq = K.kiem(json.dumps({"canh": [{"ten": "Cầu"}], "the_loai": ai}), MA, [], True)
+            self.assertEqual(kq["the"].get("the_loai"), con, ai)
+
     def test_thieu_nhan_xet_van_dung_duoc(self):
         for them in ({}, {"nhan_xet": "hay", "chuan_bi": [1]}, {"nhan_xet": {"tot": "x"}, "chuan_bi": {"nhac": {"chon": ["khong"]}}}):
             kq = K.kiem(json.dumps({"canh": [{"ten": "Cầu"}], **them}), MA, [], True)

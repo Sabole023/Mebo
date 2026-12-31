@@ -24,6 +24,14 @@ class Logic(unittest.TestCase):
         self.assertEqual((ra[0]["ly_do"], ra[2]["ly_do"]), ("Hợp phim Vui", "có lời"))
         self.assertEqual(self.js("deXuat", {"the": {}, "canh": []}, None, {}), [])  # kết quả đọc nhanh của bản cũ
 
+    def test_the_loai_hai(self):
+        """Hài là phần cộng thêm: đổi kiểu video thì vẫn giữ, bấm lần nữa thì bỏ."""
+        them, doi = (lambda v: self.js("doiHai", v)), (lambda v, g: self.js("doiKieu", v, g))
+        self.assertEqual([them(v) for v in ("Vlog", "Vlog + Hài", "de_xuat", "", None, "Hài")], ["Vlog + Hài", "Vlog", "Hài", "Hài", "Hài", "de_xuat"])
+        self.assertEqual([doi("Vlog + Hài", "MV"), doi("Vlog", "MV"), doi("Hài", "MV"), doi("Vlog + Hài", "de_xuat")], ["MV + Hài", "MV", "MV + Hài", "Hài"])
+        self.assertEqual([self.js("coHai", v) for v in ("Vlog + Hài", "Hài", "phim hài hước", "Vlog", "de_xuat", None)], [True, True, True, False, False, False])
+        self.assertEqual([self.js("gocKieu", v) for v in ("Vlog + Hài", "Hài", "Vlog", None)], ["Vlog", "de_xuat", "Vlog", ""])
+
     def test_file_kich_ban(self):
         self.assertEqual([self.js("laKichBan", t) for t in ("C:\\a\\Lời.DOCX", "b.pdf", "c.xls", "d.mp4", "pdf", "e.srt")], [True, True, True, False, False, False])
         self.assertEqual(self.js("xepFile", ["D:/b/Cảnh 10.pdf", "D:/a/Cảnh 2.pdf", "D:/c/an.txt", "D:/a/Cảnh 2.pdf"]), ["D:/c/an.txt", "D:/a/Cảnh 2.pdf", "D:/b/Cảnh 10.pdf"])
