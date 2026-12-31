@@ -3,7 +3,7 @@
 
 let TD = null; // { ten, video, S, lut, nhe, chon, z, hut, X, muc, tuDong, phim, xem, luu }
 const TD_MUC = { nhe: "Nhẹ", vua: "Vừa", net: "Nét" }, TD_COT = 118, TD_HINH = { cat: "M12 3v18M5 7l4 5-4 5M19 7l-4 5 4 5", dau: "M6 4v16M10 12h10M14 8l-4 4 4 4", duoi: "M18 4v16M14 12H4M10 8l4 4-4 4", tach: "M4 5h16v5H4zM5 17h2l2-3 3 6 3-6 2 3h2", hut: "M6 4v8a6 6 0 0 0 12 0V4h-4v8a2 2 0 0 1-4 0V4zM6 8h4M14 8h4",
-  lai: "M15 14l5-5l-5-5M20 9H10a6 6 0 0 0 0 12h3", phim: "M3 7h18v11H3zM7 11h.01M11 11h.01M15 11h.01M8 14.500h8", vua: "M4 12h16M8 8l-4 4 4 4M16 8l4 4-4 4" };
+  lai: "M15 14l5-5l-5-5M20 9H10a6 6 0 0 0 0 12h3", dung: "M7 4h10v16H7zM3 8v8M21 8v8", phim: "M3 7h18v11H3zM7 11h.01M11 11h.01M15 11h.01M8 14.500h8", vua: "M4 12h16M8 8l-4 4 4 4M16 8l4 4-4 4" };
 const tdB = () => TD.S.ban, tdFps = () => tdB().fps[0] / tdB().fps[1], tdDuoc = () => !TD.xem;
 const tdCacTep = () => { const f = TD.X?.f ?? 0; return [...new Set([...tdB().clip].sort((a, b) => Math.abs(a.dau - f) - Math.abs(b.dau - f)).map(dbKhoa))]; };
 
@@ -15,7 +15,7 @@ async function moDung(moi = false) {
     if (v === "moi") return moDung(true); if (v === "cu") { chonBan(m.nhap_cu); return moDung(); } return;
   }
   $("#giua-man video")?.pause();
-  TD = { ten, video: vid, S: { ban: m.ban, lich: m.lich, vi: m.vi }, lut: m.lut, nhe: {}, song: {}, anh: {}, chon: new Set(), z: 0, hut: true, X: null, tuDong: m.muc === "tu_dong", muc: m.muc === "tu_dong" ? "vua" : m.muc, phim: m.phim, xem: D.trang_thai === "dang_chay" || D.dang_hoi, luu: null, tab: "v" };
+  TD = { ten, video: vid, S: { ban: m.ban, lich: m.lich, vi: m.vi }, lut: m.lut, nhe: {}, song: {}, anh: {}, chon: new Set(), z: 0, hut: true, X: null, tuDong: m.muc === "tu_dong", muc: m.muc === "tu_dong" ? "vua" : m.muc, phim: m.phim, xem: D.trang_thai === "dang_chay" || D.dang_hoi, luu: null, tab: "v", tc: "hinh" };
   const cv = h("canvas", { id: "td-hinh", "aria-label": "Màn xem" });
   thay(d, h("div", { class: "td-dau" }, h("button", { type: "button", class: "co-hinh", onclick: dongDung }, hinh(VE.lui), h("span", {}, "Quay lại")), h("h1", {}, D.brief.ten || ten), h("span", { id: "td-luu", class: "mo" }), h("i", { class: "td-gian" }),
       h("select", { id: "td-muc", "aria-label": "Độ nét lúc xem", title: "Độ nét lúc xem. Phim tạo ra luôn nét đủ.", onchange: e => datMucDung(e.target.value) }), nut("Tạo phim", xongDung, "chinh")),
@@ -28,7 +28,7 @@ async function moDung(moi = false) {
   T.X.muc(am.tat ? 0 : am.muc); T.X.dat(T.muc);
   new ResizeObserver(() => { if (TD === T) { if (!T.z) tdVua(); veTl(); } }).observe($("#td-cuon"));
   $("#td-cuon").onscroll = () => TD === T && veTl(); $("#td-cuon").addEventListener("wheel", e => { if (!e.ctrlKey) return; e.preventDefault(); const r = $("#td-cuon").getBoundingClientRect(); tdPhong(e.deltaY < 0 ? 1.25 : .8, e.clientX - r.left - TD_COT); }, { passive: false });
-  tdNoiChuot(); veKhoDung(); veDung(); tdLuu(); laySoNhe();
+  tdNoiChuot(); tdNoiKhung($(".td-san", d)); veKhoDung(); veDung(); tdLuu(); laySoNhe();
 }
 function dongDung() {
   const T = TD, d = $("#tu-chinh"); if (!T) return; clearTimeout(T.hen); if (T.ban_ghi) tdGhi(); T.X?.dong(); TD = null; if (d.open) d.close(); thay(d); goiThang("ban_nhe", { ten: T.ten, tep: [], muc: "nhe" }).catch(() => {});
@@ -81,7 +81,7 @@ document.addEventListener("keydown", e => {
 function veDung() { veCcDung(); veTl(); veTcDung(); tdVeDk(); veMucDung(); tdNhip(TD.X.f); }
 function veCcDung() {
   const b = phimBang(TD.phim), n = (id, ve, chu, tt = {}) => h("button", { type: "button", title: `${chu} (${phimChu(b[id])})`, "aria-label": chu, "data-lenh": id, onclick: e => { TD_LENH[id](); e.currentTarget.blur(); }, ...tt }, hinh(ve), tt.chu !== false && h("span", {}, chu)), it = { chu: false }, k = tdDuoc();
-  thay($("#td-cc"), n("cat", TD_HINH.cat, "Cắt tại kim", { disabled: !k }), n("cat_dau", TD_HINH.dau, "Cắt đầu", { disabled: !k }), n("cat_duoi", TD_HINH.duoi, "Cắt đuôi", { disabled: !k }), n("xoa", VE.rac, "Xóa", { disabled: !k || !TD.chon.size }), n("tach", TD_HINH.tach, "Tách tiếng", { disabled: !k || !tdB().clip.some(c => TD.chon.has(c.id) && c.noi) }),
+  thay($("#td-cc"), n("cat", TD_HINH.cat, "Cắt tại kim", { disabled: !k }), n("cat_dau", TD_HINH.dau, "Cắt đầu", { disabled: !k }), n("cat_duoi", TD_HINH.duoi, "Cắt đuôi", { disabled: !k }), n("xoa", VE.rac, "Xóa", { disabled: !k || !TD.chon.size }), n("dung_hinh", TD_HINH.dung, "Đứng hình", { disabled: !k }), n("tach", TD_HINH.tach, "Tách tiếng", { disabled: !k || !tdB().clip.some(c => TD.chon.has(c.id) && c.noi) }),
     h("i", { class: "td-gian" }), n("hoan_tac", VE.ve, "Hoàn tác", { ...it, disabled: !k || !TD.S.vi }), n("lam_lai", TD_HINH.lai, "Làm lại", { ...it, disabled: !k || TD.S.vi >= TD.S.lich.length }), n("hut", TD_HINH.hut, "Hút dính", { ...it, "aria-pressed": String(TD.hut) }), n("bang_phim", TD_HINH.phim, "Phím tắt", it),
     n("nho", "M5 12h14", "Thu nhỏ timeline", it), n("vua", TD_HINH.vua, "Vừa cả phim", it), n("to", "M5 12h14M12 5v14", "Phóng to timeline", it));
 }
@@ -92,7 +92,7 @@ function tdVeDk() {
 }
 function tdNhip(f) {
   if (!TD?.X) return; const g = $("#td-gio"), n = tdFps(); if (g) g.textContent = `${dbTc(f, n)} / ${dbTc(dbPhim(tdB()), n)}`;
-  const k = $("#td-kim"); if (k) k.style.transform = `translateX(${f * TD.z}px)`; if (TD.X.chay) tdDuoi();
+  const k = $("#td-kim"); if (k) k.style.transform = `translateX(${f * TD.z}px)`; tdVeKhung(); if (TD.X.chay) tdDuoi(); else if (tdHinhDs()[0]?.hinh?.includes("@") && !TD.henTc) TD.henTc = setTimeout(() => { if (TD) { TD.henTc = 0; veTcDung(); } }, 80);
 }
 function tdDuoi() { const c = $("#td-cuon"), x = TD.X.f * TD.z, r = c.clientWidth - TD_COT; if (x < c.scrollLeft || x > c.scrollLeft + r - 24) c.scrollLeft = Math.max(0, x - r * .1); }
 function tdVua() { const w = $("#td-cuon").clientWidth - TD_COT - 40, n = dbPhim(tdB()); if (w > 0 && n) { TD.z = w / n; $("#td-cuon").scrollLeft = 0; } }
@@ -111,10 +111,11 @@ function veTl() { // chỉ vẽ phần đang nhìn thấy, phim dài vẫn nhẹ
   thay(t, h("div", { class: "td-hang td-thuoc" }, h("div", { class: "td-ten" }), h("div", { class: "td-day" }, vach)), hang, h("div", { class: "td-lopkim" }, kim, cho)); kim.style.transform = `translateX(${TD.X.f * z}px)`; tdSong(); tdAnh();
 }
 function tdClip(c, e, z, ten) {
-  if (!e) e = h("div", { class: "td-clip", "data-id": String(c.id) }, h("i", { class: "td-anh" }), h("canvas", { "aria-hidden": "true" }), h("i", { class: "td-fade" }), h("span"));
+  if (!e) e = h("div", { class: "td-clip", "data-id": String(c.id) }, h("i", { class: "td-anh" }), h("canvas", { "aria-hidden": "true" }), h("i", { class: "td-fade" }), h("i", { class: "td-mocl" }), h("span"));
   const w = Math.max(2, dbDai(c) * z); e.style.left = c.dau * z + "px"; e.style.width = w + "px"; e.classList.toggle("chon", TD.chon.has(c.id)); e.classList.toggle("mat", !!tdB().tep[c.tep]?.mat); e.classList.toggle("nho", w < 26);
   const ten_ = c.note.replace(/^((SC|T)\d+[ _]+|CHU +)+/, "").replace(/_/g, " ") || tenFile(c.tep).replace(/\.\w+$/, ""); e.lastChild.textContent = ten_; e.title = `${ten_}, ${so(dbDai(c) / tdFps())} giây`;
-  const f = e.children[2]; f.hidden = !(c.fade && c.lop[0] === "V"); f.style.width = c.fade * z + "px"; f.style.left = -c.fade * z / 2 + "px"; return e;
+  const f = e.children[2]; f.hidden = !(c.fade && c.lop[0] === "V"); f.style.width = c.fade * z + "px"; f.style.left = -c.fade * z / 2 + "px";
+  const m = e.children[3], mk = `${c.hinh}|${z}|${dbDai(c)}`; if (m.dataset.k !== mk) { m.dataset.k = mk; thay(m, c.hinh?.includes("@") ? hdMocs(hvDoc(c.hinh)).map(t => t * tdFps() * z).filter(x => x > -1 && x < w).map(x => { const d = h("i"); d.style.left = x + "px"; return d; }) : null); } return e;
 }
 // Hình đầu clip và hình sóng: làm khi nhìn thấy, giữ lại theo file
 const tdKhoaAnh = c => tdB().tep[c.tep]?.anh ? c.tep : `${dbKhoa(c)}|${c.vao}`;
@@ -133,7 +134,7 @@ function tdSong() {
     cv.dataset.k = k; cv.width = Math.ceil(w); cv.height = cao; cv.style.left = a + "px"; cv.style.width = Math.ceil(w) + "px"; const g = cv.getContext("2d"), fps = tdFps(), bao_ = dbBao(c, fps); let j = 0; g.fillStyle = getComputedStyle(e).getPropertyValue("--song") || "#999";
     for (let x = 0; x < w; x += 2) { const t = (a + x) / T.z / fps, t1 = (a + x + 2) / T.z / fps, g0 = dbToc_(c) > 0 ? (c.vao / fps + t) * dbToc_(c) : (dbKhung(tdB(), c) / fps - c.vao / fps - t1) * -dbToc_(c), i0 = Math.max(0, Math.floor(g0 * 20)), i1 = Math.max(i0 + 1, Math.ceil((g0 + (t1 - t) * Math.abs(dbToc_(c))) * 20)); let m = 0; for (let i = i0; i < i1; i++) m = Math.max(m, s[i] || 0); while (j < bao_.length - 2 && bao_[j + 1][0] < t) j++; const [p, q] = [bao_[j], bao_[j + 1]], v = q ? p[1] + (q[1] - p[1]) * Math.min(1, Math.max(0, (t - p[0]) / Math.max(1e-6, q[0] - p[0]))) : 1, y = Math.min(1, Math.sqrt(m / 100 * v)) * (cao - 4); g.fillRect(x, (cao - y) / 2, 1.5, Math.max(1, y)); } }
 }
-function tdChonDoi() { for (const e of document.querySelectorAll(".td-clip")) e.classList.toggle("chon", TD.chon.has(+e.dataset.id)); veCcDung(); veTcDung(); }
+function tdChonDoi() { for (const e of document.querySelectorAll(".td-clip")) e.classList.toggle("chon", TD.chon.has(+e.dataset.id)); veCcDung(); veTcDung(); tdVeKhung(); }
 
 // ---------- Thuộc tính ----------
 function veTcDung() {
@@ -142,13 +143,14 @@ function veTcDung() {
   const nhom = tdB().clip.filter(c => dbNhom(tdB(), [goc.id]).includes(c.id)), mot = ds.every(c => nhom.includes(c)), tieng = mot ? nhom.filter(c => c.lop[0] === "A") : ds.filter(c => c.lop[0] === "A"), V = mot && nhom.find(c => c.lop === "V1"), khoa_ = !tdDuoc();
   const truot = (chu, v, lo, hi, buoc, don, doi) => { const so_ = h("output", { class: "so" }, `${so(v)} ${don}`); return h("label", { class: "td-truot" }, h("span", {}, chu), so_, h("input", { type: "range", min: String(lo), max: String(hi), step: String(buoc), value: String(v), disabled: khoa_, "aria-label": chu, oninput: x => { so_.textContent = `${so(+x.target.value)} ${don}`; doi(+x.target.value); }, onchange: () => { TD.gop = null; } })); };
   const truoc = V && dbTheoLop(tdB().clip, "V1").find(c => dbCuoi(c) === V.dau), toiDa = truoc ? Math.max(0, Math.floor(Math.min(2 * V.vao, 2 * (dbKhung(tdB(), truoc) - truoc.ra), dbDai(V), dbDai(truoc) - Math.floor(truoc.fade / 2)) / 2) * 2) : 0;
-  const amMot = tieng.length === 1 && tieng[0];
+  const amMot = tieng.length === 1 && tieng[0], hinhDs = tdHinhDs(), anh = !!tdB().tep[goc.tep]?.anh, ngan = [hinhDs.length && ["hinh", "Hình"], hinhDs.length && ["mau", "Màu"], mot && !anh && ["toc", "Tốc độ"], (tieng.length || V && truoc) && ["am", tieng.length ? "Tiếng" : "Nối"]].filter(Boolean), tc = ngan.some(x => x[0] === TD.tc) ? TD.tc : ngan[0]?.[0];
   thay(e, h("h2", {}, mot ? $(`.td-clip[data-id="${goc.id}"]`)?.lastChild.textContent || tenFile(goc.tep) : `${ds.length} clip`), mot && h("p", { class: "mo td-file" }, `${tenFile(goc.tep)}, dài ${so(dbDai(goc) / fps)} giây`), mot && tdB().tep[goc.tep]?.mat && h("p", { class: "loi" }, "Không thấy file này trên máy"),
-    mot && !tdB().tep[goc.tep]?.anh && tdToc(goc, khoa_),
+    ngan.length > 1 && h("div", { class: "bp-tab td-ngan" }, ngan.map(([k, chu]) => h("button", { type: "button", "aria-pressed": String(k === tc), onclick: () => { TD.tc = k; veTcDung(); tdVeKhung(); } }, chu))),
+    tc === "hinh" && tdBangHinh(hinhDs, khoa_), tc === "mau" && tdBangMau(hinhDs, khoa_), tc === "toc" && tdToc(goc, khoa_), tc === "am" && [
     tieng.length > 0 && truot("Âm lượng", tieng[0].db, -40, 18, .5, "dB", v => lamDung("Đổi âm lượng", dbSua(tdB(), tieng.map(c => c.id), { db: v, gain: String(v) }), true)),
     amMot && truot("To dần, nhỏ dần", amMot.fade / fps, 0, Math.min(5, dbDai(amMot) / fps / 2).toFixed(1), .1, "giây", v => lamDung("Đổi to dần", dbSua(tdB(), [amMot.id], { fade: Math.round(v * fps) }), true)),
     V && truoc && (toiDa > 0 ? truot("Mờ dần từ clip trước", V.fade / fps, 0, Math.min(3, toiDa / fps).toFixed(2), 2 / fps, "giây", v => lamDung("Đổi mờ dần", dbSua(tdB(), [V.id], { fade: Math.min(toiDa, Math.round(v * fps / 2) * 2) }), true)) : h("p", { class: "mo" }, "Chưa mờ dần được: hai clip cạnh nhau hết hình dư.")),
-    amMot?.muc && h("button", { type: "button", disabled: khoa_, onclick: () => lamDung("Bỏ nhạc lên xuống", dbSua(tdB(), [amMot.id], { muc: "" })) }, "Bỏ chỗ lên xuống tự động"));
+    amMot?.muc && h("button", { type: "button", disabled: khoa_, onclick: () => lamDung("Bỏ nhạc lên xuống", dbSua(tdB(), [amMot.id], { muc: "" })) }, "Bỏ chỗ lên xuống tự động")]);
 }
 
 const TD_TOC = [.25, .5, 1, 1.5, 2, 4];
@@ -166,7 +168,7 @@ function veKhoDung() {
     const khac = Object.entries(tdB().tep).filter(([, t]) => !co.has(t.ten) && !t.mat && (am_ ? !t.hinh : t.hinh) && (!q || t.ten.toLowerCase().includes(q)));
     const the = (tt, anh, ten, giay) => h("div", { class: "td-the" + (am_ ? " am" : ""), title: ten, ...tt }, h("i", { class: "td-khung" }, anh, giay > 0 && h("small", { class: "so" }, phut(Math.max(1, giay)))), h("span", {}, ten), h("button", { type: "button", class: "td-them", title: "Thêm vào chỗ kim", "aria-label": `Thêm ${ten} vào chỗ kim` }, hinh("M5 12h14M12 5v14")));
     thay(ds, kho.map(c => { const k = h("i", { class: "k-khung" }); if (c.anh) datKhung(k, c); return the({ "data-kho": c.id }, c.anh ? k : hinh(am_ ? VE.nhac : VE.phat), `${c.ma_day ? c.ma_day + " " : ""}${c.ten}`, c.giay); }), khac.map(([t, x]) => the({ "data-tep": t }, hinh(am_ ? VE.nhac : HINH_L["Chữ"]), x.ten.replace(/\.\w+$/, ""), x.giay)), !kho.length && !khac.length && h("p", { class: "mo" }, q ? "Không có clip nào tên như vậy" : "Chưa có file nào")); };
-  thay(e, h("div", { class: "bp-tab" }, [["v", "Media"], ["a", "Âm thanh"]].map(([k, chu]) => h("button", { type: "button", "aria-pressed": String(TD.tab === k), onclick: () => { TD.tab = k; veKhoDung(); } }, chu))), o, ds); ve();
+  thay(e, h("div", { class: "bp-tab" }, [["v", "Media"], ["a", "Âm thanh"]].map(([k, chu]) => h("button", { type: "button", "aria-pressed": String(TD.tab === k), onclick: () => { TD.tab = k; veKhoDung(); } }, chu))), o, TD.tab === "v" && h("button", { type: "button", class: "co-hinh", onclick: tdThemAnh }, hinh("M12 5v14M5 12h14"), h("span", {}, "Thêm ảnh")), ds); ve();
 }
 async function tdThem(the, f, lop) { // từ kho vào timeline
   if (!tdDuoc()) return bao("AI đang làm việc nên chỉ xem được"); let tep = the.dataset.tep; const T = TD;

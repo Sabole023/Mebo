@@ -182,9 +182,14 @@ const dbDoi = (B, id, f, lop) => dbLam(B, L => {
   const n = dbCho(L.ds, lop, f, dbDai(c)) - c.dau; c.lop = lop; c.fade = c.lop[0] === "V" ? 0 : c.fade; c.dau += n; L.ds.push(c); L.tay.add(id);
   for (const x of ids.filter(i => i !== id).map(i => B.clip.find(y => y.id === i))) { const m = { ...x, dau: Math.max(0, x.dau + n), fade: x.lop[0] === "V" ? 0 : x.fade }; m.lop = dbLopTrong(L.ds, x.lop[0], m.dau, dbDai(m), x.lop === "V1" ? null : x.lop); L.ds.push(m); L.tay.add(m.id); }
 });
-const dbThem = (B, tep, f, lop, note = "") => dbLam(B, L => { // B.tep phải có sẵn thông tin của tep
+function dbGop(B, ...viec) { // nhiều thao tác liền nhau thành một lần hoàn tác
+  let X = B; for (const v of viec) { const va = v(X); if (!va) return null; X = dbDat(X, va)[0]; }
+  const cu = new Map(B.clip.map(c => [c.id, c])), va = {}; for (const c of X.clip) { if (JSON.stringify(cu.get(c.id)) !== JSON.stringify(c)) va[c.id] = c; cu.delete(c.id); } for (const id of cu.keys()) va[id] = null;
+  return Object.keys(va).length ? va : null;
+}
+const dbThem = (B, tep, f, lop, note = "", { dai: dai_, lut = "", hinh = "" } = {}) => dbLam(B, L => { // B.tep phải có sẵn thông tin của tep
   const t = B.tep[tep]; if (!t || t.mat || !t.khung) return false;
-  const dai = t.anh ? Math.min(t.khung, Math.round(5 * B.fps[0] / B.fps[1])) : t.khung, goc = { tep, vao: 0, ra: dai, toc: 1, hinh: "", dau: Math.max(0, Math.round(f)), fade: 0, gain: "0", db: 0, muc: "", lut: "", note, noi: 0, giu: true, cot: {} }, noi = t.hinh && t.tieng ? ++L.noi : 0;
+  const dai = t.anh ? Math.min(t.khung, dai_ ?? Math.round(5 * B.fps[0] / B.fps[1])) : t.khung, goc = { tep, vao: 0, ra: dai, toc: 1, hinh, dau: Math.max(0, Math.round(f)), fade: 0, gain: "0", db: 0, muc: "", lut, note, noi: 0, giu: true, cot: {} }, noi = t.hinh && t.tieng ? ++L.noi : 0;
   if (!t.hinh) { const l = lop?.[0] === "A" ? lop : "A1"; goc.dau = lop ? dbCho(L.ds, l, goc.dau, t.khung) : goc.dau; L.them({ ...goc, lop: lop ? l : dbLopTrong(L.ds, "A", goc.dau, t.khung, "A1") }); return; }
   const v = { ...goc, id: ++L.id, lop: "V1", noi }, a = noi && { ...goc, id: ++L.id, lop: "A1", noi };
   if ((lop ?? "V1") === "V1") return void dbChen(L, a ? [v, a] : [v], f);
@@ -208,4 +213,4 @@ const dbLui = S => S.vi ? { ...S, ban: dbDat(S.ban, S.lich[S.vi - 1].nguoc)[0], 
 const dbToi = S => S.vi < S.lich.length ? { ...S, ban: dbDat(S.ban, S.lich[S.vi].xuoi)[0], vi: S.vi + 1 } : S;
 const dbTc = (f, fps) => { const n = Math.round(fps), s = Math.floor(f / n), p = x => String(x).padStart(2, "0"); return `${p(Math.floor(s / 3600))}:${p(Math.floor(s / 60) % 60)}:${p(s % 60)}:${p(f % n)}`; };
 
-if (typeof module !== "undefined") module.exports = { dbBao, dbCat, dbCatDau, dbCatDuoi, dbCatMuc, dbCuoi, dbDai, dbDat, dbDoi, dbGhi, dbGoc, dbHut, dbKhoa, dbKhung, dbKiem, dbLui, dbMucTai, dbPhat, dbPhim, dbSua, dbTach, dbTc, dbThem, dbTia, dbToc, dbToi, dbXoa };
+if (typeof module !== "undefined") module.exports = { dbBao, dbCat, dbCatDau, dbCatDuoi, dbCatMuc, dbCuoi, dbDai, dbDat, dbDoi, dbGhi, dbGoc, dbGop, dbHut, dbKhoa, dbKhung, dbKiem, dbLui, dbMucTai, dbPhat, dbPhim, dbSua, dbTach, dbTc, dbThem, dbTia, dbToc, dbToi, dbXoa };

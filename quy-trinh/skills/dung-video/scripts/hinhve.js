@@ -58,4 +58,4 @@ function hvGl(g) { // dùng trên một WebGL2 có sẵn; null nếu máy không
     } };
 }
 
-if (typeof module !== "undefined") module.exports = { HV_GOC, hvCoMax, hvDoc, hvDoiGio, hvGhi, hvTai };
+if (typeof module !== "undefined") module.exports = { HV_GOC, HV_HAN, hvHan, hvCoMax, hvDoc, hvDoiGio, hvGhi, hvTai };

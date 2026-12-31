@@ -72,6 +72,29 @@ def thong_tin(du_an: Path, tep: list[str], fps: Fraction) -> dict[str, dict]:
         return dict(zip(tep, ex.map(mot, tep)))
 
 
+def nhap_anh(du_an: Path, f: Path, giay: float | None = None) -> Path | None:
+    """Chép ảnh vào dự án, xoay sẵn cho đúng chiều. Có giay thì f là video, lấy khung ở giây đó."""
+    dich = Path(du_an) / canh.DOCS / "anh"
+    dich.mkdir(parents=True, exist_ok=True)
+    goc = re.sub(r"[^\w-]+", "_", f.stem).strip("_")[:60] or "anh"
+    p, i = dich / f"{goc}{'' if giay is None else f'_{round(giay * 1000)}'}.png", 1
+    if giay is not None and p.is_file():
+        return p
+    while p.exists():
+        i += 1
+        p = dich / f"{goc}_{i}.png"
+    d, tam = soi(f) if f.is_file() else None, p.with_name(f"tam-{p.name}")
+    if not d or not d["hinh"]:
+        return None
+    vf = f"scale='min(7680,iw)':-2{'' if d['trong'] or giay is None else ':in_color_matrix=bt709'},format={'rgba' if d['trong'] else 'rgb24'}"
+    r = subprocess.run(["ffmpeg", "-v", "error", "-y", *(["-ss", f"{giay:.6f}"] if giay is not None else []), "-i", str(f), "-map", "0:v:0", "-frames:v", "1", "-vf", vf, str(tam)], capture_output=True, stdin=subprocess.DEVNULL, creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0), timeout=120)
+    if r.returncode or not tam.is_file():
+        tam.unlink(missing_ok=True)
+        return None
+    tam.replace(p)
+    return p
+
+
 def _db(docs: Path, d: dict) -> float:
     """gain "=-27" nghĩa là tự đo rồi đưa về mức đó, đúng như vedit.py levels."""
     g = d.get("gain") or "0"

@@ -18,7 +18,7 @@ HAM = {"cau_hinh", "danh_sach", "do_xoa", "xoa_du_an", "lay_lai_du_an", "xoa_han
        "duyet_source", "dua_ve", "them_ghi_chu", "xoa_ghi_chu", "nghe_giong", "dat_loc_giong", "gui_ghi_chu", "doc_chu", "hien_file",
        "chon_file", "chon_folder", "kiem_tra_may", "dang_xuat_ai", "tim_ai", "chi_cho_ai", "ban_moi", "cap_nhat", "tin_ban", "da_xem_ban", "mo_lai", "mo_link", "luu", "cac_moc", "ve_moc", "do_chep", "chep", "huy_chep", "do_xuat", "xuat", "mo_xuat", "luu_cai_dat", "dat_ai", "dang_nhap_ai", "kiem_ai", "dat_bo_cuc", "dat_xem_kho", "chon", "xem_clip", "anh_lon", "song_kho", "tien_do", "mau_canh", "song", "cho_doi", "toan_man_hinh", "dong_app"}
 HAM |= {"nhap", "luu_nhap", "tao_nhap", "sua_ho_so", "mo_kich_ban", "doc_nhanh", "huy_doc_nhanh", "xac_nhan", "cac_font", "huy_tin", "sua_tin", "xep_canh", "luu_phu_de",
-        "mo_dung", "luu_dung", "bo_dung", "ban_nhe", "song_dung", "khung_net", "tep_kho", "xong_dung", "dat_phim", "dat_muc_xem",
+        "mo_dung", "luu_dung", "bo_dung", "ban_nhe", "song_dung", "khung_net", "tep_kho", "them_anh", "dung_hinh", "xong_dung", "dat_phim", "dat_muc_xem",
         "bo_sung", "tai_bo_sung", "huy_bo_sung", "go_bo_sung"}
 GOC = Path(__file__).resolve().parent.parent
 CHU = (".md", ".csv", ".txt")
@@ -535,6 +535,29 @@ class Api:
         if tt.get("mat"):
             raise LoiApi("Không mở được file này. Có thể file bị hỏng")
         return {"tep": tep, "tt": tt}
+
+    def _tt_anh(self, da: Path, p: Path, fps: list[int]) -> dict:
+        tep = Path(os.path.relpath(p, da / canh.DOCS)).as_posix()
+        return {"tep": tep, "tt": bandung.thong_tin(da, [tep], bandung.Fraction(*fps))[tep]}
+
+    def them_anh(self, ten: str, fps: list[int]) -> list[dict]:
+        """Người dùng chọn ảnh trên máy, app chép vào dự án để đi cùng dự án."""
+        da, ra = self._du_an(ten), []
+        for f in map(Path, self._hop_thoai("OPEN", True, (f"Ảnh ({';'.join('*' + d for d in sorted(bandung.ANH))})",))):
+            p = bandung.nhap_anh(da, f)
+            if p:
+                ra.append(self._tt_anh(da, p, fps))
+            else:
+                raise LoiApi(f"Không mở được ảnh {f.name}")
+        return ra
+
+    def dung_hinh(self, ten: str, tep: str, giay: float, fps: list[int]) -> dict:
+        """Lấy một khung của clip thành ảnh nét đủ, để đặt vào timeline."""
+        da = self._du_an(ten)
+        p = bandung.nhap_anh(da, (da / canh.DOCS / tep).resolve(), max(0.0, float(giay)))
+        if not p:
+            raise LoiApi("Không lấy được khung hình này")
+        return self._tt_anh(da, p, fps)
 
     def xong_dung(self, ten: str, ban: dict) -> str:
         """Tạo phim từ bản đã chỉnh, rồi quay về đúng bước để người dùng duyệt tiếp."""
