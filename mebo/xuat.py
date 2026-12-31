@@ -8,6 +8,7 @@ import sys
 import tempfile
 import time
 from pathlib import Path
+from urllib.parse import quote, unquote
 
 from . import canh, luu
 
@@ -36,6 +37,15 @@ def _loai(track: str, dong: dict) -> str:
     return {"A1": "03 Tiếng thật", "A2": "04 Nhạc"}.get(track, "05 Hiệu ứng")
 
 
+def _anh_mg(goc: Path, muc: str, thieu: list[str]) -> str:
+    """Ảnh của đồ họa: đường dẫn trong kế hoạch tính từ Project/Docs, còn lúc xuất thì kế hoạch nằm ở folder tạm."""
+    tep, thang, giay = muc.partition("#")
+    p = (goc / unquote(tep)).resolve()
+    if not p.is_file():
+        thieu.append(p.name)
+    return quote(p.as_posix(), safe="/:") + thang + giay
+
+
 def _gom(du_an: Path, video: str) -> tuple[list[dict], dict[Path, str], list[str]]:
     """Các dòng kế hoạch với đường dẫn mới, {file nguồn: chỗ nằm trong folder}, tên các file không còn."""
     if not (plan := canh.plan_cua(du_an, video)):
@@ -61,6 +71,7 @@ def _gom(du_an: Path, video: str) -> tuple[list[dict], dict[Path, str], list[str
     for d in dong:  # chữ và lớp hiệu ứng không có file riêng; phụ đề đọc thẳng từ dự án, vì vào timeline nó đã thành hình
         if Path(d["file"]).name == Path(canh.TRONG).name and (d.get("chu") or d.get("fx")):
             d["file"] = d["moi"] = ""
+            d["kieu"] = " ".join("anh:" + ",".join(_anh_mg(goc, a, thieu) for a in k[4:].split(",") if a) if k.startswith("anh:") else k for k in (d.get("kieu") or "").split(" "))
             if (d.get("chu") or "").startswith("@"):
                 d["chu"] = "@" + str((goc / d["chu"][1:]).resolve())
                 if not Path(d["chu"][1:]).is_file():
@@ -206,6 +217,8 @@ def xuat(du_an: Path, video: str, phan_mem: str, dich: str | None = None, ten: s
         if d["co_mau"]:
             _bang_mau(tam, dong, da_nap)
         plan.unlink()
+        for x in (tam / SAN).glob("Anh_*.png"):  # ảnh đã nằm trong clip đồ họa
+            x.unlink()
         shutil.rmtree(tam / "anh", ignore_errors=True)  # ảnh trong suốt vedit.py tự đặt cho chữ và lớp hiệu ứng
         for lan in range(20):  # phần mềm diệt virus có thể đang giữ file vừa chép
             try:

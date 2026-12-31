@@ -100,16 +100,17 @@ class Xuat(unittest.TestCase):
         k.ghi_du_an(self.da)
         cot = COT + ["fx", "chuyen", "chu", "kieu", "hinh"]
         dong = [["V1+A1", "../../Video raw/A/C01.mp4", 0, 1, *[""] * 6], ["V1+A1", "../../Video raw/B/C01.mp4", 1, 2, "", 8, *[""] * 4, "", x["ma"]],
-                ["V2", "", 0, 1, .5, *[""] * 5, "", "", "Chào", "k:tieu_de"], ["V3", "", 0, 2, 0, *[""] * 5, "", "", "@phu-de.srt", "k:pd_gon pd:1"], ["V4", "", 0, 1, .5, *[""] * 5, "am_ban"]]
+                ["V2", "", 0, 1, .5, *[""] * 5, "", "", "Chào", "k:tieu_de"], ["V3", "", 0, 2, 0, *[""] * 5, "", "", "@phu-de.srt", "k:pd_gon pd:1"], ["V4", "", 0, 1, .5, *[""] * 5, "am_ban"],
+                ["V5", "", 0, 1, 0, *[""] * 5, "", "", "Bữa cơm", "dh:hoai_co/khung_anh nhan:ff0000 anh:../../Video%20raw/A/C01.mp4#1"]]  # ảnh của đồ họa tính từ Project/Docs, khi xuất kế hoạch nằm chỗ khác
         with open(docs / "plan_Edit_002.csv", "w", encoding="utf-8-sig", newline="") as f:
             csv.writer(f).writerows([cot, *dong])
         (self.t / "chỗ khác").mkdir()
         d = self.chay(dich=str(self.t / "chỗ khác"))
         x = ET.parse(d / "Mở file này.xml")
         ten = [[Path(unquote(u.text)).stem.split("_")[0] for u in t.iter("pathurl")] for t in x.findall(".//sequence/media/video/track")]
-        self.assertEqual([len(t.findall("clipitem")) for t in x.findall(".//sequence/media/video/track")][:4], [3, 1, 1, 1], ten)
+        self.assertEqual([len(t.findall("clipitem")) for t in x.findall(".//sequence/media/video/track")][:5], [3, 1, 1, 1, 1], ten)
         tep = self.ds(d)
-        self.assertFalse([t for t in tep if "trong.png" in t or t.endswith((".srt", ".json"))], tep)
+        self.assertFalse([t for t in tep if t.endswith((".png", ".srt", ".json"))], tep)
         self.assertTrue(all(Path(unquote(u.text[len("file://localhost/"):])).is_file() for u in x.iter("pathurl")))
 
     def test_xuat_lai_khong_ghi_de(self):
