@@ -9,7 +9,7 @@ from .tep import doc_json, ghi_json
 
 KHUNG = ("five_hour", "seven_day")
 # Đo thật 31/12/2026: phim giả 11 clip, gói Pro. Phần trăm của khung 5 giờ, rồi tiền theo giá API.
-DO_SAN = {"claude|pro|chat_luong|G0+G1": [11, 2.7, 1.74], "claude|pro|chat_luong|G2+G3": [11, 5.3, 3.51]}
+DO_SAN = {"claude|pro|chat_luong|G1": [11, 2.7, 1.74], "claude|pro|chat_luong|G2+G3": [11, 5.3, 3.51]}
 
 
 def khoa(ai: str, goi: str, che_do: str, cac: list[str]) -> str:

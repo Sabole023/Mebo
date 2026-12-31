@@ -125,6 +125,7 @@ class Vong(unittest.TestCase):
         with mock.patch.object(self.dp._sh, "doan", side_effect=lambda k, c: (k, c)):
             t = trangthai.doc(self.da)
             self.assertEqual(self.dp.uoc(self.da, t)["cac"], ["G0"])
+            self.assertEqual(self.dp.uoc(self.da, {**t, "trang_thai": "nhap"})["cac"], ["G1"])
             t = self.chay()
             u = self.dp.uoc(self.da, t)
             self.assertEqual((u["cac"], u["so"][1]), (["G1"], 1))

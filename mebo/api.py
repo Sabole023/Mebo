@@ -10,7 +10,7 @@ import webbrowser
 from pathlib import Path
 from urllib.parse import urlsplit
 
-from . import bandung, bia, bo_may, bo_sung, brief, caidat, canh, canhphim, capnhat, dieuphoi, ghichu, hocfx, kho, kichban, locgiong, luu, mau, nhac, phanloai, phong, phude, song, source, tai_lieu, thungrac, token_dem, trangthai, xem, xuat, xemnhe
+from . import bandung, bia, bo_may, bo_sung, brief, caidat, canh, canhphim, capnhat, dieuphoi, ghichu, hocfx, kho, kichban, locgiong, luu, mau, may, nhac, phanloai, phong, phude, song, source, tai_lieu, thungrac, token_dem, trangthai, xem, xuat, xemnhe
 from .tep import doc_json, ghi_json
 
 HAM = {"cau_hinh", "danh_sach", "do_xoa", "xoa_du_an", "lay_lai_du_an", "xoa_han_du_an", "chon_lai_source", "dat_ma", "du_an", "kiem_brief", "dem_source", "tao", "chay", "tam_dung", "tra_loi", "hoi",
@@ -19,7 +19,7 @@ HAM = {"cau_hinh", "danh_sach", "do_xoa", "xoa_du_an", "lay_lai_du_an", "xoa_han
        "chon_file", "chon_folder", "kiem_tra_may", "dang_xuat_ai", "tim_ai", "chi_cho_ai", "ban_moi", "cap_nhat", "tin_ban", "da_xem_ban", "mo_lai", "mo_link", "luu", "cac_moc", "ve_moc", "do_chep", "chep", "huy_chep", "do_xuat", "xuat", "mo_xuat", "luu_cai_dat", "dat_ai", "dang_nhap_ai", "kiem_ai", "dat_bo_cuc", "dat_xem_kho", "chon", "xem_clip", "anh_lon", "song_kho", "tien_do", "mau_canh", "song", "cho_doi", "toan_man_hinh", "dong_app"}
 HAM |= {"nhap", "luu_nhap", "tao_nhap", "sua_ho_so", "xem_kich_ban", "doc_nhanh", "huy_doc_nhanh", "xac_nhan", "cac_font", "huy_tin", "sua_tin", "xep_canh", "luu_phu_de",
         "mo_dung", "luu_dung", "bo_dung", "ban_nhe", "song_dung", "khung_net", "tep_kho", "them_anh", "dung_hinh", "phong_chu", "kho_chung", "hieu_ung_rieng", "hoc_hieu_ung", "dung_hoc", "nhan_hieu_ung", "bo_hieu_ung", "lay_kho", "them_kho", "bo_kho", "nghe_phu_de", "doc_srt", "ghi_srt", "xong_dung", "dat_phim", "dat_muc_xem",
-        "bo_sung", "tai_bo_sung", "huy_bo_sung", "go_bo_sung"}
+        "do_may", "nhan_thiet_lap", "bo_thiet_lap", "bo_sung", "tai_bo_sung", "huy_bo_sung", "go_bo_sung"}
 GOC = Path(__file__).resolve().parent.parent
 CHU = (".md", ".csv", ".txt")
 
@@ -51,6 +51,7 @@ class Api:
         if Path(self.cd["goc"]).is_dir():
             trangthai.khoi_phuc(self.cd["goc"], self.cd["ngoai"])
         self._lan_don = 0.0
+        self._may = None  # kết quả dò máy, giữ tới khi người dùng bấm dò lại
         self._nen(dau=True)
 
     def _nen(self, dau: bool = False) -> None:
@@ -106,6 +107,9 @@ class Api:
         self.dn = kichban.DocNhanh(self.dp, self._doi, self._tao_lenh, self.bs.whisper)
         self._font = {}
         self.dp.xem_han()
+        if (hoi := getattr(self.dp.bm, "hoi_goi", None)) and not self.dp._gia:  # biết gói thì mới báo trước đúng số
+            cd = self.cd
+            threading.Thread(target=lambda: hoi(cd) and self._doi(), daemon=True).start()
 
     # --- Cổng gọi ---
     def goi(self, ham: str, ts: dict) -> dict:
@@ -231,7 +235,7 @@ class Api:
                 "video": video,
                 "timeline": liet(["Project/PR/*", "Project/DR/*"], (".xml", ".otio", ".prproj")),
                 "ghi_chu": ghichu.tat_ca(da), "loc_giong": locgiong.doc(da), "hoi_dap": self.dp.hoi_dap(da), "soat": t["soat"] if (t["soat"] or {}).get("buoc") == "xong" else None,
-                "nhat_ky": list(self.dp.nhat_ky.get(ten, []))}
+                "uoc": self.dp.uoc(da, t), "nhat_ky": list(self.dp.nhat_ky.get(ten, []))}
 
     def song(self, ten: str, video: str = "") -> dict:
         da = self._du_an(ten)
@@ -774,6 +778,39 @@ class Api:
         if not x and not self.dp.han_muc:
             self.dp.xem_han()
         return {"san": not x, "viec": x["viec"] if x else "", "link": x.get("link", "") if x else "", "lenh": x.get("lenh", "") if x else ""}
+
+    def do_may(self, goi: str = "", moi: bool = False) -> dict:
+        """Dò máy và đề xuất. Chỉ trả lời, không đổi thiết lập nào."""
+        if moi or not self._may:
+            self._may = may.do(self.cd)
+        ai, bm = bo_may.ma(self.cd), bo_may.chon(self.cd)
+        if ai == "claude":
+            goi = "" if self.dp._gia else bm.hoi_goi(self.cd)
+        elif goi not in caidat.GOI_GEMINI:
+            raise LoiApi("Gói này không có trong danh sách")
+        x = may.de_xuat(self._may, ai, goi, self.cd["goc"])
+        if x["goc"] != self.cd["goc"] and Path(self.cd["goc"]).is_dir() and trangthai.danh_sach(Path(self.cd["goc"]), self.cd["ngoai"]):
+            x["goc"] = self.cd["goc"]  # đổi folder thì dự án đang có biến khỏi danh sách
+        return {"may": self._may, "goi": goi, "de_xuat": x, "nen_co": may.NEN_CO, "o": next((o for o in self._may["o"] if o["o"][:2].lower() == x["goc"][:2].lower()), None)}
+
+    def nhan_thiet_lap(self, v: dict):
+        self._ranh()
+        if v.get("che_do") not in caidat.CHE_DO or v.get("muc_xem") not in caidat.MUC_XEM or v.get("goi_gemini", "") not in caidat.GOI_GEMINI:
+            raise LoiApi("Thiết lập không hợp lệ")
+        goc = Path(str(v.get("goc") or self.cd["goc"]))
+        try:
+            goc.mkdir(parents=True, exist_ok=True)
+        except OSError as e:
+            raise LoiApi(f"Không tạo được folder {goc}: {e.strerror}") from None
+        moi = {**self.cd, "che_do": v["che_do"], "ban_cuoi": "nhanh", "muc_xem": v["muc_xem"], "goi_gemini": v.get("goi_gemini", ""), "goc": goc.as_posix(), "da_thiet_lap": True}
+        caidat.ghi(self._f, moi)
+        self.cd = moi
+        self._noi_dp()
+        self._doi()
+
+    def bo_thiet_lap(self):
+        self.cd["da_thiet_lap"] = True
+        caidat.ghi(self._f, self.cd)
 
     def tim_ai(self) -> dict:
         return bo_may.chon(self.cd).tim(self.cd)

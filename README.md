@@ -60,7 +60,7 @@ Khi mở và mỗi 3 giờ, Mebo hỏi GitHub xem có bản phát hành mới kh
 
 | Chế độ | Chi phí | Thời gian |
 |---|---|---|
-| **Tiết kiệm token** (mặc định) | khoảng 1,2 USD | 4 phút |
+| **Cân bằng** (mặc định) | khoảng 1,2 USD | 4 phút |
 | Chất lượng cao nhất | khoảng 2,4 USD | 5 phút |
 
 Mỗi chế độ mới đo một, hai lượt nên con số chỉ để ước lượng. Bước dựng và màu tốn hơn và chưa đo. Ở hai bước đó, Chất lượng cao nhất còn thêm một AI khác soát phim rồi sửa một vòng, nên lâu hơn và tốn hơn. Antigravity tính theo hạn mức tuần, không theo USD; Google không công bố con số. Xem phần còn lại bằng lệnh `agy usage --json`. Đo với gói AI Pro dùng thử, sáu clip giả tổng cộng 48 giây: đọc nhanh tốn 1,7% hạn mức tuần, phân loại 9,4%, phân tích 7,5%, mỗi lần chat khoảng 2%, bước dựng hơn 10% khi còn chưa xong. Vậy với gói miễn phí hoặc dùng thử, một dự án thật có thể phải chia qua nhiều tuần. AI Pro trả tiền có hạn mức cao hơn, chúng tôi chưa đo.

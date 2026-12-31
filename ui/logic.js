@@ -45,13 +45,19 @@ function xepKho(ds, xep, nguoc, canh = []) {
     return dau * (a[xep] < b[xep] ? -1 : a[xep] > b[xep] ? 1 : 0) || ten(a, b);
   });
 }
+// Khung đã tới giờ nạp lại thì con số cũ không còn đúng. Claude ghi giây, Google ghi ngày giờ
+const lucNap = x => typeof x?.resetsAt === "number" ? x.resetsAt * 1000 : Date.parse(x?.resets_at ?? "");
+const conHieuLuc = han => Object.fromEntries(Object.entries(han || {}).filter(([, x]) => !(lucNap(x) <= Date.now())));
 // Hạn mức hiện ở góc: khung 5 giờ nếu có, không thì khung tuần.
 function conHan(han) {
+  han = conHieuLuc(han);
   const [k, x] = han?.five_hour ? ["trong 5 giờ này", han.five_hour] : ["tuần này", han?.seven_day];
   return x ? { con: Math.max(0, Math.round(100 - x.utilization * 100)), khung: k } : null;
 }
 // Gemini còn ít mà việc sắp làm có dựng hoặc màu thì trả số phần trăm còn lại, để hỏi trước. Không cần hỏi thì null.
 function nenHoiHan(han, boMay, ham, ts, D) {
+  han = conHieuLuc(han); const u = uocCho(ham, ts, D), x = u?.so?.cao && han[u.so.khung];
+  if (x) { const con = Math.max(0, Math.round(100 - x.utilization * 100)); return con < u.so.cao ? con : null; }
   if (boMay !== "antigravity" || !D?.giai_doan) return null;
   const G = +D.giai_doan[1], tu = ham === "tra_loi" && ts.duyet ? G + 1 : G;
   if (!["chay", "tra_loi", "dung_nhac", "chon_phuong_an", "khong_nhac", "gui_ghi_chu", "lam_lai_nhac"].includes(ham) || tu > 5) return null;
@@ -59,6 +65,15 @@ function nenHoiHan(han, boMay, ham, ts, D) {
   if (!(tu <= 4 && den >= 3) && !["gui_ghi_chu", "lam_lai_nhac"].includes(ham)) return null;
   const con = Math.min(...Object.values(han || {}).map(x => 100 - x.utilization * 100));
   return con < 15 ? Math.max(0, Math.round(con)) : null;
+}
+// Số đo của đúng việc sắp bấm; việc khác (sửa ghi chú, hỏi thêm) thì mỗi lần một khác nên không đoán
+const uocCho = (ham, ts, D) => ["chay", "xac_nhan", "dung_nhac", "chon_phuong_an"].includes(ham) || ham === "tra_loi" && ts?.duyet ? D?.uoc : null;
+const soVn = n => n.toLocaleString("vi-VN"), khoangSo = (a, b) => a === b ? soVn(a) : `${soVn(a)} đến ${soVn(b)}`;
+function chuUoc(u, han) {
+  if (!u) return null; const s = u.so, x = s?.cao && conHieuLuc(han)[s.khung];
+  if (u.goi === "api") return s?.usd_cao ? { chu: `Bước sau tốn khoảng ${khoangSo(s.usd_thap, s.usd_cao)} USD`, san: s.do_san } : { chu: "Chưa có số đo cho bước sau", trong: true };
+  if (!s?.cao) return { chu: "Chưa có số đo cho bước sau", trong: true };
+  return { chu: `Bước sau tốn khoảng ${khoangSo(s.thap, s.cao)}% hạn mức ${s.khung === "five_hour" ? "5 giờ" : "tuần"}` + (x ? `, bạn còn ${Math.max(0, Math.round(100 - x.utilization * 100))}%` : ""), san: s.do_san };
 }
 // Đề xuất của AI cho bảng Chuẩn bị. Mục người dùng đã tự chọn khác thì vẫn hiện nhưng không tích sẵn
 function deXuat(kq, font, b) {
@@ -95,4 +110,4 @@ function docTc(chu) { // "83.5", "1:23,5" hay "00:01:23.500" đều được; sa
 // Khoảng cách hai vạch thước sao cho nhãn không chen nhau.
 const buocThuoc = (dai, rong, nhan = 84) => [.1, .2, .5, 1, 2, 5, 10, 15, 30, 60, 120, 300, 600, 900, 1800, 3600].find(b => b / dai * rong >= nhan) || 7200;
 const doanTai = (v1, t) => v1.findIndex(c => t >= c.dau - .01 && t < c.dau + c.dai - .01);
-if (typeof module !== "undefined") module.exports = { tomSoat, buocThuoc, chuPhut, coHai, conHan, conHoi, chonHet, deXuat, doanTai, docTc, doiHai, doiKieu, gocKieu, laKichBan, locKho, nenHoiHan, nutChinh, tcMs, tenTrack, xepFile, xepKho };
+if (typeof module !== "undefined") module.exports = { chuUoc, tomSoat, buocThuoc, chuPhut, coHai, conHan, conHoi, chonHet, deXuat, doanTai, docTc, doiHai, doiKieu, gocKieu, laKichBan, locKho, nenHoiHan, nutChinh, tcMs, tenTrack, xepFile, xepKho };

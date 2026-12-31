@@ -125,6 +125,25 @@ class Logic(unittest.TestCase):
         self.assertIsNone(hoi("chay", {}, {"giai_doan": "G3"}, han={"seven_day": {"utilization": 0.5}}))
         self.assertIsNone(hoi("chay", {}, {"giai_doan": "G3"}, han={}))
 
+    def test_hoi_theo_so_do_that(self):
+        import time
+        nap = time.time() + 3600
+        han = lambda p, n=nap: {"five_hour": {"utilization": p, "resetsAt": n}, "seven_day": {"utilization": .5}}
+        so = {"thap": 8, "cao": 15, "khung": "five_hour", "usd_thap": 1.2, "usd_cao": 2, "do_san": False}
+        D = {"giai_doan": "G2", "muc_duyet": 3, "uoc": {"goi": "pro", "so": so}}
+        hoi = lambda p, ham="tra_loi", ts=None, d=D, **k: self.js("nenHoiHan", han(p, **k), "claude", ham, {"duyet": True} if ts is None else ts, d)
+        self.assertEqual((hoi(.9), hoi(.5)), (10, None))
+        self.assertIsNone(hoi(.99, ts={"duyet": False}))  # sửa theo lời nhắn thì không biết tốn bao nhiêu
+        self.assertIsNone(hoi(.99, ham="gui_ghi_chu"))
+        self.assertIsNone(hoi(.99, n=time.time() - 5))  # hạn mức đã nạp lại, số cũ không được dùng để dọa
+        self.assertIsNone(hoi(.99, d={**D, "uoc": {"goi": "pro", "so": None}}))
+        chu = lambda goi="pro", s=so, p=.78: self.js("chuUoc", {"goi": goi, "so": s}, han(p))
+        self.assertEqual(chu()["chu"], "Bước sau tốn khoảng 8 đến 15% hạn mức 5 giờ, bạn còn 22%")
+        self.assertEqual(chu("api")["chu"], "Bước sau tốn khoảng 1,2 đến 2 USD")
+        self.assertEqual([chu(s=x)["chu"] for x in (None, {**so, "cao": None})], ["Chưa có số đo cho bước sau"] * 2)
+        self.assertIsNone(self.js("chuUoc", None, han(.1)))
+        self.assertIsNone(self.js("conHan", {"five_hour": {"utilization": .9, "resetsAt": time.time() - 5}}))
+
     def test_ten_track(self):
         c = lambda dai, file="x.mov": {"dai": dai, "file": file}
         ten = lambda lop: {x["ma"]: x["ten"] for x in self.js("tenTrack", lop)}

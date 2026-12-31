@@ -14,6 +14,7 @@ import urllib.request
 import zipfile
 from pathlib import Path
 
+from . import may
 from .tep import doc_json, ghi_json
 
 GOC = Path(__file__).resolve().parent.parent
@@ -100,7 +101,7 @@ class BoSung:
 
         def mb(ten, kieu):
             return round(sum(f["co"] for f in self._ds(ten, kieu)) / 1e6)
-        return {"nvidia": co_nvidia(), "dang": self.dang,
+        return {"nvidia": co_nvidia(), "yeu": may.la_yeu(), "dang": self.dang,
                 "auto_editor": {"co": bool(ae), "go_duoc": bool(self._cua_mebo("auto_editor")), "mb": {"chuan": mb("auto_editor", "chuan")}, "loi": self.loi.get("auto_editor", "")},
                 "whisper": {"co": bool(w), "ten": w and w["ten"], "card": bool(w) and w["thiet_bi"] == "cuda", "go_duoc": bool(self._cua_mebo("whisper")),
                             "mb": {k: mb("whisper", k) for k in KIEU["whisper"]}, "loi": self.loi.get("whisper", "")}}

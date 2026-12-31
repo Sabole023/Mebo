@@ -81,7 +81,7 @@ function veQuyet(g) {
       phimCa && D.bo_ma_dung.length > 0 && h("p", { class: "loi" }, `Bản này còn ${D.bo_ma_dung.length} clip bạn đã bỏ`, hoi(D.bo_ma_dung.join(", ") + ". Bấm Cần sửa để AI thay clip khác.", "Clip nào")),
       phimCa && D.mat_chinh.length > 0 && h("p", { class: "loi" }, `Bản này đổi ${D.mat_chinh.length} đoạn bạn đã tự chỉnh`, hoi(D.mat_chinh.join(", ") + ". Bấm Cần sửa để AI giữ lại như bạn đã chỉnh.", "Đoạn nào")),
       phimCa && D.lech_canh.length > 0 && h("p", { class: "loi" }, "Bản này lệch danh sách cảnh", hoi(D.lech_canh.join(". ") + ". Bấm Cần sửa nếu bạn muốn AI dựng lại cho đúng.", "Lệch chỗ nào")),
-      D.thong_bao && h("p", { class: "loi" }, D.thong_bao), chan && h("p", { class: "mo" }, `${CH.ai} đang trả lời bạn...`),
+      D.thong_bao && h("p", { class: "loi" }, D.thong_bao), D.trang_thai === "cho_duyet" && dongUoc(), chan && h("p", { class: "mo" }, `${CH.ai} đang trả lời bạn...`),
       !xong && hetClip() && h("p", { class: "loi" }, "Chọn ít nhất một video để dựng"),
       canDi() && b?.loi && h("p", { class: "loi" }, b.loi),
       canDi() && b?.ngoai?.length > 0 && h("p", { class: "loi" }, "Có file ngoài source đã khai", hoi(b.ngoai.map(tenFile).join(", ") + ". Hãy bấm Cần sửa và nhờ AI sửa.", "File nào")),
@@ -89,6 +89,9 @@ function veQuyet(g) {
       !xong && k.thieu_file.length > 0 && h("p", { class: "mo" }, `AI nhắc tới ${k.thieu_file.length} file không có thật`, hoi(k.thieu_file.join(", "), "File nào"))),
     h("div", { class: "nut" }, cau.length > 0 && !con.length && h("button", { type: "button", onclick: moCauHoi }, "Đổi câu trả lời"), lam(q.do, "chinh"), lam(q.xam, ""),
       ds.length > 0 && !xong && !con.length && h("button", { type: "button", onclick: moSua }, "Xem ghi chú")));
+}
+function dongUoc() { // bước sau tốn bao nhiêu, theo các lần chạy trước trên máy này
+  const u = chuUoc(D?.uoc, hanMuc); return u && h("p", { class: "mo uoc" }, u.chu, hoi(u.trong ? "Mebo ghi lại sau mỗi lần chạy. Làm xong một phim cỡ này thì lần sau có số." : u.san ? "Ước chừng theo phim thử 11 clip của Mebo. Làm vài phim thì số này theo đúng máy bạn." : "Theo các lần chạy trước trên máy này, với số clip gần giống.", "Tốn bao nhiêu"));
 }
 // Những chỗ AI khác thấy khi soát; bấm vào thì phim nhảy tới đúng giây
 const TT_SOAT = { da_sua: "Đã sửa", giu: "Giữ nguyên", chua_sua: "Chưa sửa", nen_xem: "Nên xem" };

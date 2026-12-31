@@ -64,6 +64,7 @@ def kho_hop_le(d) -> dict | None:
 
 CHE_DO = ("nhe", "tiet_kiem", "chat_luong")
 GOI_GEMINI = ("", "mien_phi", "pro", "ultra")
+SAP_DAY = 20  # GB
 MUC_XEM = ("tu_dong", "nhe", "vua", "net")
 
 
@@ -168,4 +169,13 @@ def kiem_tra(d: dict) -> list[dict]:
         folder("Quy trình dựng", d["skill"], "SKILL.md"),
         folder("Thư viện", d["thu_vien"], "licenses.csv"),
         folder("Ổ gốc dự án", d["goc"], "."),
+        *_cho_trong(d["goc"]),
     ]
+
+
+def _cho_trong(goc: str) -> list[dict]:
+    try:
+        con = shutil.disk_usage(goc).free // 10**9
+    except OSError:  # không thấy folder thì dòng trên đã báo
+        return []
+    return [{"ten": "Chỗ trống cho dự án", "dat": con >= SAP_DAY, "chi_tiet": f"Còn {con} GB" + ("" if con >= SAP_DAY else ". Dọn bớt, hoặc đổi Folder dự án sang ổ khác")}]

@@ -7,7 +7,6 @@ import subprocess
 from pathlib import Path
 
 NEN_CO = 100  # GB trống nên có: source, bản xem nhẹ và các bản xuất
-SAP_DAY = 20
 
 
 class _Ram(ctypes.Structure):

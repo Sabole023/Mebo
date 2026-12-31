@@ -301,6 +301,8 @@ class DieuPhoi:
     def uoc(self, du_an: Path, t: dict) -> dict | None:
         """Việc sắp làm từng tốn bao nhiêu: đang chờ duyệt thì tính bước sau, còn lại tính bước đang dở. None: không có bước nào nữa."""
         t = dict(t)
+        if t["trang_thai"] == "nhap":  # xác nhận xong là vào thẳng Phân loại
+            t.update(giai_doan="G1", muc_duyet=self.brief(du_an).get("muc_duyet") or 6)
         if t["trang_thai"] == "cho_duyet" and t["nhac"] not in ("goi_y", "nghe"):
             if t["giai_doan"] == "G5":
                 return None

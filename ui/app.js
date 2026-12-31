@@ -38,7 +38,7 @@ async function goiThang(ham, ts = {}) {
 async function goi(ham, ts) {
   await KHO.hang; // lựa chọn vừa bấm phải tới nơi trước
   const con = nenHoiHan(hanMuc, CH?.cd.bo_may, ham, ts || {}, D);
-  if (con !== null && !(await hop(`Gemini chỉ còn ${con}%`, h("p", {}, `Bước này tốn nhiều hạn mức nên có thể dừng giữa chừng. Phần đã làm vẫn được giữ${gioNap(hanMuc).replace(", ", ". Hạn mức ")}.`), ["Để sau", null], ["Chạy luôn", "chay", "chinh"]))) return undefined;
+  if (con !== null && !(await hop(`${TEN_AI[CH.cd.bo_may][1]} chỉ còn ${con}%`, h("p", {}, `${uocCho(ham, ts || {}, D)?.so ? chuUoc({ ...D.uoc, goi: "" }, {}).chu.replace("Bước sau", "Bước này") + "," : "Bước này tốn nhiều hạn mức"} nên có thể dừng giữa chừng. Phần đã làm vẫn được giữ${gioNap(hanMuc).replace(", ", ". Hạn mức ")}.`), ["Để sau", null], ["Chạy luôn", "chay", "chinh"]))) return undefined;
   try { return (await goiThang(ham, ts)) ?? null; } catch (e) { bao(e.message, true); return undefined; }
 }
 // Nút chạy việc lâu: khóa trong lúc chờ để không bấm hai lần.
@@ -132,12 +132,12 @@ function veTren() {
   neuDoi("luu", [da && D.ten, ban], () => thay($("#luu"), da && [h("button", { type: "button", class: "co-hinh", id: "nut-luu", disabled: ban, title: ban ? "Chờ việc đang chạy xong" : "Lưu mốc, lưu vào nơi khác, lưu bản copy", onclick: chonLuu }, hinh(VE.luu), h("span", {}, "Lưu")),
     h("button", { type: "button", class: "co-hinh", title: "Mở folder dự án", "aria-label": "Mở folder", onclick: () => goi("hien_file", { ten: D.ten }) }, hinh(VE.folder), h("span", {}, "Mở folder"))]), giu);
   const v = conHan(hanMuc), t = hanMuc?.five_hour && conHan({ seven_day: hanMuc.seven_day });
-  const giaiThich = [v && `Hạn mức AI còn lại ${v.khung}${t ? `. Tuần này còn ${t.con}%` : ""}${CH.cd.bo_may === "antigravity" ? gioNap(hanMuc) : ""}.`, da && chuToken(D.token)].filter(Boolean).join("\n");
+  const giaiThich = [v && `Hạn mức AI còn lại ${v.khung}${t ? `. Tuần này còn ${t.con}%` : ""}${gioNap(hanMuc)}.`, da && chuToken(D.token)].filter(Boolean).join("\n");
   thay($("#han-muc"), v ? `AI còn ${v.con}%` : giaiThich && "Token", giaiThich && hoi(giaiThich, "Hạn mức và token"));
 }
 // Giờ nạp lại của khung đang cạn nhất, theo giờ trên máy này.
 function gioNap(han) {
-  const x = Object.values(han || {}).sort((a, b) => b.utilization - a.utilization)[0], n = new Date(x?.resets_at || NaN);
+  const x = Object.values(conHieuLuc(han)).sort((a, b) => b.utilization - a.utilization)[0], n = new Date(lucNap(x));
   return isNaN(n) ? "" : `, nạp lại lúc ${n.getHours()}:${String(n.getMinutes()).padStart(2, "0")} ngày ${n.getDate()}/${n.getMonth() + 1}`;
 }
 function chuToken(t) {
@@ -369,8 +369,8 @@ async function veDoc() {
 // ---------- Cài đặt ----------
 const CHON_AI = [
   ["bo_may", "AI", [["claude", "Claude Code"], ["antigravity", "Gemini, thử nghiệm"]], "Ảnh trích từ source được gửi tới hãng AI bạn chọn. Với Gemini, Google có thể dùng nội dung đó để cải thiện sản phẩm, trừ khi bạn tắt chia sẻ dữ liệu trong Antigravity. Với Gemini API key loại miễn phí, có thể có người đọc: đừng dùng với hình người thật. Trong lúc làm việc, AI được chạy python, ffmpeg và ffprobe trên máy này."],
-  ["ban_cuoi", "Bản cuối", [["nhanh", "Nhanh"], ["ky", "Kỹ nhất"]], "Nhanh: card NVIDIA nén, không có card thì tự dùng CPU. Kỹ nhất: luôn dùng CPU, lâu hơn, cảnh chuyển động nhanh nhỉnh hơn một chút. Bản xem thử luôn làm nhanh."],
-  ["che_do", "Chế độ", [["tiet_kiem", "Tiết kiệm token"], ["chat_luong", "Chất lượng cao nhất"]], "Tiết kiệm: model nhẹ cho các bước nhẹ, model mạnh cho dựng và màu. Dùng Gemini thì Mebo đọc kịch bản rồi chọn sẵn phần kho tàng hợp phim. Chất lượng cao nhất: AI nghĩ kỹ hơn, có AI khác soát phim rồi sửa một vòng. Lâu hơn và tốn hạn mức hơn."],
+  ["ban_cuoi", "Bản cuối", [["nhanh", "Nhanh"], ["ky", "Kỹ nhất"]], "Nhanh: card NVIDIA, Intel hoặc AMD nén, không có card thì tự dùng CPU. Kỹ nhất: luôn dùng CPU, lâu hơn, cảnh chuyển động nhanh nhỉnh hơn một chút. Bản xem thử luôn làm nhanh."],
+  ["che_do", "Mức AI", [["nhe", "Nhẹ"], ["tiet_kiem", "Cân bằng"], ["chat_luong", "Chất lượng cao nhất"]], "Nhẹ: tốn ít hạn mức nhất, hợp gói miễn phí và gói cơ bản; chọn cảnh và kể chuyện kém hơn. Cân bằng: model nhẹ cho các bước nhẹ, model mạnh cho dựng và màu. Dùng Gemini thì Mebo đọc kịch bản rồi chọn sẵn phần kho tàng hợp phim. Chất lượng cao nhất: AI nghĩ kỹ hơn, có AI khác soát phim rồi sửa một vòng. Lâu hơn và tốn hạn mức hơn."],
 ];
 const DUONG = [["thu_vien", "Thư viện", true, "Folder nhạc, font, SFX dùng chung."], ["skill", "Quy trình dựng", true], ["claude", "Claude Code", false, "Để trống thì tự tìm."], ["agy", "Antigravity CLI", false, "Để trống thì tự tìm."],
   ["agy_nhe", "Gemini bước nhẹ", false, "Tên model Gemini. Để trống thì Mebo chọn Helium mức vừa."], ["agy_nang", "Gemini bước nặng", false, "Tên model Gemini cho dựng và màu. Để trống thì Mebo chọn Helium mức cao."], ["ffmpeg", "FFmpeg"], ["python", "Python"]];
@@ -461,7 +461,7 @@ async function trangCaiDat() {
     return h("div", { class: "o" }, h("div", { class: "nhan" }, h("label", { for: "cd-" + k }, n), ghi && hoi(ghi, n)), h("div", { class: "co-nut" }, o[k], folder && nut("Chọn", async () => { const r = await goi("chon_folder"); if (r?.length) o[k].value = r[0]; }))); };
   const mau = (v, chu, phu, ...khoi) => h("button", { type: "button", class: "mau " + v, "aria-pressed": String(CH.cd.bo_cuc === v), onclick: async e => { const n = e.currentTarget; if (await goi("dat_bo_cuc", { v }) === undefined) return;
     CH.cd.bo_cuc = v; for (const x of document.querySelectorAll(".mau")) x.setAttribute("aria-pressed", String(x === n)); } }, h("div", { class: "mau-hinh", "aria-hidden": "true" }, khoi.map(k => h("i", { class: k }))), h("b", {}, chu), h("small", {}, phu));
-  thay($("#chinh"), h("div", { class: "giua" }, h("div", { class: "form" }, dauTrang("Cài đặt", ve), kq,
+  thay($("#chinh"), h("div", { class: "giua" }, h("div", { class: "form" }, dauTrang("Cài đặt", ve), h("div", { class: "bs-hang" }, kq, nut("Dò lại máy", trangThietLap)),
     h("div", { class: "o" }, h("div", { class: "nhan" }, "Bố cục", hoi("Cách bày màn xem phim ở Dựng phim, Chỉnh màu và Xuất file. Đổi lúc nào cũng được.", "Bố cục")), h("div", { class: "hai-mau" }, mau("rap_phim", "Rạp phim", "Phim lớn ở giữa", "t", "p", "q", "d"), mau("ban_dung", "Bàn dựng", "Luôn thấy các layer", "p", "t", "q", "l", "l", "l"))),
     CHON_AI.map(([k, n, ds, ghi]) => { o[k] = h("select", { id: "cd-" + k }, ds.map(([v, c]) => h("option", { value: v }, c))); o[k].value = CH.cd[k];
       if (k === "bo_may") o[k].onchange = async () => { cho = 0; lan++; thay_ = null; const moi = o[k].value; if (await goi("dat_ai", { v: moi }) === undefined) { o[k].value = CH.cd[k]; return kiem(); } CH = await goi("cau_hinh"); thay(kq, h("p", { class: "mo" }, "Đang kiểm tra máy...")); o_tk.hidden = true; kiem(); };
@@ -523,8 +523,10 @@ async function nghe() {
   if (!CH) return;
   $("#hieu").onclick = trangDau; $("#nut-du-an").onclick = moChuyen; $("#nut-cai-dat").onclick = trangCaiDat;
   await trangDau(); nghe();
+  const moiCai = !CH.cd.da_thiet_lap && (await goiThang("danh_sach").catch(() => [0])).length === 0; if (moiCai) trangThietLap(); // có dự án rồi, hoặc không đọc được ổ, thì không hỏi
   const t = await goiThang("tin_ban").catch(() => null);
-  if (t) {
+  if (t && moiCai) goiThang("da_xem_ban").catch(() => {}); // máy vừa cài thì chưa có bản cũ để so
+  else if (t) {
     await hop(`Mebo ${t.phien}`, h("div", { class: "moi" }, h("p", { class: "mo" }, t.tu ? `Đã cập nhật từ bản ${t.tu}` : "Có gì mới"), h("ul", {}, t.moi.map(x => h("li", {}, x)))), ["Bắt đầu dùng", null, "chinh"]);
     goiThang("da_xem_ban").catch(() => {});
   }

@@ -253,7 +253,7 @@ function veKbPhai() {
   thay(e, h("div", { class: "kb-cuon" }, h("h2", {}, "Video này là"), h("div", { class: "kb-the" }, the), h("h2", {}, "Chuẩn bị"), coDeXuat() && nut("AI đề xuất phần chuẩn bị", moDeXuat, "kb-nut-dx"), h("div", { class: "kb-luoi-o" }, cb)),
     h("div", { class: "nut" }, soan ? [
       con > 0 && h("p", { class: "mo" }, thieuGi.length === con ? `Còn thiếu ${thieuGi.join(" và ")}` : `Còn ${con} mục` + (thieuGi.length ? `, có cả ${thieuGi.join(" và ")}` : " viền đỏ")),
-      dien.length > 0 && nut("Để AI chọn phần còn lại", () => datHS(Object.fromEntries(dien.map(k => [k, k === "ty_le" ? khung(b.noi_dang) || AI : TU_DIEN[k]])))),
+      dongUoc(), dien.length > 0 && nut("Để AI chọn phần còn lại", () => datHS(Object.fromEntries(dien.map(k => [k, k === "ty_le" ? khung(b.noi_dang) || AI : TU_DIEN[k]])))),
       Object.assign(nut("Xác nhận", xacNhanKb, "lon" + (san ? " chinh" : "")), { disabled: !san })]
       : [h("p", { class: "mo" }, s ? "Phần bạn sửa được gửi cho AI ở lượt kế tiếp." : "Phim đã dựng nên ở đây chỉ để xem."), h("button", { type: "button", class: "chinh lon", onclick: () => { xem.buoc = null; khoa = {}; veDuAn(); } }, "Về việc hiện tại")]));
   $(".kb-cuon", e).scrollTop = cuon; if (o) $(`[data-o="${o}"]`, e)?.focus({ preventScroll: true });
@@ -339,7 +339,7 @@ async function moiTai(ten) {
   const w = ten === "whisper", mb = d[ten].mb;
   const v = await hop(`Tải ${TEN_BS[ten]}?`, h("div", { class: "luu-moc" }, h("p", {}, w ? "Nghe lời nói và chép thành chữ, chạy ngay trên máy này. Âm thanh không gửi đi đâu." : "Tìm chỗ lặng chính xác hơn. Không tải thì Mebo dùng FFmpeg, kém tinh hơn một chút."),
     h("p", { class: "mo" }, w ? "Từ PyPI và Hugging Face, miễn phí. Tải một lần, gỡ được trong Cài đặt." : "Từ GitHub, miễn phí. Gỡ được trong Cài đặt.")),
-  ["Để sau", null], w && !d.nvidia && [`Bản nhẹ ${coMb(mb.nhe)}, dễ sai hơn`, "nhe"], [`Tải ${coMb(w ? mb[d.nvidia ? "nvidia" : "cpu"] : mb.chuan)}`, w ? (d.nvidia ? "nvidia" : "cpu") : "chuan", "chinh"]);
+  ["Để sau", null], w && !d.nvidia && [`Bản nhẹ ${coMb(mb.nhe)}, dễ sai hơn`, "nhe", d.yeu ? "chinh" : ""], [`${w && d.yeu && !d.nvidia ? "Bản thường, chậm trên máy này," : "Tải"} ${coMb(w ? mb[d.nvidia ? "nvidia" : "cpu"] : mb.chuan)}`, w ? (d.nvidia ? "nvidia" : "cpu") : "chuan", w && d.yeu && !d.nvidia ? "" : "chinh"]);
   if (v) await goi("tai_bo_sung", { ten, kieu: v });
 }
 async function doiTai(moi) { // gọi mỗi khi máy báo tin; vừa tải xong thì nói kết quả

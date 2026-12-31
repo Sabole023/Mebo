@@ -4,6 +4,7 @@ import os
 import subprocess
 import sys
 import tempfile
+import threading
 import time
 import unittest
 from pathlib import Path
@@ -34,6 +35,62 @@ class Nen(unittest.TestCase):
         r = self.api.goi("tao", {"b": self.b})
         self.assertTrue(r["ok"], r)
         return r["du_lieu"]
+
+
+MAY = {"nhan": 20, "ram": 32, "card": "intel", "yeu": False, "o": [{"o": "C:/", "trong": 5, "tong": 9}, {"o": "Q:/", "trong": 900, "tong": 999}]}
+
+
+class TestThietLap(Nen):
+    def lay(self, **k):
+        with mock.patch("mebo.may.do", return_value=MAY):
+            r = self.api.goi("do_may", k)
+        self.assertTrue(r["ok"], r)
+        return r["du_lieu"]
+
+    def test_do_may_khong_doi_gi(self):
+        truoc = (self.t / "caidat.json").read_text(encoding="utf-8"), dict(self.api.cd)
+        d = self.lay()
+        self.assertEqual((d["may"]["card"], d["de_xuat"]["che_do"], d["goi"]), ("intel", "tiet_kiem", ""))
+        self.assertEqual(((self.t / "caidat.json").read_text(encoding="utf-8"), self.api.cd), truoc)
+
+    def test_dang_co_du_an_thi_giu_folder(self):
+        self.api.cd["goc"] = self.goc.as_posix()
+        o = self.goc.drive + "/"
+        with mock.patch.dict(MAY, o=[{"o": o, "trong": 5, "tong": 9}, {"o": "Q:/", "trong": 900, "tong": 999}]):
+            self.assertEqual(self.lay()["de_xuat"]["goc"], "Q:/Mebo")
+            self.tao()
+            d = self.lay()
+            self.assertEqual((d["de_xuat"]["goc"], d["o"]["trong"]), (self.goc.as_posix(), 5))
+
+    def test_nhan_thiet_lap(self):
+        moi = self.t / "noi moi/Mebo"
+        v = {"che_do": "nhe", "muc_xem": "nhe", "goc": str(moi), "goi_gemini": "mien_phi", "whisper": "cpu"}
+        for sai in ({"che_do": "x"}, {"muc_xem": "x"}, {"goi_gemini": "x"}):
+            self.assertFalse(self.api.goi("nhan_thiet_lap", {"v": {**v, **sai}})["ok"])
+        self.assertFalse(self.api.cd["da_thiet_lap"])
+        self.assertTrue(self.api.goi("nhan_thiet_lap", {"v": v})["ok"])
+        cd = json.loads((self.t / "caidat.json").read_text(encoding="utf-8"))
+        self.assertEqual((cd["che_do"], cd["muc_xem"], cd["goi_gemini"], cd["goc"], cd["da_thiet_lap"]), ("nhe", "nhe", "mien_phi", moi.as_posix(), True))
+        self.assertTrue(moi.is_dir())
+
+    def test_khong_tao_duoc_folder_thi_giu_nguyen(self):
+        chan = self.t / "la-file"
+        chan.write_text("x")
+        r = self.api.goi("nhan_thiet_lap", {"v": {"che_do": "nhe", "muc_xem": "nhe", "goc": str(chan / "Mebo")}})
+        self.assertIn("Không tạo được folder", r["loi"])
+        self.assertEqual(self.api.cd["che_do"], "tiet_kiem")
+
+    def test_mo_app_la_biet_goi(self):
+        co = threading.Event()
+        with mock.patch("mebo.claude_code.hoi_goi", side_effect=lambda cd: co.set() or "pro"):
+            api = Api(self.t / "caidat.json")
+            self.assertTrue(co.wait(5))
+        self.assertFalse(api.dp._gia)
+
+    def test_de_sau_thi_khong_hoi_nua(self):
+        self.api.goi("bo_thiet_lap", {})
+        self.assertTrue(json.loads((self.t / "caidat.json").read_text(encoding="utf-8"))["da_thiet_lap"])
+        self.assertEqual(self.api.cd["che_do"], "tiet_kiem")
 
 
 class TestCaiDat(Nen):

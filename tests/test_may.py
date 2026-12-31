@@ -35,12 +35,12 @@ class May(unittest.TestCase):
     def test_theo_may(self):
         d = may.de_xuat(MANH, "claude", "pro", "D:/Mebo")
         self.assertEqual((d["ban_cuoi"], d["muc_xem"], d["whisper"], d["goc"]), ("nhanh", "tu_dong", "nvidia", "D:/Mebo"))
-        d = may.de_xuat(YEU, "claude", "pro", "C:/Users/a/Videos/Mebo")
-        self.assertEqual((d["ban_cuoi"], d["muc_xem"], d["whisper"], d["goc"]), ("nhanh", "nhe", "nhe", "C:/Users/a/Videos/Mebo"))
+        d = may.de_xuat(YEU, "claude", "pro", "C:/Videos/Mebo")
+        self.assertEqual((d["ban_cuoi"], d["muc_xem"], d["whisper"], d["goc"]), ("nhanh", "nhe", "nhe", "C:/Videos/Mebo"))
         self.assertEqual(may.de_xuat({**MANH, "card": "intel"}, "claude", "pro", "D:/x")["whisper"], "cpu")
 
     def test_doi_o_khi_o_dang_dung_chat(self):
-        self.assertEqual(may.de_xuat(MANH, "claude", "pro", "C:/Users/a/Videos/Mebo")["goc"], "D:/Mebo")
+        self.assertEqual(may.de_xuat(MANH, "claude", "pro", "C:/Videos/Mebo")["goc"], "D:/Mebo")
         self.assertEqual(may.de_xuat(MANH, "claude", "pro", "//may-khac/phim")["goc"], "//may-khac/phim")  # ổ mạng không đo được thì để yên
         gan = {**MANH, "o": [O[0], {"o": "D:/", "trong": 41, "tong": 100}]}
         self.assertEqual(may.de_xuat(gan, "claude", "pro", "C:/x")["goc"], "D:/Mebo")
