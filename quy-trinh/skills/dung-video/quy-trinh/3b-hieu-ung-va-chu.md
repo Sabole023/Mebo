@@ -6,6 +6,7 @@
 
 - Mỗi hiệu ứng phải trả lời được: người xem cảm thấy gì ở đúng giây này? Không trả lời được thì cắt thẳng.
 - Phim kể chuyện, du lịch, gia đình: phần lớn là cắt thẳng, chuyển cảnh để dành cho đổi ngày, đổi nơi, đổi mạch. Một phim thường chỉ hai tới ba kiểu chuyển cảnh.
+- Recap, vlog, phim vui: chỗ sang phần mới hoặc đổi nơi nên có chuyển cảnh, khoảng 2 tới 5 cái mỗi phút, lấy từ cột chuyển cảnh hợp của bộ đồ họa đang dùng (`3c-do-hoa.md`). Cắt thẳng cả phim thì nhịp bị phẳng. Trong lòng một phần, trước câu chốt của miếng hài và quanh cảnh xúc động vẫn cắt thẳng.
 - Hài: hiệu ứng rơi đúng nhịp của câu đùa hoặc phản ứng, ngắn (0,3 tới 1 giây), rồi trả lại hình bình thường ngay. Dùng cùng một trò tới lần thứ ba thì phải đổi.
 - Vút, lao, xoáy cần hai cảnh cùng chiều chuyển động. Chớp và rung đặt trùng phách nhạc.
 - Bộ lọc không thay cho khâu chỉnh màu. Chỉ dùng khi cảnh cố ý khác hẳn: hồi tưởng, giấc mơ, băng cũ.

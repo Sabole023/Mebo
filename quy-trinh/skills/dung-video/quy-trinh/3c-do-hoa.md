@@ -17,10 +17,10 @@
 ## Khi nào đặt
 
 - Mỗi cái phải làm một việc: nói ai, ở đâu, bao nhiêu, chương nào, hoặc tung một câu đùa. Hình đã nói rồi thì thôi.
-- Phim kể chuyện khoảng 2 tới 4 cái mỗi phút, phim vui tới 6. Mỗi lúc một cái. Không đặt lên cảnh xúc động đang giữ mặt người.
+- Phim kể chuyện khoảng 2 tới 4 cái mỗi phút, phim vui tới 6. Mỗi lúc một cái. Không đặt lên cảnh xúc động đang giữ mặt người, kể cả thẻ tên: giới thiệu tên người đó ở một cảnh vui trước.
 - Hiện đủ để đọc hai lần, ít nhất 1,5 giây. Clip kéo dài thì phần đứng yên dài ra, lúc vào và lúc ra giữ nguyên.
 - Tên, con số, ngày tháng, câu nói chỉ lấy từ kịch bản, tên file, brief hoặc câu trả lời của người dùng. Thiếu thì hỏi, không đoán.
-- `giay_khen`, `nang_luong`, `binh_chon`, `nhan_dan` chỉ dùng khi thể loại có **Hài**. `chat` dùng được mọi phim nếu kịch bản có tin nhắn.
+- `giay_khen`, `nang_luong`, `binh_chon`, `nhan_dan` chỉ dùng khi thể loại có **Hài**. Phim Hài có đoạn trao giải thì dùng `giay_khen`, chừa đủ 4 giây. `chat` dùng được mọi phim nếu kịch bản có tin nhắn.
 - Không để đồ họa đè phụ đề. Loại nằm thấp (`ten`, `tien_do`, `theo_doi`, `binh_luan`) đang hiện thì dời lên bằng `hinh` `y:-0.12`.
 
 ## Cách viết
