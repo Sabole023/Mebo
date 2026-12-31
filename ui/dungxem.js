@@ -132,6 +132,7 @@ function taoXem(cv, lay, bao) {
     if (n - do_.luc > 2000) { const nhip = do_.vong / (n - do_.luc) * 1000, mat = (rot - do_.rot) / ((n - do_.luc) / 1000); tocMay = nhip; do_ = null; if (nhip < 22 || mat > 12) bao.tut(); }
   }
   const henXep = setInterval(() => chay && tieng.xep(B(), t => lay().duong(t, "tieng")), 200);
+  const anDi = () => document.hidden && API.dung(); document.addEventListener("visibilitychange", anDi); // thu nhỏ cửa sổ thì trình duyệt ngừng vẽ, nên dừng luôn cả tiếng
   const API = {
     get f() { return F; }, get chay() { return chay; }, get toc() { return tocMay; }, get soKhung() { return soKhung; }, may: () => { const e = G.g.getExtension("WEBGL_debug_renderer_info"); return e ? G.g.getParameter(e.UNMASKED_RENDERER_WEBGL) : ""; },
     async phat() { if (chay || !cuoi()) return; if (F >= cuoi() - 1) F = 0; chay = true; lanNet++; co(); do_ = null; goc = { t: F / fps(), f: F, luc: performance.now() }; bao.doi(true);
@@ -142,6 +143,6 @@ function taoXem(cv, lay, bao) {
     dat(m) { caoNay = XEM_CAO[m]; if (!chay) co(); API.lai(); }, muc: v => tieng.datMuc(v),
     thu() { const t = performance.now(), px = new Uint8Array(4), a = G.tex(); let n = 0; do { for (let i = 0; i < 4; i++) G.ve(a, 16, 9, .5); G.g.readPixels(0, 0, 1, 1, G.g.RGBA, G.g.UNSIGNED_BYTE, px); n++; } while (performance.now() - t < 150); G.g.deleteTexture(a); return (performance.now() - t) / n; },
     diem(x, y) { ve(); const p = new Uint8Array(4); G.g.readPixels(Math.round(x * cv.width), Math.round((1 - y) * cv.height) - 1, 1, 1, G.g.RGBA, G.g.UNSIGNED_BYTE, p); return [...p.slice(0, 3)]; },
-    dong() { song = chay = false; cancelAnimationFrame(raf); clearInterval(henXep); clearTimeout(henNet); tieng.dong(); for (const k of [...o.keys()]) bo(k); ranh = []; G.g.getExtension("WEBGL_lose_context")?.loseContext(); } };
+    dong() { song = chay = false; document.removeEventListener("visibilitychange", anDi); cancelAnimationFrame(raf); clearInterval(henXep); clearTimeout(henNet); tieng.dong(); for (const k of [...o.keys()]) bo(k); ranh = []; G.g.getExtension("WEBGL_lose_context")?.loseContext(); } };
   return API;
 }

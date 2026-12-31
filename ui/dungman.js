@@ -47,7 +47,7 @@ const veMucDung = () => thay($("#td-muc"), h("option", { value: "tu_dong", selec
 
 // ---------- Thao tác, lịch sử, tự lưu ----------
 function lamDung(ten, va, gop = false) { // gop: kéo thanh trượt liên tục thì chỉ là một lần hoàn tác
-  if (!tdDuoc()) return void bao("AI đang làm việc nên chỉ xem được"); if (!va) return void bao("Chỗ này không làm được thao tác đó");
+  if (!tdDuoc()) return void bao("AI đang làm việc nên chỉ xem được"); if (!va) return void (gop || bao("Chỗ này không làm được thao tác đó"));
   if (gop && TD.gop === ten && TD.S.vi) TD.S = dbLui(TD.S), TD.S = { ...TD.S, lich: TD.S.lich.slice(0, TD.S.vi) }; TD.gop = null;
   return tdDoi(dbGhi(TD.S, ten, va)), gop && (TD.gop = ten), true;
 }
