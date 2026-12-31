@@ -32,7 +32,7 @@ function tpXepMau(o, loai) { // chỉ vẽ ô đang nhìn thấy, mỗi nhịp m
 function tpLuoi(loai, q) { // các ô của một thẻ, chia theo nhóm
   const nhom = {}; q = tpBoDau(q); for (const [k, x] of Object.entries(tpKho(loai))) if (!q || tpBoDau(`${x[0]} ${tpNhom(loai, x)}`).includes(q)) (nhom[tpNhom(loai, x)] ||= []).push([k, x[0]]);
   const viec = { c: "Thêm vào chỗ kim", f: "Thêm hiệu ứng", n: "Đặt vào chỗ nối gần kim nhất", l: "Dùng bộ lọc này" }[loai];
-  return Object.keys(nhom).length ? Object.entries(nhom).map(([ten, ds]) => [ten && h("h3", { class: "td-nhom" }, ten), ds.map(([k, chu]) => h("div", { class: "td-the phep", title: chu, "data-phep": k, "data-loai": loai }, h("i", { class: "td-khung" }, h("canvas", { width: String(TP_CO[0]), height: String(TP_CO[1]) })), h("span", {}, chu), h("button", { type: "button", class: "td-them", title: viec, "aria-label": `${viec}: ${chu}` }, hinh("M5 12h14M12 5v14"))))]) : h("p", { class: "mo" }, "Không có tên nào như vậy");
+  return Object.keys(nhom).length ? Object.entries(nhom).sort(([a], [b]) => (b === "Của tôi") - (a === "Của tôi")).map(([ten, ds]) => [ten && h("h3", { class: "td-nhom" }, ten), ds.map(([k, chu]) => h("div", { class: "td-the phep", title: chu, "data-phep": k, "data-loai": loai }, h("i", { class: "td-khung" }, h("canvas", { width: String(TP_CO[0]), height: String(TP_CO[1]) })), h("span", {}, chu), k.startsWith("rieng_") && h("button", { type: "button", class: "td-bo", title: "Bỏ khỏi Của tôi", "aria-label": `Bỏ ${chu} khỏi Của tôi` }, "×"), h("button", { type: "button", class: "td-them", title: viec, "aria-label": `${viec}: ${chu}` }, hinh("M5 12h14M12 5v14"))))]) : h("p", { class: "mo" }, "Không có tên nào như vậy");
 }
 
 // ---------- Áp dụng ----------

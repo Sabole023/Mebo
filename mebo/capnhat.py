@@ -8,7 +8,7 @@ import zipfile
 from pathlib import Path
 
 KHO = "Sabole023/Mebo"
-RIENG = {"caidat.json", "nhap.json", "ban-da-xem.txt", "thoi-gian.json", "NHAT-KY.md", "ho-so-nguoi-dung.md"}
+RIENG = {"caidat.json", "nhap.json", "hieu-ung-rieng.json", "ban-da-xem.txt", "thoi-gian.json", "NHAT-KY.md", "ho-so-nguoi-dung.md"}
 
 
 class LoiCapNhat(Exception):
@@ -76,7 +76,7 @@ def cap_nhat(goc: Path, tai=_tai) -> str:
             dich = (goc / trong).resolve()
             if not dich.is_relative_to(goc):
                 raise LoiCapNhat("Gói cập nhật có đường dẫn lạ")
-            if dich.name not in RIENG and not trong.startswith(("thu-vien/", "bo-sung/")):
+            if dich.name not in RIENG and not trong.startswith(("thu-vien/", "bo-sung/", "cua-toi/")):
                 ds[dich] = z.read(ten)  # đọc hết trước, hỏng ở đâu cũng chưa đụng vào app
     except (OSError, zipfile.BadZipFile) as e:
         raise LoiCapNhat(f"Không tải được bản mới: {e}") from None

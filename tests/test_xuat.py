@@ -11,7 +11,7 @@ from unittest import mock
 from urllib.parse import unquote
 from xml.etree import ElementTree as ET
 
-from mebo import phong, xuat
+from mebo import hocfx, phong, xuat
 
 COT = ["track", "file", "in", "out", "start", "fade", "lut", "gain", "note", "muc"]
 V = "Export/Preview/Edit_002.mp4"
@@ -94,8 +94,12 @@ class Xuat(unittest.TestCase):
         docs = self.da / "Project/Docs"
         (docs / "phu-de.srt").write_text("1\n00:00:00,200 --> 00:00:00,800\nMột câu\n", encoding="utf-8")
         phong.ghi(self.da, phong.tat_ca())
+        ct = "return tr(u)?mix(A(u),B(u),p):vec4(0.,0.,0.,1.);"
+        k = hocfx.Kho(None, self.t / "rieng.json")
+        k.nhan(x := hocfx.doc_loi('{"ten": "Riêng", "ct": "%s"}' % ct, "n", ""))
+        k.ghi_du_an(self.da)
         cot = COT + ["fx", "chuyen", "chu", "kieu", "hinh"]
-        dong = [["V1+A1", "../../Video raw/A/C01.mp4", 0, 1, *[""] * 6], ["V1+A1", "../../Video raw/B/C01.mp4", 1, 2, "", 8, *[""] * 4, "", "gat_trai"],
+        dong = [["V1+A1", "../../Video raw/A/C01.mp4", 0, 1, *[""] * 6], ["V1+A1", "../../Video raw/B/C01.mp4", 1, 2, "", 8, *[""] * 4, "", x["ma"]],
                 ["V2", "", 0, 1, .5, *[""] * 5, "", "", "Chào", "k:tieu_de"], ["V3", "", 0, 2, 0, *[""] * 5, "", "", "@phu-de.srt", "k:pd_gon pd:1"], ["V4", "", 0, 1, .5, *[""] * 5, "am_ban"]]
         with open(docs / "plan_Edit_002.csv", "w", encoding="utf-8-sig", newline="") as f:
             csv.writer(f).writerows([cot, *dong])

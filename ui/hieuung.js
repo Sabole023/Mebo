@@ -114,6 +114,13 @@ const HU_CHUYEN = { // A(q): clip trước, B(q): clip sau
 
 const HU_HOA = { thuong: "Thường", nhan: "Nhân (tối đi)", sang: "Sáng lên", chong: "Chồng", cong: "Cộng sáng", toi: "Lấy phần tối" };
 const HU_MA_HOA = { thuong: "s", nhan: "d*s", sang: "1.-(1.-d)*(1.-s)", chong: "mix(2.*d*s,1.-2.*(1.-d)*(1.-s),step(.5,d))", cong: "min(d+s,1.)", toi: "min(d,s)" };
+const HU_CAM = /#|\\|\b(while|do|goto|discard|uniform|attribute|varying|in|out|inout|layout|texture\w*|texelFetch|sampler\w*|main|struct|precision|gl_\w+)\b/;
+function huKiem(ct) { // công thức học từ link: chỉ phép tính, vòng lặp ngắn và biết trước. mebo/hocfx.py kiểm y như vậy
+  if (typeof ct !== "string" || ct.length < 10 || ct.length > 4000 || /[^\x00-\x7f]/.test(ct) || HU_CAM.test(ct) || !ct.includes("return")) return false; let s = 0; for (const c of ct) { s += (c === "{") - (c === "}"); if (s < 0) return false; } if (s) return false;
+  const lap = [...ct.matchAll(/for\s*\(\s*int\s+(\w+)\s*=\s*0\s*;\s*(\w+)\s*<\s*(\d{1,2}|@n|@k)\s*;\s*(\w+)\s*\+\+\s*\)/g)]; if (lap.length !== (ct.match(/\bfor\b/g) || []).length) return false;
+  return lap.every(([, a, b, , c]) => a === b && b === c && (ct.match(new RegExp(`\\b${a}\\s*(?:=(?!=)|[-+*/]=|--|\\+\\+)|(?:--|\\+\\+)\\s*${a}\\b`, "g")) || []).length === 2 * lap.filter(x => x[1] === a).length) && lap.reduce((t, x) => t * (+x[3] || 24), 1) <= 600;
+}
+function huThem(ds) { for (const { ma, loai, ten, ct } of ds) if (/^rieng_[0-9a-f]{10}$/.test(ma) && huKiem(ct)) (loai === "n" ? HU_CHUYEN : HU_FX)[ma] = [ten, "Của tôi", ct, 1]; }
 const huTen = k => HU_FX[k] || HU_LOC[k];
 
 function huDoc(chu) { // "rung:0.6 vhs/2:0.5@0~em>1@2" thành [{ k, toc, v }]; tên lạ thì bỏ qua
@@ -152,7 +159,8 @@ function huGl(g, V) { // V: hvGl(g). Mọi thứ vẽ vào ảnh W x H, màu nh�
     dan(x, dich, a = 1, cong = false) { vao(dich); g.enable(g.BLEND); g.blendFunc(g.ONE, cong ? g.ONE : g.ONE_MINUS_SRC_ALPHA); chay("dan", () => `${HU_DAU}void main(){r=h(u)*a;}`, x, null, { a }); thuong(); }, // dán lên ảnh dich, null là thẳng ra màn
     ra(x, dich, den) { vao(dich); g.disable(g.BLEND); chay("ra", () => `${HU_DAU}void main(){vec4 c=h(u);r=a>.5?vec4(c.rgb,1):c.a>0.?vec4(c.rgb/c.a,c.a):vec4(0);}`, x, null, { a: den ? 1 : 0, dao: -1 }); g.enable(g.BLEND); }, // bỏ nhân độ đậm và lật dọc, để đọc điểm ảnh ra
     dich(k, loai) { nap(loai + "." + k, loai === "fx" ? maFx(k) : maCh(k)); }, // dịch sẵn, để lúc phát không khựng
+    loi(k, loai) { const y = g.createShader(g.FRAGMENT_SHADER); g.shaderSource(y, (loai === "fx" ? maFx(k) : maCh(k))().replaceAll("@n", 16).replaceAll("@m", 15).replaceAll("@k", 24)); g.compileShader(y); const t = g.getShaderParameter(y, g.COMPILE_STATUS) ? "" : g.getShaderInfoLog(y) || "lỗi lạ"; g.deleteShader(y); return t; }, // máy dịch chê chỗ nào
     get dang() { return dang; }, thuong };
   return M;
 }
-if (typeof module !== "undefined") { Object.assign(globalThis, require("./hinhve.js")); module.exports = { HU_CHUYEN, HU_FX, HU_HOA, HU_LOC, huDoc, huDoiGio, huGhi }; }
+if (typeof module !== "undefined") { Object.assign(globalThis, require("./hinhve.js")); module.exports = { HU_CHUYEN, HU_FX, HU_HOA, HU_LOC, huDoc, huDoiGio, huGhi, huKiem, huThem }; }

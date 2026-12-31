@@ -10,7 +10,7 @@ import webbrowser
 from pathlib import Path
 from urllib.parse import urlsplit
 
-from . import bandung, bia, bo_may, bo_sung, brief, caidat, canh, canhphim, capnhat, dieuphoi, ghichu, kho, kichban, locgiong, luu, mau, nhac, phanloai, phong, phude, song, source, tai_lieu, thungrac, token_dem, trangthai, xem, xuat, xemnhe
+from . import bandung, bia, bo_may, bo_sung, brief, caidat, canh, canhphim, capnhat, dieuphoi, ghichu, hocfx, kho, kichban, locgiong, luu, mau, nhac, phanloai, phong, phude, song, source, tai_lieu, thungrac, token_dem, trangthai, xem, xuat, xemnhe
 from .tep import doc_json, ghi_json
 
 HAM = {"cau_hinh", "danh_sach", "do_xoa", "xoa_du_an", "lay_lai_du_an", "xoa_han_du_an", "chon_lai_source", "dat_ma", "du_an", "kiem_brief", "dem_source", "tao", "chay", "tam_dung", "tra_loi", "hoi",
@@ -18,7 +18,7 @@ HAM = {"cau_hinh", "danh_sach", "do_xoa", "xoa_du_an", "lay_lai_du_an", "xoa_han
        "duyet_source", "dua_ve", "them_ghi_chu", "xoa_ghi_chu", "nghe_giong", "dat_loc_giong", "gui_ghi_chu", "doc_chu", "hien_file",
        "chon_file", "chon_folder", "kiem_tra_may", "dang_xuat_ai", "tim_ai", "chi_cho_ai", "ban_moi", "cap_nhat", "tin_ban", "da_xem_ban", "mo_lai", "mo_link", "luu", "cac_moc", "ve_moc", "do_chep", "chep", "huy_chep", "do_xuat", "xuat", "mo_xuat", "luu_cai_dat", "dat_ai", "dang_nhap_ai", "kiem_ai", "dat_bo_cuc", "dat_xem_kho", "chon", "xem_clip", "anh_lon", "song_kho", "tien_do", "mau_canh", "song", "cho_doi", "toan_man_hinh", "dong_app"}
 HAM |= {"nhap", "luu_nhap", "tao_nhap", "sua_ho_so", "xem_kich_ban", "doc_nhanh", "huy_doc_nhanh", "xac_nhan", "cac_font", "huy_tin", "sua_tin", "xep_canh", "luu_phu_de",
-        "mo_dung", "luu_dung", "bo_dung", "ban_nhe", "song_dung", "khung_net", "tep_kho", "them_anh", "dung_hinh", "phong_chu", "kho_chung", "lay_kho", "them_kho", "bo_kho", "nghe_phu_de", "doc_srt", "ghi_srt", "xong_dung", "dat_phim", "dat_muc_xem",
+        "mo_dung", "luu_dung", "bo_dung", "ban_nhe", "song_dung", "khung_net", "tep_kho", "them_anh", "dung_hinh", "phong_chu", "kho_chung", "hieu_ung_rieng", "hoc_hieu_ung", "dung_hoc", "nhan_hieu_ung", "bo_hieu_ung", "lay_kho", "them_kho", "bo_kho", "nghe_phu_de", "doc_srt", "ghi_srt", "xong_dung", "dat_phim", "dat_muc_xem",
         "bo_sung", "tai_bo_sung", "huy_bo_sung", "go_bo_sung"}
 GOC = Path(__file__).resolve().parent.parent
 CHU = (".md", ".csv", ".txt")
@@ -101,6 +101,7 @@ class Api:
     def _noi_dp(self) -> None:
         self.dp = dieuphoi.DieuPhoi(self.cd, self._doi, self._tao_lenh, self._lich_su)
         self.dp.kho_rieng = self._f.with_name("cua-toi")
+        self.hu = self.dp.hieu_ung = hocfx.Kho(self.dp, self._f.with_name("hieu-ung-rieng.json"), self._tao_lenh)
         self.dp.cong_cu = self.bs.cong_cu
         self.dn = kichban.DocNhanh(self.dp, self._doi, self._tao_lenh, self.bs.whisper)
         self._font = {}
@@ -112,7 +113,7 @@ class Api:
             return {"ok": False, "loi": "Lệnh không hợp lệ"}
         try:
             return {"ok": True, "du_lieu": getattr(self, ham)(**ts)}
-        except (dieuphoi.LoiDieuPhoi, bandung.LoiDung, source.LoiSource, luu.LoiLuu, xuat.LoiXuat, phanloai.LoiPhanLoai, xem.LoiXem, kichban.LoiKichBan, bo_sung.LoiBoSung, thungrac.LoiThungRac, canhphim.LoiCanh, phude.LoiPhuDe, LoiApi) as e:
+        except (dieuphoi.LoiDieuPhoi, bandung.LoiDung, source.LoiSource, luu.LoiLuu, xuat.LoiXuat, phanloai.LoiPhanLoai, xem.LoiXem, kichban.LoiKichBan, hocfx.LoiHoc, bo_sung.LoiBoSung, thungrac.LoiThungRac, canhphim.LoiCanh, phude.LoiPhuDe, LoiApi) as e:
             return {"ok": False, "loi": str(e)}
         except Exception as e:
             traceback.print_exc()
@@ -388,6 +389,25 @@ class Api:
         p = p if p.suffix.lower() == ".srt" else p.with_name(p.name + ".srt")
         p.write_text(chu, encoding="utf-8-sig", newline="\n")
         return p.name
+
+    # --- Hiệu ứng học từ link ---
+    def hieu_ung_rieng(self, ten: str) -> list[dict]:
+        self.hu.ghi_du_an(da := self._du_an(ten))
+        return self.hu.ds(da)
+
+    def hoc_hieu_ung(self, ten: str, link: str, mo_ta: str, loai: str, cu: str = "", loi: str = "") -> dict:
+        return self.hu.hoc(self._du_an(ten), link, mo_ta, loai, cu, loi)
+
+    def dung_hoc(self) -> None:
+        self.hu.dung()
+
+    def nhan_hieu_ung(self, ten: str, x: dict) -> None:
+        self.hu.nhan(x)
+        self.hu.ghi_du_an(self._du_an(ten))
+
+    def bo_hieu_ung(self, ten: str, ma: str) -> None:
+        self.hu.ghi_du_an(self._du_an(ten))
+        self.hu.bo(ma)
 
     # --- Kho âm thanh, sticker ---
     def _kho(self) -> dict[str, dict]:

@@ -20,6 +20,8 @@ Khi app đã đặt file `Project/Docs/kho/danh-sach.txt` thì đọc nó trư�
 - Phim lắng, kỷ niệm, tài liệu: không dùng nhóm Meme, Hài. Thường chỉ cần tiếng thật.
 - Sticker: lớp trên V1, `hinh` là `co:0.3 x:0.25 y:-0.2` rồi chỉnh để không che mặt và chữ. Hiện 1 tới 3 giây. Cho nảy ra: `co:0@0~em>0.36@0.15~em>0.3@0.25`. Tối đa hai sticker cùng lúc.
 
+Mã `rieng_…` ở cuối `kho/danh-sach.txt` là hiệu ứng và chuyển cảnh người dùng tự thêm vào app. Dùng y như mã có sẵn, ghi vào cột `fx` hoặc `chuyen`. Người dùng đã tự chọn nên ưu tiên khi hợp cảnh. Không tự đặt ra mã mới.
+
 ## Cách viết
 
 ```

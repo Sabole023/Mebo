@@ -616,6 +616,9 @@ def rong(p): return p.name == "trong.png"  # chu va lop hieu ung khong co file h
 
 class MayVe:  # mo Edge khi that su co doan phai ve, dung chung cho moi doan
     def __init__(self, plan): self.plan, self.m, self.khoa = Path(plan).resolve(), None, threading.Lock()
+    def rieng(self):  # hieu ung nguoi dung hoc tu link, app ghi san
+        app = noi_app(self.plan); f = app / "hieu-ung.json" if app else None
+        return json.loads(f.read_text("utf-8")) if f and f.is_file() else []
     def phong(self):  # {ten: [file thuong, file dam]}: app ghi san; dung rieng thi lay bo di kem Mebo, khong co nua thi phong cai trong Windows
         app = noi_app(self.plan)
         for f in (self.plan.parent / "phong.json", app / "phong.json" if app else None):
@@ -626,7 +629,7 @@ class MayVe:  # mo Edge khi that su co doan phai ve, dung chung cho moi doan
             if not self.m:
                 if str(Path(__file__).parent) not in sys.path: sys.path.insert(0, str(Path(__file__).parent))
                 import vehinh
-                self.m = vehinh.May(self.phong())
+                self.m = vehinh.May(self.phong(), self.rieng())
             return self.m
     def dong(self):
         if self.m: self.m.dong(); self.m = None

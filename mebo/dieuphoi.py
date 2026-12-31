@@ -283,7 +283,9 @@ class DieuPhoi:
         ghi_json(Path(du_an) / APP / "cong-cu.json", self.cong_cu(self.brief(du_an)))
         self.phong(du_an)
         if self.kho_rieng and trangthai.doc(du_an)["giai_doan"] >= "G2":
-            kho.cho_ai(du_an, self.kho_rieng)
+            kho.cho_ai(du_an, self.kho_rieng, self.hieu_ung.ds(du_an) if self.hieu_ung else [])
+        if self.hieu_ung:
+            self.hieu_ung.ghi_du_an(du_an)
 
     def phong(self, du_an: Path) -> list[dict]:
         ds = phong.tat_ca(self.cd["thu_vien"], bool(self.brief(du_an).get("thuong_mai")))
@@ -299,6 +301,8 @@ class DieuPhoi:
         return doc_json(Path(du_an) / APP / "brief.json", {})
 
     kho_rieng: Path | None = None  # ngăn Của tôi, api đặt; trống thì không đưa kho cho AI
+
+    hieu_ung = None  # hocfx.Kho, api đặt
 
     # --- Lời giao việc ---
     @staticmethod

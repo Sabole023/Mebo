@@ -84,7 +84,7 @@ def vao_du_an(du_an: Path, x: dict) -> Path:
     return _chep(x, Path(du_an) / ("Sound/Soundfx" if x["loai"] == "am" else "Project/Docs/anh/kho"))
 
 
-def cho_ai(du_an: Path, rieng: Path) -> None:
+def cho_ai(du_an: Path, rieng: Path, hieu_ung: list[dict] = ()) -> None:
     """Đặt cả kho vào Project/Docs/kho kèm danh sách, để AI chỉ việc ghi đường dẫn vào plan."""
     goc, dong, con = Path(du_an) / "Project/Docs/kho", [], AI_NHAN
     for x in tat_ca(rieng):
@@ -98,4 +98,4 @@ def cho_ai(du_an: Path, rieng: Path) -> None:
             continue
         dong.append(f"{p.relative_to(goc.parent).as_posix()} | {x['ten']} | {x['nhom']}" + (f" | {x['giay']}s" if x.get("giay") else ""))
     goc.mkdir(parents=True, exist_ok=True)
-    (goc / "danh-sach.txt").write_text("đường dẫn ghi vào cột file | tên | nhóm | dài\n" + "\n".join(dong) + "\n", encoding="utf-8")
+    (goc / "danh-sach.txt").write_text("đường dẫn ghi vào cột file | tên | nhóm | dài\n" + "\n".join(dong) + "\n" + "".join(f"{x['ma']} | {x['ten']} | {'chuyển cảnh' if x['loai'] == 'n' else 'hiệu ứng'} người dùng tự thêm, ghi vào cột {'chuyen' if x['loai'] == 'n' else 'fx'}\n" for x in hieu_ung), encoding="utf-8")

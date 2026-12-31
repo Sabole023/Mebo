@@ -7,7 +7,7 @@ from urllib.parse import unquote
 
 AN = getattr(sp, "CREATE_NO_WINDOW", 0)
 TEP = ("hinhve.js", "hieuung.js", "chuve.js")
-TRANG = """<!doctype html><meta charset=utf-8>""" + "".join(f'<script src="{t}"></script>' for t in TEP) + """<script>
+TRANG = """<!doctype html><meta charset=utf-8>""" + "".join(f'<script src="{t}"></script>' for t in (*TEP, "rieng.js")) + """<script>
 (async () => { try {
   const cv = document.createElement("canvas"), g = cv.getContext("webgl2", { antialias: false, depth: false }), V = g && hvGl(g); if (!V) throw "May khong ve duoc WebGL2";
   g.pixelStorei(g.UNPACK_ALIGNMENT, 1); g.pixelStorei(g.PACK_ALIGNMENT, 1); const F = g.createFramebuffer(), dich = g.createTexture(), t = g.createTexture(), t2 = g.createTexture(), M = huGl(g, V); for (const x of [dich, t, t2]) { g.bindTexture(g.TEXTURE_2D, x); V.kieu(g.TEXTURE_2D); }
@@ -48,8 +48,8 @@ DAU_JS = hashlib.md5(b"".join((Path(__file__).parent / t).read_bytes() for t in 
 
 
 class May:
-    def __init__(self, phong=None):  # phong: {ten: [file thuong, file dam]}
-        self.phong = phong or {}
+    def __init__(self, phong=None, rieng=None):  # phong: {ten: [file thuong, file dam]}; rieng: hieu ung nguoi dung hoc tu link [{ma, loai, ten, ct}]
+        self.phong, self.rieng = phong or {}, rieng or []
         self.viec, self.dang, self.loi, self.ma = queue.Queue(), {}, "", secrets.token_urlsafe(18)
         may = self
 
@@ -65,6 +65,7 @@ class May:
                 p = self.tach()
                 if p == ["trang.html"]: self.tra(TRANG.encode(), kieu="text/html; charset=utf-8")
                 elif p and len(p) == 1 and p[0] in TEP: self.tra((Path(__file__).parent / p[0]).read_bytes(), kieu="text/javascript; charset=utf-8")
+                elif p == ["rieng.js"]: self.tra(f"huThem({json.dumps(may.rieng)});".encode(), kieu="text/javascript; charset=utf-8")
                 elif p and p[0] == "phong" and len(p) == 3 and (f := may.phong.get(unquote(p[1]))) and p[2] in "01" and Path(f[int(p[2])]).is_file(): self.tra(Path(f[int(p[2])]).read_bytes())
                 elif p == ["viec"]:
                     v = may.viec.get()

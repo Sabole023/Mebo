@@ -1,4 +1,4 @@
-"""Dữ liệu của mỗi máy ở yên trên máy đó: Mebo chỉ ra mạng để hỏi và tải bản mới, tải phần bổ sung người dùng bấm, và thử link nghe nhạc."""
+"""Dữ liệu của mỗi máy ở yên trên máy đó: Mebo chỉ ra mạng để hỏi và tải bản mới, tải phần bổ sung người dùng bấm, thử link nghe nhạc, và đọc link hiệu ứng người dùng dán."""
 import re
 import unittest
 from pathlib import Path
@@ -10,10 +10,10 @@ GOC = Path(__file__).parent.parent
 
 
 class RiengTu(unittest.TestCase):
-    def test_chi_ba_module_ra_mang(self):
+    def test_chi_bon_module_ra_mang(self):
         mang = r"^\s*(?:import|from)\s+(?:urllib\.request|http\.client|socket|ssl|ftplib|smtplib|requests|httpx|aiohttp|websocket)"
         co = {p.name for p in [*(GOC / "mebo").glob("*.py"), GOC / "mebo.pyw"] if re.search(mang, p.read_text(encoding="utf-8"), re.M)}
-        self.assertEqual(co, {"bo_sung.py", "capnhat.py", "nhac.py"})  # bo_sung.py chỉ tải khi bấm, xem tests/test_bo_sung.py; nhac.py chỉ thử link nghe nhạc, xem tests/test_nhac.py
+        self.assertEqual(co, {"bo_sung.py", "capnhat.py", "nhac.py", "hocfx.py"})  # hocfx.py chỉ đọc link công khai người dùng dán, xem tests/test_hocfx.py; bo_sung.py chỉ tải khi bấm, xem tests/test_bo_sung.py; nhac.py chỉ thử link nghe nhạc, xem tests/test_nhac.py
 
     def test_trang_khong_goi_ra_ngoai(self):
         for f in ("app.js", "nhac.js", "index.html", "app.css"):
