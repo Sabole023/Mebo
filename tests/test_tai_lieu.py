@@ -204,7 +204,7 @@ class NhieuFile(unittest.TestCase):
         self.assertEqual(d["chu"], "=== Lời.txt ===\nMẹ ơi\n\n=== ảnh 1.png ===\n[Hình 1]\n\n=== ảnh 2.png ===\n[Hình 2]\n\n=== Người dùng dặn thêm ===\nquay chậm")
         self.assertEqual((nk[:2], [(t["tu"], t["den"]) for t in d["tam"]]), ([("Lời.txt", False), ("Lời.txt", True)], [(1, 1), (2, 2)]))
         chu = (da / K.CHU).read_text("utf-8")
-        self.assertIn("Project/Docs/kich-ban/hinh/tam-2.jpg: hình 2\n", chu)
+        self.assertIn("Project/Docs/kich-ban/hinh/tam-2.jpg: hình 2)", chu)
         self.assertTrue((da / K.HINH / "hinh-2.jpg").is_file())
         with mock.patch.object(T, "mo", side_effect=AssertionError("mở lại")):
             self.assertEqual(K.mo(da, kb)["hinh"], 2)
