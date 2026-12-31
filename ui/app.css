@@ -905,7 +905,7 @@ ol.cach .cach-lenh button:hover { background: #b81a23; }
 .td-khung { position: relative; display: grid; place-items: center; aspect-ratio: 16 / 10; border-radius: 9px; background: #242424; overflow: hidden; }
 .td-khung .k-khung { width: 100%; height: 100%; }
 .td-khung small { position: absolute; left: 5px; bottom: 4px; background: rgb(0 0 0 / .75); border-radius: 5px; padding: 1px 6px; font-size: 14px; font-style: normal; }
-.td-the.am .td-khung { aspect-ratio: 16 / 8; }
+.td-the.tieng .td-khung { aspect-ratio: 16 / 8; }
 .td-them { position: absolute; right: 4px; top: 4px; width: 32px; min-height: 32px; padding: 0; display: grid; place-items: center; border-radius: 8px; background: var(--do); opacity: 0; }
 .td-the:hover .td-them, .td-them:focus-visible { opacity: 1; }
 .td-man { display: flex; flex-direction: column; padding: 10px; gap: 8px; }
@@ -1010,10 +1010,13 @@ ol.cach .cach-lenh button:hover { background: #b81a23; }
 .td-mocs select { flex: 1; min-width: 110px; }
 .td-mocl { position: absolute; inset: 0; pointer-events: none; z-index: 2; overflow: hidden; border-radius: 6px; }
 .td-mocl i { position: absolute; top: 5px; width: 9px; height: 9px; margin-left: -4.500px; transform: rotate(45deg); background: var(--do-sang); border: 1px solid #111; }
-.td-kieu { display: grid; grid-template-columns: repeat(3, 1fr); }
-#td-kho .td-kieu button { padding: 6px 4px; min-height: 38px; font-size: 15px; white-space: nowrap; }
+.td-kieu { flex-wrap: wrap; gap: 2px; }
+#td-kho .td-kieu button { padding: 6px 9px; min-height: 38px; font-size: 15px; white-space: nowrap; }
 @media (max-width: 1100px) { .td-so input { width: 54px; padding-inline: 6px; } .td-hs { column-gap: 5px; } }
-@media (max-width: 1100px) { #td-kho .td-kieu { grid-template-columns: auto auto auto; gap: 2px; } #td-kho .td-kieu button { font-size: 14px; padding-inline: 3px; } }
+@media (max-width: 1100px) { #td-kho .td-kieu button { font-size: 14px; padding-inline: 6px; } }
+.td-timvathem { display: flex; gap: 8px; flex: none; }
+.td-timvathem input { flex: 1; min-width: 0; }
+.td-timvathem .co-hinh { white-space: nowrap; padding-inline: 14px; }
 .td-nhom { grid-column: 1 / -1; font-size: 14px; font-weight: 700; color: #c9c9c9; padding-top: 4px; }
 .td-the.phep .td-khung canvas { width: 100%; height: 100%; object-fit: cover; display: block; }
 .td-the.phep:hover .td-khung { box-shadow: 0 0 0 2px #f1f1f1; }

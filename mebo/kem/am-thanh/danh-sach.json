@@ -1,170 +1,212 @@
 {
  "boom-tram": [
   "Boom trầm",
-  "Meme"
+  "Meme",
+  3.0
  ],
  "boom-rung": [
   "Boom méo tiếng",
-  "Meme"
+  "Meme",
+  2.0
  ],
  "ken-buon": [
   "Kèn buồn",
-  "Meme"
+  "Meme",
+  2.6
  ],
  "ken-thang": [
   "Kèn chiến thắng",
-  "Meme"
+  "Meme",
+  2.2
  ],
  "coi-hoi": [
   "Còi hơi",
-  "Meme"
+  "Meme",
+  1.0
  ],
  "coi-hoi-ba": [
   "Còi hơi ba nhịp",
-  "Meme"
+  "Meme",
+  1.2
  ],
  "de-keu": [
   "Dế kêu, im lặng",
-  "Hài"
+  "Hài",
+  1.9
  ],
  "lo-xo": [
   "Lò xo bật",
-  "Hài"
+  "Hài",
+  1.0
  ],
  "nhay-cao": [
   "Nhảy lên",
-  "Hài"
+  "Hài",
+  0.4
  ],
  "roi-xuong": [
   "Rơi từ trên cao",
-  "Hài"
+  "Hài",
+  1.5
  ],
  "te-bich": [
   "Té cái bịch",
-  "Hài"
+  "Hài",
+  0.4
  ],
  "chat-tay": [
   "Cú tát",
-  "Hài"
+  "Hài",
+  0.6
  ],
  "trong-hai": [
   "Ba đùm tss",
-  "Hài"
+  "Hài",
+  1.6
  ],
  "rut-day": [
   "Đĩa xước, khựng lại",
-  "Hài"
+  "Hài",
+  0.6
  ],
  "chop-mat": [
   "Chớp mắt",
-  "Hài"
+  "Hài",
+  0.3
  ],
  "chay-tron": [
   "Chạy cuống cuồng",
-  "Hài"
+  "Hài",
+  1.2
  ],
  "sai-roi": [
   "Sai rồi",
-  "Báo hiệu"
+  "Báo hiệu",
+  0.8
  ],
  "dung-roi": [
   "Đúng rồi",
-  "Báo hiệu"
+  "Báo hiệu",
+  1.2
  ],
  "ding": [
   "Ding",
-  "Báo hiệu"
+  "Báo hiệu",
+  1.6
  ],
  "tin-nhan": [
   "Tin nhắn tới",
-  "Báo hiệu"
+  "Báo hiệu",
+  0.6
  ],
  "tien-xu": [
   "Nhặt xu",
-  "Báo hiệu"
+  "Báo hiệu",
+  0.5
  ],
  "len-cap": [
   "Lên cấp",
-  "Báo hiệu"
+  "Báo hiệu",
+  0.5
  ],
  "thua-cuoc": [
   "Thua cuộc",
-  "Báo hiệu"
+  "Báo hiệu",
+  0.9
  ],
  "dem-nguoc": [
   "Bíp đếm ngược",
-  "Báo hiệu"
+  "Báo hiệu",
+  3.5
  ],
  "bip-che": [
   "Bíp che lời",
-  "Báo hiệu"
+  "Báo hiệu",
+  1.0
  ],
  "vut-nhanh": [
   "Vụt nhanh",
-  "Chuyển cảnh"
+  "Chuyển cảnh",
+  0.4
  ],
  "vut-manh": [
   "Vụt mạnh",
-  "Chuyển cảnh"
+  "Chuyển cảnh",
+  0.6
  ],
  "vut-tram": [
   "Vụt trầm",
-  "Chuyển cảnh"
+  "Chuyển cảnh",
+  0.8
  ],
  "vut-nguoc": [
   "Hút ngược",
-  "Chuyển cảnh"
+  "Chuyển cảnh",
+  0.9
  ],
  "len-cao": [
   "Dâng lên",
-  "Chuyển cảnh"
+  "Chuyển cảnh",
+  2.0
  ],
  "tua-nguoc": [
   "Tua ngược băng",
-  "Chuyển cảnh"
+  "Chuyển cảnh",
+  1.0
  ],
  "nhieu-song": [
   "Nhiễu sóng",
-  "Chuyển cảnh"
+  "Chuyển cảnh",
+  0.5
  ],
  "chup-anh": [
   "Chụp ảnh",
-  "Thao tác"
+  "Thao tác",
+  0.1
  ],
  "bam-nut": [
   "Bấm nút",
-  "Thao tác"
+  "Thao tác",
+  0.1
  ],
  "go-phim": [
   "Gõ phím",
-  "Thao tác"
+  "Thao tác",
+  1.6
  ],
  "bop": [
   "Bóp, nổi chữ",
-  "Thao tác"
+  "Thao tác",
+  0.1
  ],
  "bong-bong": [
   "Bong bóng",
-  "Thao tác"
+  "Thao tác",
+  0.4
  ],
  "lap-lanh": [
   "Lấp lánh",
-  "Thao tác"
+  "Thao tác",
+  1.9
  ],
  "tim-dap": [
   "Tim đập",
-  "Căng thẳng"
+  "Căng thẳng",
+  2.2
  ],
  "giat-minh": [
   "Giật mình",
-  "Căng thẳng"
+  "Căng thẳng",
+  2.2
  ],
  "nen-cang": [
   "Nền căng",
-  "Căng thẳng"
+  "Căng thẳng",
+  4.0
  ],
  "tich-tac": [
   "Tích tắc",
-  "Căng thẳng"
+  "Căng thẳng",
+  3.5
  ]
 }

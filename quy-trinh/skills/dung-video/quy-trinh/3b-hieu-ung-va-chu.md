@@ -11,6 +11,15 @@
 - Bộ lọc không thay cho khâu chỉnh màu. Chỉ dùng khi cảnh cố ý khác hẳn: hồi tưởng, giấc mơ, băng cũ.
 - Độ mạnh 1 là nhiều nhất. Bắt đầu ở 0.4 tới 0.6, trừ khi cố ý lố.
 
+## Âm thanh và sticker có sẵn
+
+Khi app đã đặt file `Project/Docs/kho/danh-sach.txt` thì đọc nó trước lúc thêm SFX hay sticker: mỗi dòng là đường dẫn chép thẳng vào cột `file`, tên, nhóm, độ dài. Nhóm **Của tôi** là đồ người dùng tự thêm, hợp cảnh thì ưu tiên.
+
+- Tiếng: đặt ở A2 trở lên, `gain` khoảng -14 tới -8 khi có lời nói, đúng khung xảy ra hành động. Tiếng vụt đặt sớm hơn chỗ cắt 3 tới 5 khung.
+- Phim hài: tiếng meme rơi ngay sau câu đùa, để nửa giây im trước nó. Tiếng "im lặng" như dế kêu dùng khi không ai cười. Mỗi tiếng meme một, hai lần trong cả phim.
+- Phim lắng, kỷ niệm, tài liệu: không dùng nhóm Meme, Hài. Thường chỉ cần tiếng thật.
+- Sticker: lớp trên V1, `hinh` là `co:0.3 x:0.25 y:-0.2` rồi chỉnh để không che mặt và chữ. Hiện 1 tới 3 giây. Cho nảy ra: `co:0@0~em>0.36@0.15~em>0.3@0.25`. Tối đa hai sticker cùng lúc.
+
 ## Cách viết
 
 ```

@@ -14,7 +14,7 @@ class AmKem(unittest.TestCase):
         ds = json.loads((D / "danh-sach.json").read_text("utf-8"))
         self.assertGreaterEqual(len(ds), 40)
         self.assertEqual({p.stem for p in D.glob("*.ogg")}, set(ds))
-        self.assertEqual(len({t for t, _ in ds.values()}), len(ds), "trùng tên")
+        self.assertEqual(len({t for t, _, _ in ds.values()}), len(ds), "trùng tên")
 
         def dinh(ma):
             r = subprocess.run(["ffmpeg", "-v", "info", "-i", str(D / f"{ma}.ogg"), "-af", "volumedetect", "-f", "null", "-"], capture_output=True, text=True, errors="replace").stderr

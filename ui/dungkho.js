@@ -5,7 +5,7 @@ let TK_DS = null, TK_NGHE = null; // danh sách trong kho; tiếng đang nghe th
 async function tkLay() { const T = TD, ds = await goi("kho_chung"); if (!ds) return; TK_DS = ds; if (TD === T && T && "as".includes(T.tab)) veKhoDung(); }
 function tkO(loai, q) { // các ô của kho chung, chia theo nhóm
   if (!TK_DS) { tkLay(); return []; } const nhom = {}; q = tpBoDau(q); for (const x of TK_DS) if (x.loai === loai && (!q || tpBoDau(`${x.ten} ${x.nhom}`).includes(q))) (nhom[x.nhom] ||= []).push(x);
-  return Object.entries(nhom).map(([ten, ds]) => [h("h3", { class: "td-nhom" }, ten), ds.map(x => h("div", { class: "td-the" + (loai === "am" ? " am" : ""), title: x.ten, "data-chung": x.ma }, h("i", { class: "td-khung" }, loai === "am" ? hinh(VE.nhac) : h("img", { src: `../kho/${x.ma}`, alt: "", loading: "lazy", draggable: "false" })), h("span", {}, x.ten),
+  return Object.entries(nhom).map(([ten, ds]) => [h("h3", { class: "td-nhom" }, ten), ds.map(x => h("div", { class: "td-the" + (loai === "am" ? " tieng" : ""), title: x.ten, "data-chung": x.ma }, h("i", { class: "td-khung" }, loai === "am" ? hinh(VE.nhac) : h("img", { src: `../kho/${x.ma}`, alt: "", loading: "lazy", draggable: "false" })), h("span", {}, x.ten),
     x.rieng && h("button", { type: "button", class: "td-bo", title: "Bỏ khỏi Của tôi", "aria-label": `Bỏ ${x.ten} khỏi Của tôi` }, "×"), h("button", { type: "button", class: "td-them", title: "Thêm vào chỗ kim", "aria-label": `Thêm ${x.ten} vào chỗ kim` }, hinh("M5 12h14M12 5v14"))))]);
 }
 function tkNghe(the) { // bấm vào một tiếng để nghe thử, bấm lại để dừng

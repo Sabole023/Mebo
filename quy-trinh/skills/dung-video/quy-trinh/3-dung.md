@@ -107,7 +107,7 @@ Chia video thành các đoạn và ghi độ dài shot dự kiến cho từng đ
 - **Nhạc nhường chỗ**: hạ khoảng 7 dB ở đoạn giữ mặt hoặc câu nói, trở lại trong 1,5 giây, bằng cột `muc` của dòng nhạc. Đừng cắt bài ra để hạ, và đừng trộn sẵn thành file mới: dòng nhạc luôn trỏ vào bài gốc trong `Sound/Music`.
 - **Cắt thoại** thì chừa hơi thở giữa hai câu, cắt ngay trước chữ. Chỗ nhảy hình thì phóng to clip ở giữa hoặc chèn B-roll. Trong Resolve, đặt hiệu ứng thoại ở cấp track để clip thêm sau cũng ăn; thoại ở track mono, nhạc stereo.
 - **Chỉ nhấn nặng ở đỉnh.** Hit và bass dành cho một, hai chỗ lớn nhất; chỗ nhỏ một lớp nhẹ là đủ, không nhấn mọi điểm cắt. Không lặp y nguyên một hiệu ứng. Ngoài khoảng lặng có chủ ý, luôn có chút tiếng nền.
-- SFX đúng hành động trên hình, mỗi lớp một track. Dựng theo thứ tự: nhạc, tiếng nền và tiếng của vật, rồi tiếng sáng tạo. Biển tên, bản đồ, bàn tay có thể làm dấu chương thay cho chữ.
+- SFX đúng hành động trên hình, mỗi lớp một track. Tiếng và sticker có sẵn, cách dùng: `3b-hieu-ung-va-chu.md`. Dựng theo thứ tự: nhạc, tiếng nền và tiếng của vật, rồi tiếng sáng tạo. Biển tên, bản đồ, bàn tay có thể làm dấu chương thay cho chữ.
 
 ## Bước 5: Chữ và màu theo chuyện
 

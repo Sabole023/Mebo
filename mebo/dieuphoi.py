@@ -15,7 +15,7 @@ from pathlib import Path
 from typing import Callable
 
 from . import brief as B
-from . import bandung, bo_may, canh, canhphim, claude_code, ghichu, khotang, kichban, locgiong, luu, macanh, nhac, nhom, phanloai, phong, phude, source, tiendo, token_dem, trangthai
+from . import bandung, bo_may, canh, canhphim, claude_code, ghichu, kho, khotang, kichban, locgiong, luu, macanh, nhac, nhom, phanloai, phong, phude, source, tiendo, token_dem, trangthai
 from .tep import doc_json, ghi_chu, ghi_json
 from .trangthai import APP, GIAI_DOAN
 
@@ -282,6 +282,8 @@ class DieuPhoi:
             self._chep_cong_cu(du_an)
         ghi_json(Path(du_an) / APP / "cong-cu.json", self.cong_cu(self.brief(du_an)))
         self.phong(du_an)
+        if self.kho_rieng and trangthai.doc(du_an)["giai_doan"] >= "G2":
+            kho.cho_ai(du_an, self.kho_rieng)
 
     def phong(self, du_an: Path) -> list[dict]:
         ds = phong.tat_ca(self.cd["thu_vien"], bool(self.brief(du_an).get("thuong_mai")))
@@ -295,6 +297,8 @@ class DieuPhoi:
 
     def brief(self, du_an: Path) -> dict:
         return doc_json(Path(du_an) / APP / "brief.json", {})
+
+    kho_rieng: Path | None = None  # ngăn Của tôi, api đặt; trống thì không đưa kho cho AI
 
     # --- Lời giao việc ---
     @staticmethod

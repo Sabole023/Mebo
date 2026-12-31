@@ -100,6 +100,7 @@ class Api:
 
     def _noi_dp(self) -> None:
         self.dp = dieuphoi.DieuPhoi(self.cd, self._doi, self._tao_lenh, self._lich_su)
+        self.dp.kho_rieng = self._f.with_name("cua-toi")
         self.dp.cong_cu = self.bs.cong_cu
         self.dn = kichban.DocNhanh(self.dp, self._doi, self._tao_lenh, self.bs.whisper)
         self._font = {}

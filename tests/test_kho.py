@@ -3,7 +3,7 @@ import tempfile
 import unittest
 from pathlib import Path
 
-from mebo import kho
+from mebo import bandung, kho
 
 
 class Kho(unittest.TestCase):
@@ -28,8 +28,29 @@ class Kho(unittest.TestCase):
         self.assertGreaterEqual(sum(x["loai"] == "am" for x in ds), 40)
         self.assertEqual(len({x["ma"] for x in ds}), len(ds))
         a = kho.vao_du_an(self.d / "phim", ds[0])
-        self.assertEqual((a.parent, a.read_bytes()), (self.d / "phim/Sound/SFX", ds[0]["tep"].read_bytes()))
+        self.assertEqual((a.parent, a.read_bytes()), (self.d / "phim/Sound/Soundfx", ds[0]["tep"].read_bytes()))
         self.assertEqual(kho.vao_du_an(self.d / "phim", ds[0]), a)
+
+    def test_gif_dong_thanh_clip_nen_trong(self):
+        from PIL import Image
+        for ten, n in (("chay", 5), ("dung", 1)):
+            ds = [Image.new("RGBA", (120, 80), (20 * i, 0, 0, 255 if i % 2 else 0)) for i in range(n)]
+            self.r.mkdir(exist_ok=True)
+            ds[0].save(self.r / f"{ten}.gif", save_all=True, append_images=ds[1:], duration=100, disposal=2)
+        x = {x["ten"]: kho.vao_du_an(self.d / "phim", x) for x in kho.tat_ca(self.r) if x["rieng"]}
+        self.assertEqual({k: v.suffix for k, v in x.items()}, {"chay": ".mov", "dung": ".gif"})
+        tt = bandung.soi(x["chay"])
+        self.assertTrue(tt["trong"])
+        self.assertAlmostEqual(tt["giay"], 10, delta=.1)
+
+    def test_danh_sach_cho_ai_chi_vao_file_co_that(self):
+        kho.them(self.r, [str(self.d / "tải về")])
+        kho.cho_ai(self.d / "phim", self.r)
+        docs = self.d / "phim/Project/Docs"
+        dong = [x.split(" | ") for x in (docs / "kho/danh-sach.txt").read_text("utf-8").splitlines()[1:]]
+        self.assertGreater(len(dong), 90)
+        self.assertEqual([x[1] for x in dong[:2]], ["Hết hồn", "mèo"])
+        self.assertTrue(all((docs / x[0]).is_file() for x in dong))
 
 
 if __name__ == "__main__":

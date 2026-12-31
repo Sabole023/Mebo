@@ -218,7 +218,7 @@ function dbGop(B, ...viec) { // nhiều thao tác liền nhau thành một lần
 }
 const dbThem = (B, tep, f, lop, note = "", { dai: dai_, lut = "", hinh = "" } = {}) => dbLam(B, L => { // B.tep phải có sẵn thông tin của tep
   const t = B.tep[tep]; if (!t || t.mat || !t.khung) return false;
-  const dai = t.anh ? Math.min(t.khung, dai_ ?? Math.round(5 * B.fps[0] / B.fps[1])) : t.khung, goc = { tep, vao: 0, ra: dai, toc: 1, hinh, dau: Math.max(0, Math.round(f)), fade: 0, gain: "0", db: 0, muc: "", lut, note, noi: 0, giu: true, cot: {} }, noi = t.hinh && t.tieng ? ++L.noi : 0;
+  const dai = t.anh ? Math.min(t.khung, dai_ ?? Math.round(5 * B.fps[0] / B.fps[1])) : Math.min(t.khung, dai_ ?? t.khung), goc = { tep, vao: 0, ra: dai, toc: 1, hinh, dau: Math.max(0, Math.round(f)), fade: 0, gain: "0", db: 0, muc: "", lut, note, noi: 0, giu: true, cot: {} }, noi = t.hinh && t.tieng ? ++L.noi : 0;
   if (!t.hinh) { const l = lop?.[0] === "A" ? lop : "A1"; goc.dau = lop ? dbCho(L.ds, l, goc.dau, t.khung) : goc.dau; L.them({ ...goc, lop: lop ? l : dbLopTrong(L.ds, "A", goc.dau, t.khung, "A1") }); return; }
   const v = { ...goc, id: ++L.id, lop: "V1", noi }, a = noi && { ...goc, id: ++L.id, lop: "A1", noi };
   if ((lop ?? "V1") === "V1") return void dbChen(L, a ? [v, a] : [v], f);
@@ -263,4 +263,4 @@ const dbLui = S => S.vi ? { ...S, ban: dbDat(S.ban, S.lich[S.vi - 1].nguoc)[0], 
 const dbToi = S => S.vi < S.lich.length ? { ...S, ban: dbDat(S.ban, S.lich[S.vi].xuoi)[0], vi: S.vi + 1 } : S;
 const dbTc = (f, fps) => { const n = Math.round(fps), s = Math.floor(f / n), p = x => String(x).padStart(2, "0"); return `${p(Math.floor(s / 3600))}:${p(Math.floor(s / 60) % 60)}:${p(s % 60)}:${p(f % n)}`; };
 
-if (typeof module !== "undefined") module.exports = { DB_TRONG, dbBao, dbCat, dbCatDau, dbCatDuoi, dbCatMuc, dbCuoi, dbDai, dbDat, dbDatCh, dbDatChHet, dbDatPd, dbDoi, dbGhi, dbGoc, dbGop, dbGopPd, dbHu, dbHut, dbKhoa, dbKhung, dbKiem, dbLopAm, dbLui, dbMaxFade, dbMucTai, dbPd, dbPhat, dbPhim, dbSua, dbSuaLop, dbTach, dbTachPd, dbTc, dbThem, dbThemLop, dbTia, dbToc, dbToi, dbXoa };
+if (typeof module !== "undefined") module.exports = { DB_TRONG, dbBao, dbCat, dbCatDau, dbCatDuoi, dbCatMuc, dbCuoi, dbDai, dbDat, dbDatCh, dbDatChHet, dbDatPd, dbDoi, dbGhi, dbGoc, dbGop, dbGopPd, dbHu, dbHut, dbKhoa, dbKhung, dbKiem, dbLopAm, dbLopTrong, dbLui, dbMaxFade, dbMucTai, dbPd, dbPhat, dbPhim, dbSua, dbSuaLop, dbTach, dbTachPd, dbTc, dbThem, dbThemLop, dbTia, dbToc, dbToi, dbXoa };

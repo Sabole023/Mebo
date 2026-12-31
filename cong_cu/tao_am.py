@@ -1,5 +1,5 @@
 """Sinh bộ âm thanh đi kèm Mebo bằng công thức, không lấy từ đâu: python -X utf8 cong_cu/tao_am.py (cần numpy, FFmpeg).
-Ra mebo/kem/am-thanh/<ma>.ogg và danh-sach.json: {ma: [tên, nhóm]}."""
+Ra mebo/kem/am-thanh/<ma>.ogg và danh-sach.json: {ma: [tên, nhóm, giây]}."""
 import json
 import subprocess
 from pathlib import Path
@@ -117,14 +117,16 @@ DS = {
 
 def main():
     RA.mkdir(parents=True, exist_ok=True)
+    dai = {}
     for ma, (_, _, ham) in DS.items():
         x = np.asarray(ham(), dtype=np.float64)
         x = x - x.mean()
         x[:48] *= np.linspace(0, 1, 48)
         x[-480:] *= np.linspace(1, 0, 480)
         x = np.pad(x / np.abs(x).max() * .8, (0, 960))  # mọi tiếng cùng đỉnh -2 dB
+        dai[ma] = round(len(x) / R, 1)
         subprocess.run(["ffmpeg", "-v", "error", "-y", "-f", "f32le", "-ar", str(R), "-ac", "1", "-i", "-", "-c:a", "libvorbis", "-q:a", "5", "-map_metadata", "-1", str(RA / f"{ma}.ogg")], input=x.astype("<f4").tobytes(), check=True)
-    (RA / "danh-sach.json").write_text(json.dumps({k: v[:2] for k, v in DS.items()}, ensure_ascii=False, indent=1) + "\n", encoding="utf-8")
+    (RA / "danh-sach.json").write_text(json.dumps({k: [*v[:2], dai[k]] for k, v in DS.items()}, ensure_ascii=False, indent=1) + "\n", encoding="utf-8", newline="\n")
 
 
 if __name__ == "__main__":

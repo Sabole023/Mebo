@@ -3,12 +3,15 @@ import hashlib
 import json
 import os
 import shutil
+import subprocess
 from pathlib import Path
 
 KEM = Path(__file__).resolve().parent / "kem"
 AM, HINH = (".mp3", ".wav", ".ogg", ".m4a", ".aac", ".flac"), (".png", ".gif", ".webp", ".jpg", ".jpeg")
 NANG_NHAT, NHIEU_NHAT = 50_000_000, 500  # byte mỗi file, file mỗi lần thêm
 CUA_TOI = "Của tôi"
+AI_NHAN = 100_000_000  # byte của ngăn Của tôi chép vào mỗi dự án cho AI
+_AN = getattr(subprocess, "CREATE_NO_WINDOW", 0)
 
 
 def _ma(p: Path) -> str:
@@ -22,7 +25,7 @@ def tat_ca(rieng: Path) -> list[dict]:
     for loai, d in (("am", KEM / "am-thanh"), ("hinh", KEM / "sticker")):
         if (d / "danh-sach.json").is_file():
             ds = json.loads((d / "danh-sach.json").read_text("utf-8"))
-            ra += [{"ma": _ma(p), "ten": ten, "nhom": nhom, "loai": loai, "rieng": False, "tep": p} for k, (ten, nhom) in ds.items() for p in d.glob(f"{k}.*")]
+            ra += [{"ma": _ma(p), "ten": ten, "nhom": nhom, "loai": loai, "rieng": False, "tep": p, **({"giay": giay[0]} if giay else {})} for k, (ten, nhom, *giay) in ds.items() for p in d.glob(f"{k}.*")]
     return ra
 
 
@@ -48,15 +51,51 @@ def them(rieng: Path, ds: list[str]) -> dict:
     return {"moi": moi, "bo": bo}
 
 
-def vao_du_an(du_an: Path, x: dict) -> Path:
-    """Chép vào dự án để phim không hỏng khi kho đổi; đã có thì dùng lại."""
-    goc = Path(du_an) / ("Sound/SFX" if x["loai"] == "am" else "Project/Docs/anh/kho")
+def _gif_dong(p: Path) -> bool:
+    """GIF có từ hai khung trở lên."""
+    r = subprocess.run(["ffprobe", "-v", "error", "-select_streams", "v:0", "-read_intervals", "%+#2", "-show_entries", "packet=pts", "-of", "csv=p=0", str(p)], capture_output=True, text=True, errors="replace", creationflags=_AN)
+    return len(r.stdout.split()) > 1
+
+
+def _chep(x: dict, goc: Path) -> Path:
+    """Chép một món vào goc, đã có thì dùng lại. GIF động thành clip nền trong lặp 10 giây, vì bản dựng chỉ nhận ảnh đứng yên."""
+    f, dong = x["tep"], x["tep"].suffix.lower() == ".gif" and _gif_dong(x["tep"])
+    ten = f.name if x["loai"] == "am" or not x["rieng"] else f"{f.stem}_{f.stat().st_size:x}{'.mov' if dong else f.suffix.lower()}"
     goc.mkdir(parents=True, exist_ok=True)
-    dich, i = goc / x["tep"].name, 2
-    while dich.exists() and dich.stat().st_size != x["tep"].stat().st_size:
-        dich, i = goc / f"{x['tep'].stem} ({i}){x['tep'].suffix}", i + 1
+    dich, i = goc / ten, 2
+    while x["loai"] == "am" and dich.exists() and dich.stat().st_size != f.stat().st_size:
+        dich, i = goc / f"{f.stem} ({i}){f.suffix}", i + 1
     if not dich.exists():
-        tam = dich.with_name(dich.name + ".tam")
-        shutil.copyfile(x["tep"], tam)
+        tam = dich.with_name("tam-" + dich.name)
+        if dong:
+            r = subprocess.run(["ffmpeg", "-v", "error", "-y", "-stream_loop", "-1", "-i", str(f), "-t", "10", "-an", "-vf", "fps=30,scale='trunc(iw*min(1,640/max(iw,ih))/2)*2':'trunc(ih*min(1,640/max(iw,ih))/2)*2'",
+                                "-c:v", "prores_ks", "-profile:v", "4444", "-pix_fmt", "yuva444p10le", str(tam)], capture_output=True, creationflags=_AN)
+            if r.returncode:
+                tam.unlink(missing_ok=True)
+                raise OSError(f"Không mở được {f.name}")
+        else:
+            shutil.copyfile(f, tam)
         os.replace(tam, dich)
     return dich
+
+
+def vao_du_an(du_an: Path, x: dict) -> Path:
+    """Chép vào dự án để phim không hỏng khi kho đổi."""
+    return _chep(x, Path(du_an) / ("Sound/Soundfx" if x["loai"] == "am" else "Project/Docs/anh/kho"))
+
+
+def cho_ai(du_an: Path, rieng: Path) -> None:
+    """Đặt cả kho vào Project/Docs/kho kèm danh sách, để AI chỉ việc ghi đường dẫn vào plan."""
+    goc, dong, con = Path(du_an) / "Project/Docs/kho", [], AI_NHAN
+    for x in tat_ca(rieng):
+        if x["rieng"]:
+            con -= x["tep"].stat().st_size
+            if con < 0:
+                continue
+        try:
+            p = _chep(x, goc / ("am" if x["loai"] == "am" else "sticker"))
+        except OSError:  # một file hỏng không được chặn việc dựng
+            continue
+        dong.append(f"{p.relative_to(goc.parent).as_posix()} | {x['ten']} | {x['nhom']}" + (f" | {x['giay']}s" if x.get("giay") else ""))
+    goc.mkdir(parents=True, exist_ok=True)
+    (goc / "danh-sach.txt").write_text("đường dẫn ghi vào cột file | tên | nhóm | dài\n" + "\n".join(dong) + "\n", encoding="utf-8")
