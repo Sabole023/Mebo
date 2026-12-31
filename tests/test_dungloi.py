@@ -73,6 +73,10 @@ let B = ap(M, d.dbCat(M, 20)); const m = B.clip.find(c => c.lop === "V1" && c.da
 B = ap(M, d.dbTia(M, 1, true, 15)); assert(Math.abs(co(B, 1, 0) - 1.5) < .001);
 B = ap(M, d.dbToc(M, [1], 2)); assert(Math.abs(co(B, 1, .25) - 1.5) < .001);""")
 
+    def test_am_luong_lop(self):
+        self.js("""const M = mau(); let S = { ban: M, lich: [], vi: 0 }; S = d.dbGhi(S, "a", d.dbSuaLop(M, "A1", { db: -6 })); S = d.dbGhi(S, "b", d.dbSuaLop(S.ban, "A1", { tat: true })); assert.strictEqual(d.dbLopAm(S.ban, "A1"), 0);
+S = d.dbLui(S); assert(Math.abs(d.dbLopAm(S.ban, "A1") - .501) < .001); S = d.dbLui(S); assert.strictEqual(d.dbLopAm(S.ban, "A1"), 1); assert.strictEqual(S.ban.clip.length, M.clip.length); S = d.dbToi(d.dbToi(S)); assert.strictEqual(S.ban.lop.A1.tat, true); assert.strictEqual(d.dbSuaLop(M, "A1", { db: 0 }), null);""")
+
     def test_khung_goc(self):
         self.js("""const B = mau(), c = B.clip[0], x = (toc, v) => [d.dbPhat(B, { ...c, toc }, v), d.dbGoc(B, { ...c, toc }, v), d.dbKhoa({ ...c, toc })];
 assert.deepStrictEqual([x(1, 7), x(2, 7), x(.5, 7), x(-1, 0), x(-1, 99), x(-2, 49)], [[7, 7, "a"], [14, 14, "a|2"], [3.5, 3, "a|0.5"], [0, 99, "a|-1"], [99, 0, "a|-1"], [98, 1, "a|-2"]]);""")

@@ -20,8 +20,8 @@ function xemGl(cv) {
 // Phát tiếng: lấy từng giây của bản tiếng, xếp đúng mẫu, nên các đoạn nối nhau không hở và hình bám theo được.
 const XEM_TAN = 48000, XEM_BU = .906; // bộ chặn đỉnh của trình duyệt tự nâng tiếng lên một chút
 function xemTieng() {
-  let ctx, tong, day = [], da = new Set(), T0 = 0, tu = 0, kho = new Map(), lan = 0, muc = 1;
-  const mo = () => { if (ctx) return; ctx = new AudioContext({ sampleRate: XEM_TAN, latencyHint: "interactive" }); tong = ctx.createGain(); tong.gain.value = muc * XEM_BU; const c = ctx.createDynamicsCompressor(); c.threshold.value = -1.5; c.knee.value = 0; c.ratio.value = 20; c.attack.value = .002; c.release.value = .1; tong.connect(c).connect(ctx.destination); };
+  let ctx, tong, chung, do2, lopG = new Map(), day = [], da = new Set(), T0 = 0, tu = 0, kho = new Map(), lan = 0, muc = 1;
+  const mo = () => { if (ctx) return; ctx = new AudioContext({ sampleRate: XEM_TAN, latencyHint: "interactive" }); tong = ctx.createGain(); tong.gain.value = muc * XEM_BU; chung = ctx.createGain(); chung.connect(tong); const ch = ctx.createChannelSplitter(2); chung.connect(ch); do2 = [0, 1].map(i => { const a = ctx.createAnalyser(); a.fftSize = 2048; ch.connect(a, i); return a; }); const c = ctx.createDynamicsCompressor(); c.threshold.value = -1.5; c.knee.value = 0; c.ratio.value = 20; c.attack.value = .002; c.release.value = .1; tong.connect(c).connect(ctx.destination); };
   const giay = (url, i) => { // giây thứ i của file
     const k = `${url}|${i}`; let x = kho.get(k); if (x) { kho.delete(k); kho.set(k, x); return x; }
     x = fetch(url, { headers: { Range: `bytes=${44 + i * XEM_TAN * 4}-${43 + (i + 1) * XEM_TAN * 4}` } }).then(r => r.status === 206 ? r.arrayBuffer() : null).then(b => {
@@ -31,18 +31,20 @@ function xemTieng() {
   };
   const dung = () => { lan++; for (const x of day) try { x.disconnect(); x.stop?.(); } catch { /* đã hết */ } day = []; da = new Set(); };
   return {
+    datLop(B, rieng) { for (const [l, g] of lopG) g.gain.setTargetAtTime(rieng.size && !rieng.has(l) ? 0 : dbLopAm(B, l), ctx.currentTime, .01); }, // âm lượng cả lớp, nghe riêng
+    dinh: () => !ctx || ctx.state !== "running" ? [0, 0] : do2.map(a => { const x = new Float32Array(2048); a.getFloatTimeDomainData(x); let m = 0; for (const v of x) m = Math.max(m, Math.abs(v)); return m; }), // đỉnh trái, phải trước nút âm lượng nghe
     datMuc(v) { muc = v; if (tong) tong.gain.value = v * XEM_BU; },
     async bat(t) { mo(); await ctx.resume(); dung(); tu = t; T0 = Math.ceil((ctx.currentTime + .06) * XEM_TAN) / XEM_TAN; },
-    dung() { dung(); ctx?.suspend(); }, dong() { dung(); ctx?.close(); ctx = null; kho.clear(); },
+    dung() { dung(); ctx?.suspend(); }, dong() { dung(); ctx?.close(); ctx = null; lopG.clear(); kho.clear(); },
     nay: () => ctx && ctx.state === "running" ? tu + ctx.currentTime - T0 - (ctx.outputLatency || ctx.baseLatency || 0) : null, // giây trên phim đang nghe thấy
-    xep(B, duong) { // xếp trước hai giây
+    xep(B, duong, rieng = new Set()) { // xếp trước hai giây
       if (!ctx) return; const fps = B.fps[0] / B.fps[1], het = tu + ctx.currentTime - T0 + 2, l = lan;
       for (const c of B.clip) {
         const url = c.lop[0] === "A" && duong(c), dau = c.dau / fps, cuoi = dbCuoi(c) / fps; if (!url || dau > het || cuoi <= tu) continue;
         const lech = c.vao / fps - dau; let vol = null; // giây trong file = giây trên phim + lech
         for (let i = Math.floor(Math.max(tu, dau) + lech + 1e-6); i < c.ra / fps && i - lech < het; i++) {
           const k = `${c.id}|${i}`; if (da.has(k)) continue; da.add(k);
-          if (!vol) { vol = day.find(x => x.clip === c.id); if (!vol) { vol = ctx.createGain(); vol.clip = c.id; vol.connect(tong); day.push(vol); const bao = dbBao(c, fps), t = x => T0 + dau + x - tu; let dat = false;
+          if (!vol) { vol = day.find(x => x.clip === c.id); if (!vol) { vol = ctx.createGain(); vol.clip = c.id; let g = lopG.get(c.lop); if (!g) { lopG.set(c.lop, g = ctx.createGain()); g.gain.value = rieng.size && !rieng.has(c.lop) ? 0 : dbLopAm(B, c.lop); g.connect(chung); } vol.connect(g); day.push(vol); const bao = dbBao(c, fps), t = x => T0 + dau + x - tu; let dat = false;
             bao.forEach(([x, v], j) => { if (t(x) < T0) return; if (!dat) { dat = true; const [px, pv] = bao[j - 1] || [x, v]; vol.gain.setValueAtTime(j && x > px ? pv + (v - pv) * (tu - dau - px) / (x - px) : v, Math.max(T0, t(px))); } vol.gain.linearRampToValueAtTime(v, t(x)); }); } }
           giay(url, i).then(a => { if (!a || l !== lan) return;
             const a0 = Math.max(i, c.vao / fps, tu + lech), a1 = Math.min(i + a.length / XEM_TAN, c.ra / fps); let khi = T0 + a0 - lech - tu, tre = Math.max(0, ctx.currentTime + .005 - khi); if (a1 - a0 - tre <= 0) return;
@@ -125,12 +127,14 @@ function taoXem(cv, lay, bao) {
     if (!do_ || document.hidden || rot < do_.rot || n - do_.cuoi > 1000) do_ = { luc: n, vong: 0, rot, cuoi: n }; do_.vong++; do_.cuoi = n;
     if (n - do_.luc > 2000) { const nhip = do_.vong / (n - do_.luc) * 1000, mat = (rot - do_.rot) / ((n - do_.luc) / 1000); tocMay = nhip; do_ = null; if (nhip < 22 || mat > 12) bao.tut(); }
   }
-  const henXep = setInterval(() => chay && tieng.xep(B(), c => lay().duong(c, "tieng")), 200);
+  const henXep = setInterval(() => chay && xepTieng(), 200);
   const anDi = () => document.hidden && API.dung(); document.addEventListener("visibilitychange", anDi); // thu nhỏ cửa sổ thì trình duyệt ngừng vẽ, nên dừng luôn cả tiếng
+  function xepTieng() { tieng.xep(B(), c => lay().duong(c, "tieng"), lay().rieng); }
   const API = {
+    lopAm: () => tieng.datLop(B(), lay().rieng || new Set()), dinh: () => tieng.dinh(),
     get f() { return F; }, get chay() { return chay; }, get toc() { return tocMay; }, get soKhung() { return soKhung; }, may: () => { const e = G.g.getExtension("WEBGL_debug_renderer_info"); return e ? G.g.getParameter(e.UNMASKED_RENDERER_WEBGL) : ""; },
-    async phat() { if (chay || !cuoi()) return; if (F >= cuoi() - 1) F = 0; chay = true; lanNet++; co(); do_ = null; goc = { t: F / fps(), f: F, luc: performance.now() }; bao.doi(true);
-      try { await Promise.race([tieng.bat(F / fps()), xemTre(600)]); } catch { /* máy không có loa thì hình tự chạy theo đồng hồ */ } if (!chay) return tieng.dung(); goc.luc = performance.now(); tieng.xep(B(), c => lay().duong(c, "tieng")); raf = requestAnimationFrame(vong); },
+    async phat() { if (chay || !cuoi()) return; if (F >= cuoi() - 1) F = 0; chay = true; lanNet++; co(); tieng.datLop(B(), lay().rieng || new Set()); do_ = null; goc = { t: F / fps(), f: F, luc: performance.now() }; bao.doi(true);
+      try { await Promise.race([tieng.bat(F / fps()), xemTre(600)]); } catch { /* máy không có loa thì hình tự chạy theo đồng hồ */ } if (!chay) return tieng.dung(); goc.luc = performance.now(); xepTieng(); raf = requestAnimationFrame(vong); },
     dung() { if (!chay) return; chay = false; cancelAnimationFrame(raf); tieng.dung(); for (const x of o.values()) { x.v.pause(); x.v.playbackRate = 1; } bao.doi(false); tua(); lamNet(); },
     toi(f) { const p = chay; if (p) API.dung(); F = Math.max(0, Math.min(Math.max(0, cuoi() - 1), Math.round(f))); bao.nhip(F); if (p) API.phat(); else { co(); tua(); lamNet(); } },
     lai() { const p = chay; if (F >= cuoi()) F = Math.max(0, cuoi() - 1); if (p) { API.dung(); API.phat(); } else { co(); tua() || setTimeout(() => song && !chay && tua(), 300); lamNet(); } }, // bản dựng hoặc bản nhẹ vừa đổi

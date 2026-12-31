@@ -103,6 +103,13 @@ class BanDung(unittest.TestCase):
         d = B.doc_plan(self.da, "p.csv", fps)["clip"]
         self.assertEqual([(c["vao"], c["ra"], c["dau"], c["giu"]) for c in d], [(c["vao"], c["ra"], c["dau"], True) for c in ban["clip"]])
 
+    def test_am_luong_ca_lop(self):
+        ban = B.mo(self.da, "Export/Preview/Edit_001.mp4")
+        self.assertEqual(ban["lop"], {})
+        for lop in ({"A1": {"db": -4.5, "tat": False}}, {"A1": {"db": 0, "tat": True}, "A2": {"db": 3, "tat": False}}):
+            B.ghi_plan({**ban, "lop": lop}, self.docs / "p3.csv")
+            self.assertEqual(B.doc_plan(self.da, "p3.csv", Fraction(30))["lop"], lop)
+
     def test_tach_tieng_va_kiem(self):
         ban = B.mo(self.da, "Export/Preview/Edit_001.mp4")
         a = next(c for c in ban["clip"] if c["lop"] == "A1")

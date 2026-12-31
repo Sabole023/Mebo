@@ -652,7 +652,7 @@ def load(plan, fps, noi=None, co=None, nen_mau=True):  # plan.csv: track,file,in
             L = tracks.setdefault(t, []); prev = L[-1] if L else None; tail = prev["at"] + prev["n"] if prev else 0
             if at is None: at = fr(r["start"]) if r.get("start") else tail
             c = dict(p=p, d=d, a=a, n=b - a, at=at, fade=int(r.get("fade") or 0) if t[0] == "V" or "+" not in r["track"] else 0, end=end, row=i,
-                     lut=r.get("lut") and str((base / r["lut"]).resolve()), gain=r.get("gain") or "0", note=r.get("note", ""), muc=muc, toc=toc, anh=anh, hinh=t[0] == "V", lop=t, chinh=r.get("hinh") or "")
+                     lut=r.get("lut") and str((base / r["lut"]).resolve()), gain=r.get("gain") or "0", note=r.get("note", ""), muc=muc, toc=toc, anh=anh, hinh=t[0] == "V", lop=t, chinh=r.get("hinh") or "", lopdb=r.get("lopdb") or "")
             if at < tail: err.append(f"dong {i}: chong len clip truoc tren {t}")
             if t == "V1" and at > tail: print(f"CANH BAO dong {i}: V1 trong {at - tail} frame")
             if t[0] == "V":
@@ -696,6 +696,9 @@ def levels(tr, fps):  # gain "=-27": tu do am luong doan do va dua ve -27 dB tru
         _, e = ff("-ss", float(c["a"] / fps), "-t", float(c["n"] / fps), "-i", c["p"], "-vn", "-af", "volumedetect", "-f", "null", "-")
         m = re.search(r"mean_volume: (-?[\d.]+)", e); c["gain"] = round(min(18, float(c["gain"][1:]) - float(m[1])), 1) if m and float(m[1]) > -70 else 0.0
     with ThreadPoolExecutor(4) as ex: list(ex.map(one, [c for n, L in tr.items() if n[0] == "A" for c in L]))
+    for L in (L for n, L in tr.items() if n[0] == "A"):  # cot lopdb: am luong chung cua ca lop, dong nao co ghi thi tinh cho moi clip tren lop
+        g = next((c["lopdb"] for c in L if c.get("lopdb")), "")
+        for c in L if g else []: c["gain"] = -99.0 if g == "tat" else round(c["gain"] + float(g), 2)
     return tr
 
 def goc_du_an(plan):  # folder du an: noi co "Video raw", khong co thi dung folder chua plan

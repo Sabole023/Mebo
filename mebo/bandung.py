@@ -15,7 +15,7 @@ from .tep import doc_json, ghi_json
 APP = f"{canh.DOCS}/app"
 NHAP, TAY = f"{APP}/dung-nhap.json", f"{APP}/tu-chinh.json"
 COT = ["track", "file", "in", "out", "start", "fade", "lut", "gain", "note", "muc"]
-THEM = ["toc", "hinh"]  # chỉ ghi khi có clip dùng tới, để plan cũ giữ nguyên dạng
+THEM = ["toc", "hinh", "lopdb"]  # chỉ ghi khi có clip dùng tới, để plan cũ giữ nguyên dạng
 ANH = {".jpg", ".jpeg", ".png", ".webp", ".bmp", ".gif", ".tif", ".tiff"}
 _AN = getattr(subprocess, "CREATE_NO_WINDOW", 0)
 _LOP = re.compile(r"[VA][1-9]\d?")
@@ -122,7 +122,7 @@ def doc_plan(du_an: Path, plan: str, fps: Fraction) -> dict:
             return round(Fraction(str(s)) * fps)
         except (ValueError, ZeroDivisionError):
             raise LoiDung("Kế hoạch dựng của bản này có mốc giờ không đọc được") from None
-    clip, cuoi, n = [], {}, 0
+    clip, cuoi, n, chung = [], {}, 0, {}
 
     def moc(d):  # vao, ra tính bằng khung trên phim, đã chia tốc độ; tua ngược thì đếm từ cuối file. Giống load của vedit.py
         t, k = Fraction(1), tep[d["file"]]["khung"]
@@ -147,11 +147,13 @@ def doc_plan(du_an: Path, plan: str, fps: Fraction) -> dict:
         dau = fr(d["start"]) if d.get("start") else cuoi.get(lop[0], 0)
         for t in lop:
             n += 1
+            if t[0] == "A" and d.get("lopdb") and t not in chung:
+                chung[t] = {"db": 0 if d["lopdb"] == "tat" else max(-60, min(18, canh._so(d["lopdb"]))), "tat": d["lopdb"] == "tat"}
             clip.append({"id": n, "lop": t, "tep": d["file"], "vao": a, "ra": b, "dau": dau, "toc": toc, "hinh": (d.get("hinh") or "") if t[0] == "V" else "", "fade": int(canh._so(d.get("fade"))) if t[0] == "V" or len(lop) == 1 else 0,
                          "gain": d.get("gain") or "0", "db": db[i] if t[0] == "A" else 0, "muc": d.get("muc") or "", "lut": d.get("lut") or "", "note": d.get("note") or "", "noi": i + 1 if len(lop) > 1 else 10**6 + int(d["noi"]) if (d.get("noi") or "").isdigit() else 0,
                          "giu": bool(d.get("giu")), "cot": {k: v for k, v in d.items() if k not in COT and k not in THEM and k not in ("giu", "noi") and v}})
             cuoi[t] = dau + b - a
-    return {"clip": clip, "tep": tep}
+    return {"clip": clip, "tep": tep, "lop": chung}
 
 
 def mo(du_an: Path, video: str) -> dict:
@@ -200,6 +202,10 @@ def dong_plan(ban: dict) -> tuple[list[str], list[dict]]:
         return s(a * abs(t)), s(b * abs(t))
     ds = sorted(ban["clip"], key=lambda c: (c["dau"], c["lop"][0] != "V", int(c["lop"][1:])))
     ra, da = [], set()
+
+    def lopdb(t):  # tắt thì mức đang đặt không giữ, bật lại là 0
+        x = (ban.get("lop") or {}).get(t) or {}
+        return "tat" if x.get("tat") else f"{canh._so(x.get('db')):g}" if canh._so(x.get("db")) else ""
     for c in ds:
         if c["id"] in da:
             continue
@@ -208,7 +214,7 @@ def dong_plan(ban: dict) -> tuple[list[str], list[dict]]:
         tieng = cap or c
         da |= {c["id"], *([cap["id"]] if cap else [])}
         ra.append({"track": f"{c['lop']}+{cap['lop']}" if cap else c["lop"], "file": c["tep"], "in": vr(c)[0], "out": vr(c)[1], "start": s(c["dau"]), "fade": c["fade"] or "", "lut": c["lut"],
-                   "gain": tieng["gain"] if tieng["gain"] != "0" else "", "note": c["note"], "muc": tieng["muc"], **c["cot"], **({"toc": f"{c['toc']:g}"} if (c.get("toc") or 1) != 1 else {}), **({"hinh": c["hinh"]} if c.get("hinh") else {}), "giu": "x" if c["giu"] or (cap and cap["giu"]) else "", **({"noi": str(c["noi"])} if c["noi"] and not cap else {})})
+                   "gain": tieng["gain"] if tieng["gain"] != "0" else "", "note": c["note"], "muc": tieng["muc"], **c["cot"], **({"toc": f"{c['toc']:g}"} if (c.get("toc") or 1) != 1 else {}), **({"hinh": c["hinh"]} if c.get("hinh") else {}), **({"lopdb": g} if tieng["lop"][0] == "A" and (g := lopdb(tieng["lop"])) else {}), "giu": "x" if c["giu"] or (cap and cap["giu"]) else "", **({"noi": str(c["noi"])} if c["noi"] and not cap else {})})
     them = list(dict.fromkeys(k for d in ra for k in d if k not in COT and k != "giu"))
     return [*COT, *them, "giu"], ra
 

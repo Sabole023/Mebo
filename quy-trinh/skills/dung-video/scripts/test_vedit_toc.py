@@ -30,7 +30,7 @@ class Toc(unittest.TestCase):
     def tearDownClass(cls): cls._t.cleanup()
 
     def lam(self, *dong, ten="r"):
-        cot = ["track", "file", "in", "out", "start", "fade", "lut", "gain", "note", "muc", "toc", "hinh"]
+        cot = ["track", "file", "in", "out", "start", "fade", "lut", "gain", "note", "muc", "toc", "hinh", "lopdb"]
         with open(self.t / "p.csv", "w", encoding="utf-8-sig", newline="") as f:
             w = csv.DictWriter(f, cot, restval=""); w.writeheader(); w.writerows(dong)
         r = subprocess.run(["python", "-X", "utf8", str(Path(vedit.__file__)), "preview", "p.csv", f"{ten}.mp4", "--fps", "30", "--size", "64x36", "--crf", "4"], cwd=self.t, capture_output=True, text=True, encoding="utf-8")
@@ -72,6 +72,15 @@ class Toc(unittest.TestCase):
         nau, xanh = [184, 120, 64], [32, 64, 160]; rong = [int((np.abs(F[f, 18] - nau).max(axis=1) < 60).sum()) for f in (1, 14, 26)]
         for a, b in zip(rong, (17, 31, 44)): self.assertAlmostEqual(a, b, delta=3)
         gan(1, 2, 2, xanh); gan(10, 18, 32, nau); gan(45, 18, 48, nau); gan(45, 18, 10, [0, 0, 0]); gan(45, 3, 48, [0, 0, 0])
+
+    def test_am_luong_ca_lop(self):
+        def do(**a2):
+            p = self.lam(dict(track="V1", file="m.mp4", **{"in": "0", "out": "3"}), dict(track="A1", file="m.mp4", **{"in": "1.1", "out": "1.4"}, start="0.5"), dict(track="A1", file="m.mp4", **{"in": "1.1", "out": "1.4"}, start="1.5", gain="-3", **a2))
+            x = np.frombuffer(subprocess.run(["ffmpeg", "-v", "error", "-i", str(p), "-ac", "1", "-ar", "48000", "-f", "f32le", "-"], capture_output=True).stdout, np.float32)
+            return [20 * np.log10(np.sqrt(np.mean(x[int(t * 48000):int((t + .15) * 48000)] ** 2)) + 1e-6) for t in (.58, 1.58)]
+        goc, giam, tat = do(), do(lopdb="-6"), do(lopdb="tat")
+        for a, b in zip(goc, giam): self.assertAlmostEqual(a - b, 6, delta=.3)
+        self.assertLess(max(tat), -80)
 
     def test_anh(self):
         p = self.lam(dict(track="V1", file="m.mp4", **{"in": "0", "out": "2"}), dict(track="V2", file="a.png", **{"in": "0", "out": "1"}, start="0.5"))

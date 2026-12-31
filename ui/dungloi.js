@@ -68,8 +68,8 @@ function dbKiem(B) {
 
 // ---------- Khung làm việc ----------
 function dbDat(B, va) { // áp bản vá; trả về [bản mới, bản vá ngược]
-  const nguoc = {}, m = new Map(B.clip.map(c => [c.id, c]));
-  for (const [k, c] of Object.entries(va)) { const id = +k; nguoc[id] = m.get(id) ?? null; if (c) m.set(id, { ...m.get(id), ...c }); else m.delete(id); }
+  const nguoc = {}, m = new Map(B.clip.map(c => [c.id, c])); if (va.lop) { nguoc.lop = B.lop || {}; B = { ...B, lop: va.lop }; }
+  for (const [k, c] of Object.entries(va)) { if (k === "lop") continue; const id = +k; nguoc[id] = m.get(id) ?? null; if (c) m.set(id, { ...m.get(id), ...c }); else m.delete(id); }
   return [{ ...B, clip: [...m.values()].sort((a, b) => a.id - b.id) }, nguoc];
 }
 function dbLam(B, viec) { // viec sửa thẳng trên bản chép; sai luật thì cả thao tác bị bỏ
@@ -127,6 +127,8 @@ function dbRut(L, ids) { // lấy ra khỏi timeline; lớp Hình khép lại ch
 // ---------- Thao tác ----------
 const dbXoa = (B, ids, khep = true) => dbLam(B, L => { ids = dbNhom(B, ids); if (!ids.length) return false; if (khep) dbRut(L, ids); else L.bo(ids); });
 const dbTach = (B, ids) => dbLam(B, L => { for (const id of dbNhom(B, ids)) L.lay(id).noi = 0; });
+const dbLopAm = (B, lop) => { const x = B.lop?.[lop] || {}; return x.tat ? 0 : 10 ** ((x.db || 0) / 20); }; // hệ số của cả lớp
+const dbSuaLop = (B, lop, doi) => { const x = { db: 0, tat: false, ...B.lop?.[lop], ...doi }, cu = { db: 0, tat: false, ...B.lop?.[lop] }; return x.db === cu.db && x.tat === cu.tat ? null : { lop: { ...B.lop, [lop]: x } }; };
 const dbSua = (B, ids, doi) => dbLam(B, L => { for (const id of ids) { const c = L.lay(id); if (!c) continue; Object.assign(c, doi); L.tay.add(id); } });
 const dbToc = (B, ids, toc) => dbLam(B, L => { // giữ đúng đoạn hình đang dùng, chỉ đổi độ dài; cả nhóm đi cùng
   if (!(Math.abs(toc) >= .1 && Math.abs(toc) <= 10)) return false; const fps = B.fps[0] / B.fps[1]; let lam = 0;
@@ -205,7 +207,7 @@ function dbHut(B, f, gan, tru = [], them = []) { // mốc để hút tới: mép
 function dbGhi(S, ten, va) { // S: { ban, lich, vi } ; trả về trạng thái mới
   if (!va) return S; const [ban, day] = dbDat(S.ban, va), nguoc = {}; // cả hai chỉ còn giữ phần đã đổi, để bản nháp nhẹ
   va = { ...va };
-  for (const [id, cu] of Object.entries(day)) { const moi = va[id]; if (cu && moi) { const k = Object.keys(moi).filter(x => JSON.stringify(cu[x]) !== JSON.stringify(moi[x])); va[id] = Object.fromEntries(k.map(x => [x, moi[x]])); nguoc[id] = Object.fromEntries(k.map(x => [x, cu[x]])); } else nguoc[id] = cu; }
+  for (const [id, cu] of Object.entries(day)) { const moi = va[id]; if (id !== "lop" && cu && moi) { const k = Object.keys(moi).filter(x => JSON.stringify(cu[x]) !== JSON.stringify(moi[x])); va[id] = Object.fromEntries(k.map(x => [x, moi[x]])); nguoc[id] = Object.fromEntries(k.map(x => [x, cu[x]])); } else nguoc[id] = cu; }
   const lich = [...S.lich.slice(0, S.vi), { ten, xuoi: va, nguoc }].slice(-100);
   return { ...S, ban, lich, vi: lich.length };
 }
@@ -213,4 +215,4 @@ const dbLui = S => S.vi ? { ...S, ban: dbDat(S.ban, S.lich[S.vi - 1].nguoc)[0], 
 const dbToi = S => S.vi < S.lich.length ? { ...S, ban: dbDat(S.ban, S.lich[S.vi].xuoi)[0], vi: S.vi + 1 } : S;
 const dbTc = (f, fps) => { const n = Math.round(fps), s = Math.floor(f / n), p = x => String(x).padStart(2, "0"); return `${p(Math.floor(s / 3600))}:${p(Math.floor(s / 60) % 60)}:${p(s % 60)}:${p(f % n)}`; };
 
-if (typeof module !== "undefined") module.exports = { dbBao, dbCat, dbCatDau, dbCatDuoi, dbCatMuc, dbCuoi, dbDai, dbDat, dbDoi, dbGhi, dbGoc, dbGop, dbHut, dbKhoa, dbKhung, dbKiem, dbLui, dbMucTai, dbPhat, dbPhim, dbSua, dbTach, dbTc, dbThem, dbTia, dbToc, dbToi, dbXoa };
+if (typeof module !== "undefined") module.exports = { dbBao, dbCat, dbCatDau, dbCatDuoi, dbCatMuc, dbCuoi, dbDai, dbDat, dbDoi, dbGhi, dbGoc, dbGop, dbHut, dbKhoa, dbKhung, dbKiem, dbLopAm, dbLui, dbMucTai, dbPhat, dbPhim, dbSua, dbSuaLop, dbTach, dbTc, dbThem, dbTia, dbToc, dbToi, dbXoa };
