@@ -89,5 +89,30 @@ class Lop(unittest.TestCase):
             tr = vedit.load(self.d / "a.csv", Fraction(30), noi=Path(t), co=(320, 180)); self.assertEqual(sorted(tr), ["A1", "V1", "V2"]); c = tr["V2"][0]; self.assertTrue(c["p"].is_file()); self.assertEqual((c["at"], c["n"]), (6, 30)); self.assertTrue(c["note"].startswith("CHU"))
         self.assertEqual(sorted(vedit.load(self.d / "a.csv", Fraction(30))), ["A1", "V1"])
 
+    def test_hieu_ung_sang_premiere_va_davinci(self):
+        p = self.d / "nle.csv"
+        with open(p, "w", encoding="utf-8-sig", newline="") as h:
+            w = csv.DictWriter(h, COT, restval=""); w.writeheader(); w.writerows([
+                {"track": "V1+A1", "file": "do.mp4", "in": 0, "out": 1.5}, {"track": "V1+A1", "file": "lam.mp4", "in": .5, "out": 1.5, "fade": 10, "chuyen": "gat_trai"}, {"track": "V1+A1", "file": "do.mp4", "in": 0, "out": 1, "fx": "am_ban"},
+                {"track": "V2", "file": "xam.mp4", "in": 0, "out": .5, "start": .2, "hinh": "hoa:nhan"}, {"track": "V3", "in": 0, "out": 1, "start": 2, "fx": "am_ban"}])
+        for cho in ("premiere", "davinci"):
+            x = sp.run(["python", "-X", "utf8", vedit.__file__, "build", str(p), str(self.d / f"{cho}.xml"), "--fps", "30", "--size", "320x180", "--name", "x", "--cho", cho, "--tieng", str(self.d / cho)], capture_output=True, text=True, encoding="utf-8")
+            self.assertEqual(x.returncode, 0, x.stdout[-800:] + x.stderr[-2500:])
+        import opentimelineio as otio
+        tl = otio.adapters.read_from_file(str(self.d / "premiere.otio")); V = {t.name: t for t in tl.video_tracks()}
+        ds = lambda n: [(Path(c.media_reference.target_url).stem.split("_")[0], round(c.range_in_parent().start_time.value), round(c.duration().value), c.enabled) for c in V[n].find_clips()]
+        self.assertEqual(ds("V1"), [("do", 0, 40, True), ("ChuyenCanh", 40, 10, True), ("lam", 50, 25, True), ("do", 75, 30, True)])
+        self.assertEqual(ds("V2"), [("HieuUng", 6, 15, True)]); self.assertEqual(ds("V3"), [("HieuUng", 60, 30, True)])
+        self.assertEqual(ds("V4"), [("xam", 6, 15, False), ("do", 75, 30, False)])
+        c = {n: list(V[n].find_clips()) for n in V}; f = lambda x: x.media_reference.target_url; dau = lambda x: round(x.source_range.start_time.value)
+        self.gan(self.diem(f(c["V1"][1]), 5, .05, .5), (192, 32, 32)); self.gan(self.diem(f(c["V1"][1]), 5, .95, .5), (32, 32, 192)); self.assertEqual(self.so_khung(f(c["V1"][1])), 10)
+        self.gan(self.diem(f(c["V2"][0]), dau(c["V2"][0]) + 5, .5, .5), (96, 16, 16)); a = c["V3"][0]
+        self.gan(self.diem(f(a), dau(a) + 5, .5, .5), (223, 223, 63)); self.gan(self.diem(f(a), dau(a) + 20, .5, .5), (192, 32, 32))
+        self.assertEqual((self.d / "premiere.xml").read_text("utf-8").count("<enabled>FALSE</enabled>"), 2); self.assertEqual((self.d / "davinci.fcpxml").read_text("utf-8").count('enabled="0"'), 2)
+
+        x = sp.run(["python", "-X", "utf8", vedit.__file__, "layers", str(p), str(self.d / "capcut"), "--fps", "30", "--size", "320x180"], capture_output=True, text=True, encoding="utf-8")
+        self.assertEqual(x.returncode, 0, x.stdout[-800:] + x.stderr[-2500:]); ten = {q.name[:2]: q for q in (self.d / "capcut").iterdir()}; self.assertEqual(sorted(ten), ["A1", "V1", "V2", "V3"])
+        self.gan(self.diem(ten["V1"], 45, .95, .5), (32, 32, 192)); self.gan(self.diem(ten["V3"], 65, .5, .5), (223, 223, 63))
+
 
 if __name__ == "__main__": unittest.main()
