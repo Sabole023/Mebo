@@ -177,7 +177,7 @@ class Soat(test_dieuphoi.Vong):
         self.gia("ok", GIA_SUA="ngu")
         trangthai.ghi(self.da, {**trangthai.doc(self.da), "giai_doan": "G3", "nhac": "da_chon", "trang_thai": "moi"})
         self.dp.chay(self.da)
-        self._cho_den(lambda: "Edit_002.mp4" in self.video())
+        self._cho_den(lambda: "Edit_002.mp4" in self.video() and (trangthai.doc(self.da)["viec"] or {}).get("da_gui"))  # có phim rồi mà app chưa kịp ghi số phiên thì chưa phải lúc tắt
         self.dp.tat()
         t = trangthai.doc(self.da)
         self.assertEqual((t["trang_thai"], t["soat"]["buoc"], t["viec"]["da_gui"]), ("tam_dung", "sua", True))
