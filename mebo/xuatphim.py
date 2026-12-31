@@ -5,6 +5,7 @@ import os
 import re
 import shutil
 import subprocess
+import sys
 import tempfile
 import threading
 import time
@@ -359,6 +360,7 @@ class HangCho:
             f.seek(0)
             chu = f.read().decode("utf-8", "replace")
             if p.returncode:
+                print(chu[-1500:], file=sys.stderr)  # vào nhật ký lỗi của Mebo
                 loi = next((d[4:].strip() for d in reversed(chu.splitlines()) if d.startswith("LOI:")), "")
                 raise LoiXuatPhim("Ổ đĩa đầy" if "No space left" in chu else f"Không xuất được{': ' + loi if loi else '. Hãy thử lại'}")
             return chu

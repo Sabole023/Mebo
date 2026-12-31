@@ -324,7 +324,7 @@ class TestXuatPhim(Nen):
         (da / "Project/Docs/a.cube").write_text("LUT_3D_SIZE 2\n" + "".join(f"{r} {g} {b}\n" for b in (0, 1) for g in (0, 1) for r in (0, 1)), encoding="utf-8")
         for p in ("C1.mp4", "C2.mp4", "Export/Preview/Edit_001.mp4"):
             (da / p).parent.mkdir(parents=True, exist_ok=True)
-            subprocess.run(["ffmpeg", "-v", "error", "-y", "-f", "lavfi", "-i", "testsrc2=s=320x180:r=30:d=1", "-pix_fmt", "yuv420p", str(da / p)], check=True)
+            subprocess.run(["ffmpeg", "-v", "error", "-y", "-f", "lavfi", "-i", f"testsrc2=s=320x180:r=30:d={2 if 'Edit' in p else 1}", "-pix_fmt", "yuv420p", str(da / p)], check=True)
         trangthai.ghi(da, {**trangthai.doc(da), "giai_doan": "G5", "trang_thai": "xong", "nhac": "da_chon"})
         self.da, self.k = da, {"ten": self.ten, "video": "Export/Preview/Edit_001.mp4"}
         self.addCleanup(self.api.hang.tat)
