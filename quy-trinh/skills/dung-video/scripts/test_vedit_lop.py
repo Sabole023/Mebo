@@ -70,6 +70,14 @@ class Lop(unittest.TestCase):
                       {"track": "V2", "in": 0, "out": ".5", "start": "1.5", "chu": "*Hai*\\ndòng", "kieu": "hoa:1 maut:0000ff co:20 vt:gg nen:hop maun:0000ff don:100 mau:0000ff"})
         self.gan(self.diem(r, 10, .5, .5), (192, 32, 32)); self.gan(self.diem(r, 20, .5, .5), (0, 255, 0), 20); self.gan(self.diem(r, 35, .5, .5), (192, 32, 32)); self.gan(self.diem(r, 50, .5, .5), (0, 0, 255), 20); self.gan(self.diem(r, 20, .05, .05), (192, 32, 32))
 
+    def test_motion_graphic(self):
+        r = self.phim({"track": "V1+A1", "file": "do.mp4", "in": 0, "out": 2}, {"track": "V2", "in": 0, "out": 1, "start": .5, "chu": "MƯA|dòng nhỏ", "kieu": "dh:toi_gian/cuoi_phim"}, {"track": "V3", "in": 0, "out": ".6", "start": 0, "chu": "|", "kieu": "dh:dien_anh/nhan_vat anh:lam.mp4#0.5 kv:1 kr:1"}, ten="mg.csv")
+        self.gan(self.diem(r, 9, .9, .2), (32, 32, 192), 40); self.gan(self.diem(r, 30, .03, .5), (21, 19, 19), 14); self.gan(self.diem(r, 55, .5, .5), (192, 32, 32)); self.assertEqual(self.so_khung(r), 60)
+        for kieu, loi in (("dh:toi_gian/khong_co", "khong_co"), ("dh:toi_gian/khung_anh anh:anh/mat.png", "khong thay anh")):
+            p = self.d / "sai3.csv"; p.write_text(f"track,file,in,out,start,chu,kieu\nV1+A1,do.mp4,0,2,,,\nV2,,0,1,0,Chào,{kieu}\n", "utf-8-sig")
+            x = sp.run(["python", "-X", "utf8", vedit.__file__, "preview", str(p), str(self.d / "sai3.mp4"), "--fps", "30"], capture_output=True, text=True, encoding="utf-8")
+            self.assertNotEqual(x.returncode, 0); self.assertIn(loi, x.stdout + x.stderr)
+
     def test_phu_de_tu_file(self):
         (self.d / "phu-de.srt").write_text("1\n00:00:00,200 --> 00:00:00,600\nMột câu\n\n2\n00:00:01,000 --> 00:00:01,400\nCâu hai\n", "utf-8")
         r = self.phim({"track": "V1+A1", "file": "do.mp4", "in": 0, "out": 2}, {"track": "V2", "in": 0, "out": 2, "start": 0, "chu": "@phu-de.srt", "kieu": "co:20 vt:gg nen:hop maun:00ff00 don:100 bo:0 mau:00ff00"})

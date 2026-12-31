@@ -720,10 +720,11 @@ class Api:
                 raise LoiApi(f"Không mở được ảnh {f.name}")
         return ra
 
-    def dung_hinh(self, ten: str, tep: str, giay: float, fps: list[int]) -> dict:
+    def dung_hinh(self, ten: str, tep: str, giay: float, fps: list[int], lut: str = "") -> dict:
         """Lấy một khung của clip thành ảnh nét đủ, để đặt vào timeline."""
         da = self._du_an(ten)
-        p = bandung.nhap_anh(da, (da / canh.DOCS / tep).resolve(), max(0.0, float(giay)))
+        l = (da / canh.DOCS / lut).resolve() if lut else None
+        p = bandung.nhap_anh(da, (da / canh.DOCS / tep).resolve(), max(0.0, float(giay)), l if l and l.suffix.lower() == ".cube" and l.is_file() else None)
         if not p:
             raise LoiApi("Không lấy được khung hình này")
         return self._tt_anh(da, p, fps)

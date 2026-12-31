@@ -8,7 +8,7 @@ function tcNap(ten) { // nạp nét thường và nét đậm của một phông
   const f = TD?.phong.find(x => x.ten === ten); if (!f) return Promise.resolve(false); let x = TC_NAP.get(ten); if (x) return x;
   TC_NAP.set(ten, x = Promise.all([["400", f.thuong], ["700", f.dam]].map(async ([weight, ma]) => document.fonts.add(await new FontFace(ten, `url("../font/${ma}")`, { weight }).load()))).then(() => true, () => { TC_NAP.delete(ten); return false; })); return x;
 }
-function tcNapHet() { const T = TD; if (!T?.phong.length) return; for (const p of new Set(T.S.ban.clip.filter(c => c.chu).map(c => cvPhong(cvDoc(c.kieu))))) if (!TC_NAP.has(p)) tcNap(p).then(co => { if (co && TD === T) { T.X.phong(); tdVeKhung(); } }); }
+function tcNapHet() { const T = TD; if (!T?.phong.length) return; for (const p of new Set(T.S.ban.clip.filter(c => c.chu).flatMap(c => cvCacPhong(cvDoc(c.kieu))))) if (!TC_NAP.has(p)) tcNap(p).then(co => { if (co && TD === T) { T.X.phong(); tdVeKhung(); } }); }
 
 // ---------- Thao tác ----------
 const tcKieuMoi = () => tdB().h > tdB().w ? "k:pd_tiktok" : "k:pd_gon", tcPd = () => tdB().clip.filter(dbPd).sort((a, b) => a.dau - b.dau);
@@ -18,7 +18,7 @@ function tcDs() { const ds = tdB().clip.filter(c => c.chu && TD.chon.has(c.id));
 const tcTheoMau = (k, o) => ({ ...cvDoc("k:" + k), pd: o.pd, gio: o.gio });
 function tcThem(k, f, lop) { // k: kiểu có sẵn
   if (CV_MAU[k][1] === "Phụ đề") { if (tcPd().length) { if (tcSua("Đổi kiểu phụ đề", o => tcTheoMau(k, o), false, TD.pdHet || !tcDs().some(dbPd) ? tcPd() : tcDs())) tcMoPd("kieu"); return; } return tcThemCau(f, "k:" + k); }
-  const ds = tdB().clip.filter(c => TD.chon.has(c.id)); if (ds.length && !lop && ds.every(c => c.chu && !dbPd(c))) { if (tcSua("Đổi kiểu chữ", o => tcTheoMau(k, o), false, ds)) veTcDung(); return; } // đang chọn chữ thì đổi kiểu chữ đó
+  const ds = tdB().clip.filter(c => TD.chon.has(c.id)); if (ds.length && !lop && ds.every(c => c.chu && !dbPd(c) && !cvDoc(c.kieu).dh)) { if (tcSua("Đổi kiểu chữ", o => tcTheoMau(k, o), false, ds)) veTcDung(); return; } // đang chọn chữ thì đổi kiểu chữ đó
   const dai = Math.round(3 * tdFps()); if (tpThemLop("Thêm chữ", f, { dai, chu: "Chữ của bạn", kieu: "k:" + k, lop })) { tcToi(tdB().clip.find(c => TD.chon.has(c.id))); const o = $("#td-loi"); o?.focus(); o?.select(); }
 }
 const tcToi = c => { TD.X.dung(); TD.X.toi(c.dau + Math.min(dbDai(c) - 1, Math.round(.7 * tdFps()))); tdDuoi(); }; // qua đoạn chữ đang hiện dần, để thấy chữ mà sửa
@@ -38,7 +38,7 @@ const TC_FILE = {
   nghe: async () => { const T = TD, { tep, ...ban } = T.S.ban; if (T.dangNghe) return; T.dangNghe = true; veTcDung(); bao("Đang nghe lời trong phim, bạn cứ chỉnh tiếp"); const ds = await goi("nghe_phu_de", { ten: T.ten, ban: { ...ban, tep: {} } }); T.dangNghe = false; if (TD !== T) return; veTcDung(); if (ds) ds.length ? tcDatCa(ds, "Tạo phụ đề từ lời nói") : bao("Không nghe thấy lời nói nào trong phim"); } };
 
 // ---------- Ô chữ trên màn xem ----------
-let tcGiay = null; function tcO(c, s) { tcGiay ||= document.createElement("canvas").getContext("2d"); const B = tdB(), L = cvXep(tcGiay, B.w, B.h, c.chu, cvDoc(c.kieu)); return { cx: L.X + s.x * B.w, cy: L.Y + s.y * B.h, w: (L.w + 2 * L.nen + L.px * .3) * s.co, h: (L.h + L.nen) * s.co, goc: s.xoay }; }
+let tcGiay = null; function tcO(c, s) { const o1 = cvDoc(c.kieu); if (o1.dh) return dhKhung(tdB().w, tdB().h, c.chu, o1, dbDai(c) / tdFps(), s); tcGiay ||= document.createElement("canvas").getContext("2d"); const B = tdB(), L = cvXep(tcGiay, B.w, B.h, c.chu, cvDoc(c.kieu)); return { cx: L.X + s.x * B.w, cy: L.Y + s.y * B.h, w: (L.w + 2 * L.nen + L.px * .3) * s.co, h: (L.h + L.nen) * s.co, goc: s.xoay }; }
 function tcDoiLe(c, k, dy) { // kéo phụ đề lên xuống: canh theo mép gần nhất, để câu một dòng hay hai dòng đều ngồi đúng chỗ
   const H = tdB().h, y = Math.min(H, Math.max(0, k.cy + dy)), cot = cvDoc(c.kieu).vt[1], tren = y < H * .4, le = tren ? y - k.h / 2 : H - y - k.h / 2; return { vt: (tren ? "t" : "d") + cot, ley: +Math.min(45, Math.max(0, le / H * 100)).toFixed(1) };
 }
@@ -49,6 +49,7 @@ function tcVeCanh() { // vạch canh và vùng an toàn
 
 // ---------- Bảng kiểu chữ ----------
 function tcBang(ds, khoa_) {
+  if (cvDoc(ds[0].kieu).dh) return ddBang(ds.filter(c => cvDoc(c.kieu).dh), khoa_);
   const c = ds[0], loi = h("textarea", { id: "td-loi", rows: "3", disabled: khoa_, "aria-label": "Nội dung chữ", oninput: e => { const v = e.target.value; v.trim() && lamDung("Sửa chữ", dbSua(tdB(), ds.map(x => x.id), { chu: v }), true); }, onchange: () => { TD.gop = null; veTcDung(); } }); loi.value = c.chu;
   return [h("label", { class: "td-loi" }, loi, h("small", { class: "mo" }, "Bọc *từ* bằng dấu sao để tô màu nhấn")), tcKieu(c, khoa_)];
 }

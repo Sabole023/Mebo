@@ -1,6 +1,6 @@
 # 3b. Hiệu ứng, chuyển cảnh, bộ lọc và chữ
 
-Đọc khi bản dựng cần một trong các thứ này. Mỗi thứ là một ô trong `plan.csv`, người dùng thấy và sửa được từng thứ trong app. Không vẽ sẵn thành file `.mov` nếu bảng dưới đã có.
+Đọc khi bản dựng cần một trong các thứ này. Mỗi thứ là một ô trong `plan.csv`, người dùng thấy và sửa được từng thứ trong app. Không vẽ sẵn thành file `.mov` nếu bảng dưới đã có. Motion graphic (tiêu đề đồ họa, số liệu, bảng tên, giấy khen, khung ảnh) ở `3c-do-hoa.md`.
 
 ## Khi nào dùng
 
@@ -75,9 +75,17 @@ V4,,0,3,0.5,,Tiêu đề,,,Phở bò *nóng hổi*,k:tieu_de mau:ffffff,
 ## Chuyển cảnh (`chuyen`)
 
 - Cơ bản: `mo` Mờ dần, `toi` Qua màn đen, `trang` Qua màn trắng, `mo_net` Nhòe rồi rõ, `chop_trang` Chớp trắng, `sang_bung` Bừng sáng
-- Trượt: `truot_trai` Trượt đè trái, `truot_phai` Trượt đè phải, `truot_len` Trượt đè lên, `truot_xuong` Trượt đè xuống, `day_trai` Đẩy trái, `day_phai` Đẩy phải, `day_len` Đẩy lên, `day_xuong` Đẩy xuống, `keo_trai` Kéo đi trái, `keo_phai` Kéo đi phải, `keo_len` Kéo đi lên, `keo_xuong` Kéo đi xuống
-- Vút nhanh: `vut_trai` Vút trái, `vut_phai` Vút phải, `vut_len` Vút lên, `vut_xuong` Vút xuống, `phong_vao` Lao vào, `phong_ra` Lùi ra, `xoay_vut` Xoáy vút, `rung_cat` Rung giật
+- Trượt: `truot_trai` Trượt đè trái, `truot_phai` Trượt đè phải, `truot_len` Trượt đè lên, `truot_xuong` Trượt đè xuống, `day_trai` Đẩy trái, `day_phai` Đẩy phải, `day_len` Đẩy lên, `day_xuong` Đẩy xuống, `keo_trai` Kéo đi trái, `keo_phai` Kéo đi phải, `keo_len` Kéo đi lên, `keo_xuong` Kéo đi xuống, `day_nay` Đẩy có đà nảy
+- Vút nhanh: `vut_trai` Vút trái, `vut_phai` Vút phải, `vut_len` Vút lên, `vut_xuong` Vút xuống, `xoay_vut` Xoáy vút, `rung_cat` Rung giật, `lia_cheo` Lia chéo, `lan_khung` Lăn khung hình, `lac_tay` Lắc tay máy
+- Zoom: `phong_vao` Zoom in nhanh, `phong_ra` Zoom out nhanh, `zoom_vao_muot` Zoom in mượt, `zoom_ra_muot` Zoom out mượt, `zoom_giat` Zoom giật theo nhịp, `zoom_nay` Zoom nảy, `zoom_xoay` Zoom xoáy, `zoom_xuyen` Zoom xuyên qua điểm chọn
+- Chất phim: `chay_cuon` Cháy cuộn phim, `giat_phim` Giật cuộn phim, `may_chieu` Máy chiếu slide, `mo_sang` Mơ sáng
+- Nhịp nhanh: `chop_hai` Chớp hai cảnh theo phách
+- Hình khối: `chia_ba_khung` Chia ba khung, `tron_mo` Vòng tròn mở, `tron_dong` Vòng tròn đóng, `thoi` Hình thoi, `tim` Trái tim, `sao` Ngôi sao, `o_co` Bàn cờ, `o_ngau` Ô ngẫu nhiên, `dai_lech` Dải so le, `dai_doc` Cột so le, `mat_nham` Chớp mắt, `thu_lai` Thu nhỏ rồi mở
+- Đặc biệt: `bong_ma` Bóng ma, `guong_doi` Gương đôi, `hat` Tan thành hạt, `chay` Cháy giấy, `pixel` Vỡ ô vuông, `glitch` Nhiễu số, `nhieu_tv` Đổi kênh tivi, `song_nuoc` Gợn nước, `xoan` Xoắn vào nhau, `lech_mau` Tách màu, `lot_sang` Vệt sáng phim, `theo_sang` Theo vùng sáng, `muc_loang` Mực loang
+- Giấy: `xe_giay` Xé giấy, `vo_giay` Vò giấy, `polaroid_bay` Ảnh polaroid bay, `vet_co` Vệt cọ sơn
 - Gạt: `gat_trai` Gạt trái, `gat_phai` Gạt phải, `gat_len` Gạt lên, `gat_xuong` Gạt xuống, `gat_cheo` Gạt chéo, `gat_cheo_nguoc` Gạt chéo ngược, `mo_cua` Mở cửa ngang, `mo_cua_doc` Mở cửa dọc, `dong_cua` Khép cửa, `rem_doc` Rèm dọc, `rem_ngang` Rèm ngang, `kim_dong_ho` Kim đồng hồ, `man_san_khau` Màn sân khấu
-- Hình khối: `tron_mo` Vòng tròn mở, `tron_dong` Vòng tròn đóng, `thoi` Hình thoi, `tim` Trái tim, `sao` Ngôi sao, `o_co` Bàn cờ, `o_ngau` Ô ngẫu nhiên, `dai_lech` Dải so le, `dai_doc` Cột so le, `mat_nham` Chớp mắt, `thu_lai` Thu nhỏ rồi mở
 - Không gian: `lat` Lật thẻ, `khoi_lap` Khối lập phương, `roi` Rơi xuống, `nay` Rơi nảy, `lat_trang` Lật trang
-- Đặc biệt: `hat` Tan thành hạt, `chay` Cháy giấy, `pixel` Vỡ ô vuông, `glitch` Nhiễu số, `nhieu_tv` Đổi kênh tivi, `song_nuoc` Gợn nước, `xoan` Xoắn vào nhau, `lech_mau` Tách màu, `lot_sang` Vệt sáng phim, `theo_sang` Theo vùng sáng, `muc_loang` Mực loang
+- Hay dùng. Phim: `mo` `toi` `trang` `mo_sang` `mo_net` `lot_sang` `chay_cuon` `tron_dong`. Vlog: `zoom_vao_muot` `vut_trai` `vut_phai` `lia_cheo` `xe_giay` `polaroid_bay` `may_chieu` `lac_tay`. TikTok: `zoom_giat` `zoom_nay` `zoom_xoay` `chop_hai` `lan_khung` `chia_ba_khung` `glitch` `day_nay`.
+- `zoom_xuyen@0.3,0.6` là xuyên qua điểm ở 30% bề ngang, 60% bề cao của clip trước; bỏ trống là giữa khung. Chọn điểm có lỗ hay khoảng trống: cửa sổ, vòng tay, ống kính.
+- Kiểu có nhịp (`zoom_giat` ba nhịp, `chop_hai` ba lần chớp) dài đúng một ô nhịp của nhạc thì các nhịp mới rơi vào phách. Zoom và lia hợp nhất khi hai cảnh cùng chiều máy.
+- Độ dài: mờ và mơ 0,6 tới 1,2 giây; zoom, lia, lăn 0,3 tới 0,5 giây; giấy, polaroid, máy chiếu 0,8 tới 1,2 giây.

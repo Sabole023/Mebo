@@ -14,6 +14,7 @@ QUY_TRINH = f"{DOCS}/quy-trinh"  # nơi antigravity.chuan_bi chép quy trình v�
 MO_THEM = 3
 HAI = r"(?<!\w)hài(?!\w)"
 HIEU_UNG = "quy-trinh/3b-hieu-ung-va-chu.md"  # tra cứu, chỉ mở khi cần
+DO_HOA = "quy-trinh/3c-do-hoa.md"
 
 # Dấu hiệu trong kịch bản và brief -> vì sao đáng chú ý
 DAU_HIEU = {
@@ -313,6 +314,8 @@ def ghep(skill: Path, quy_uoc: Path, du_an: Path, b: dict, gd: list[str], nhac: 
          "# Quy ước của app\n\n" + _quy_uoc(quy_uoc, gd, nhac, th), *_quy_trinh(skill, gd, nhac)]
     if "G3" in gd and not nhac and (skill / HIEU_UNG).exists():
         p.append(f"# Hiệu ứng, chuyển cảnh, bộ lọc và chữ\n\nPhim cần thứ nào trong đây thì mở `{QUY_TRINH}/{HIEU_UNG}` một lần (file này được mở): có cách viết vào plan.csv và đủ tên dùng được. Không tự đặt tên khác, không vẽ `.mov` cho thứ đã có sẵn.")
+        if (skill / DO_HOA).exists():
+            p.append(f"# Đồ họa (motion graphic)\n\nPhim cần tiêu đề đồ họa, số liệu, bảng tên, khung ảnh, giới thiệu nhân vật thì mở `{QUY_TRINH}/{DO_HOA}` một lần, chọn một bộ phong cách, rồi mở đúng một file của bộ đó trong `{QUY_TRINH}/quy-trinh/do-hoa/`.")
     if {"G0", "G3"} & set(gd) and (hs := _ho_so(skill)):
         p.append("# Gu của người dùng\n\n" + hs)
     p.append("# Kho tàng cho phim này\n\n" + "\n\n".join(f"## [File {m.file}] {m.ten}\n(Vì sao: {m.vi})\n\n{m.chu}".strip() for m in dung))

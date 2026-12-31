@@ -1,13 +1,17 @@
 """Bản dựng cho màn Tự chỉnh: đọc plan.csv thành các clip theo khung hình, và ghi ngược lại. Không gọi AI, không đụng source."""
 import csv
+import hashlib
 import json
 import os
 import re
+import shutil
 import subprocess
+import tempfile
 import time
 from concurrent.futures import ThreadPoolExecutor
 from fractions import Fraction
 from pathlib import Path, PureWindowsPath
+from urllib.parse import unquote
 
 from . import canh, may, phude, source
 from .tep import doc_json, ghi_chu, ghi_json
@@ -79,12 +83,12 @@ def thong_tin(du_an: Path, tep: list[str], fps: Fraction) -> dict[str, dict]:
         return dict(zip(tep, ex.map(mot, tep)))
 
 
-def nhap_anh(du_an: Path, f: Path, giay: float | None = None) -> Path | None:
-    """Chép ảnh vào dự án, xoay sẵn cho đúng chiều. Có giay thì f là video, lấy khung ở giây đó."""
+def nhap_anh(du_an: Path, f: Path, giay: float | None = None, lut: Path | None = None) -> Path | None:
+    """Chép ảnh vào dự án, xoay sẵn cho đúng chiều. Có giay thì f là video, lấy khung ở giây đó, áp lut nếu có."""
     dich = Path(du_an) / canh.DOCS / "anh"
     dich.mkdir(parents=True, exist_ok=True)
     goc = re.sub(r"[^\w-]+", "_", f.stem).strip("_")[:60] or "anh"
-    p, i = dich / f"{goc}{'' if giay is None else f'_{round(giay * 1000)}'}.png", 1
+    p, i = dich / f"{goc}{'' if giay is None else f'_{round(giay * 1000)}_{hashlib.md5(str(f.resolve()).lower().encode()).hexdigest()[:5]}'}{f'_{hashlib.md5(lut.read_bytes()).hexdigest()[:6]}' if lut else ''}.png", 1
     if giay is not None and p.is_file():
         return p
     while p.exists():
@@ -93,8 +97,11 @@ def nhap_anh(du_an: Path, f: Path, giay: float | None = None) -> Path | None:
     d, tam = soi(f) if f.is_file() else None, p.with_name(f"tam-{p.name}")
     if not d or not d["hinh"]:
         return None
-    vf = f"scale='min(7680,iw)':-2{'' if d['trong'] or giay is None else ':in_color_matrix=bt709'},format={'rgba' if d['trong'] else 'rgb24'}"
-    r = subprocess.run(["ffmpeg", "-v", "error", "-y", *(["-ss", f"{giay:.6f}"] if giay is not None else []), "-i", str(f), "-map", "0:v:0", "-frames:v", "1", "-vf", vf, str(tam)], capture_output=True, stdin=subprocess.DEVNULL, creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0), timeout=120)
+    vf = f"scale='min(7680,iw)':-2{'' if d['trong'] or giay is None or f.suffix.lower() in ANH else ':in_color_matrix=bt709'},{'format=gbrap10le,lut3d=mau.cube,' if lut else ''}format={'rgba' if d['trong'] else 'rgb24'}"
+    with tempfile.TemporaryDirectory() as cho:
+        if lut:
+            shutil.copyfile(lut, Path(cho) / "mau.cube")
+        r = subprocess.run(["ffmpeg", "-v", "error", "-y", *(["-ss", f"{giay:.6f}"] if giay is not None else []), "-i", str(f.resolve()), "-map", "0:v:0", "-frames:v", "1", "-vf", vf, str(tam.resolve())], capture_output=True, stdin=subprocess.DEVNULL, creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0), timeout=120, cwd=cho)
     if r.returncode or not tam.is_file():
         tam.unlink(missing_ok=True)
         return None
@@ -116,12 +123,31 @@ def _db(docs: Path, d: dict) -> float:
     return round(min(18, canh._so(g[1:]) - float(m[1])), 1) if m and float(m[1]) > -70 else 0.0
 
 
+def _anh_mg(du_an: Path, d: dict) -> str:
+    """Ảnh trong motion graphic do AI ghi, kể cả khung lấy từ video (video#giây), thành ảnh nằm trong dự án để màn xem mở được."""
+    docs, ra = Path(du_an) / canh.DOCS, []
+    for k in (d.get("kieu") or "").split():
+        if k.startswith("anh:"):
+            moi = []
+            for x in filter(None, k[4:].split(",")):
+                tep, _, giay = x.partition("#")
+                f, video = docs / unquote(tep), Path(unquote(tep)).suffix.lower() not in ANH
+                if f.is_file() and (video or not tep.startswith("anh/")):
+                    lut = docs / d["lut"] if video and d.get("lut") and (docs / d["lut"]).is_file() else None
+                    p = nhap_anh(du_an, f, max(0.0, canh._so(giay)), lut)
+                    x = f"anh/{p.name}" if p else x
+                moi.append(x)
+            k = "anh:" + ",".join(moi)
+        ra.append(k)
+    return " ".join(ra)
+
+
 def doc_plan(du_an: Path, plan: str, fps: Fraction) -> dict:
     """{"clip": [...], "tep": {...}}. Dòng "V1+A1" thành hai clip nối nhau (cùng noi)."""
     docs = Path(du_an) / canh.DOCS
     tao_trong(du_an)
     dong = canh.bung(docs, [d for d in canh._doc(docs / plan) if d.get("track") and d.get("file")])
-    dong = [{**d, "file": canh.TRONG} if canh.loai_lop(d) else d for d in dong]
+    dong = [{**d, "file": canh.TRONG, **({"kieu": _anh_mg(du_an, d)} if "anh:" in (d.get("kieu") or "") else {})} if canh.loai_lop(d) else d for d in dong]
     tep = thong_tin(du_an, list(dict.fromkeys(d["file"] for d in dong)), fps)
     with ThreadPoolExecutor(may.luong(4)) as ex:
         db = list(ex.map(lambda d: _db(docs, d) if "A" in d["track"].upper() else 0.0, dong))

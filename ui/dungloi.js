@@ -177,7 +177,7 @@ const dbCat = (B, f, ids = []) => dbLam(B, L => {
   }
 });
 function dbCatChu(a, b, k, dai) { // chữ cắt đôi: phụ đề chia lời theo giờ nói, chữ thường giữ nguyên lời; nửa trước bỏ lúc ra, nửa sau bỏ lúc vào
-  const o = cvDoc(a.kieu); if (dbPd(a)) { const tu = a.chu.split(/\s+/).filter(Boolean); if (tu.length > 1) { const g = cvGio(tu, dai, o.gio); let n = g.filter(([x, y]) => (x + y) / 2 < k).length; n = Math.min(tu.length - 1, Math.max(1, n)); a.chu = tu.slice(0, n).join(" "); b.chu = tu.slice(n).join(" "); if (o.gio) { const m = o.gio.split(","); a.kieu = cvGhi({ ...o, gio: m.slice(0, n).join(",") }); b.kieu = cvGhi({ ...o, gio: m.slice(n).map(x => dbGiay(Math.max(0, x - k))).join(",") }); } } }
+  const o = cvDoc(a.kieu); if (o.dh) { a.kieu = cvGhi({ ...o, kr: 1 }); b.kieu = cvGhi({ ...o, kv: 1 }); return; } if (dbPd(a)) { const tu = a.chu.split(/\s+/).filter(Boolean); if (tu.length > 1) { const g = cvGio(tu, dai, o.gio); let n = g.filter(([x, y]) => (x + y) / 2 < k).length; n = Math.min(tu.length - 1, Math.max(1, n)); a.chu = tu.slice(0, n).join(" "); b.chu = tu.slice(n).join(" "); if (o.gio) { const m = o.gio.split(","); a.kieu = cvGhi({ ...o, gio: m.slice(0, n).join(",") }); b.kieu = cvGhi({ ...o, gio: m.slice(n).map(x => dbGiay(Math.max(0, x - k))).join(",") }); } } }
   a.kieu = cvGhi({ ...cvDoc(a.kieu), ra: "" }); b.kieu = cvGhi({ ...cvDoc(b.kieu), vao: "" });
 }
 // Kéo mép: dau là mép trái. Lớp Hình thì phần sau tự dồn theo; lớp khác thì dừng ở clip bên cạnh.

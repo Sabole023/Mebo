@@ -47,7 +47,7 @@ Script chỉ kiểm việc ghi chép. Ghi một phương pháp mà không làm t
 | 0. Chuẩn bị, brief | `quy-trinh/0-chuan-bi-va-brief.md`, `ho-so-nguoi-dung.md` | 1, 5 | G0 |
 | 1. Nhập, phân loại | `quy-trinh/1-nhap-va-phan-loai.md` | 3, 4 | G1 |
 | 2. Kiểm đủ source | `quy-trinh/2-kiem-du-source.md` | 1, 4, 10 | G2 |
-| 3. Dựng | `quy-trinh/3-dung.md`; cần hiệu ứng, chuyển cảnh hoặc chữ thì thêm `quy-trinh/3b-hieu-ung-va-chu.md` | 1, 3, 4, 5, 6, 8, 10 | G3 |
+| 3. Dựng | `quy-trinh/3-dung.md`; cần hiệu ứng, chuyển cảnh hoặc chữ thì thêm `quy-trinh/3b-hieu-ung-va-chu.md`; cần motion graphic (tiêu đề, số liệu, bảng tên, khung ảnh) thì `quy-trinh/3c-do-hoa.md` | 1, 3, 4, 5, 6, 8, 10 | G3 |
 | 4. Bàn giao Resolve | `quy-trinh/4-ban-giao-resolve.md` | | |
 | 5. Màu | `quy-trinh/5-mau.md` | 2, 4, 7 | G4 |
 | 6. Xuất, QC | `quy-trinh/6-xuat-va-qc.md` | 3, 4 | G5 |

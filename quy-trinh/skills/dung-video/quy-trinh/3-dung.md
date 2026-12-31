@@ -164,7 +164,7 @@ A2,../../Sound/Music/theme.wav,0,9,0,,,-18,
 - Cột thêm khi cần, không dùng thì đừng tạo cột:
   - `toc`: tốc độ clip, `0.1` tới `10`; số âm là tua ngược. `in` và `out` vẫn là giây trong file gốc.
   - `hinh`: đặt hình trong khung và màu, các mục cách nhau bằng dấu cách. `co` cỡ (1 là vừa khung), `x` `y` lệch khỏi giữa (1 là một bề ngang hoặc một chiều cao khung), `xoay` độ, `mo` độ đậm 0 tới 1, `lat` `n`/`d`/`nd`, `vua` `tron`/`kin`, `nen` `den`/`mo` (nền mờ cho video dọc trong khung ngang), `ct` `cl` `cp` `cd` cắt mép trên, trái, phải, dưới 0 tới 0.9, `sang` `tuong` `am` `bao` -1 tới 1. Đổi dần theo thời gian: `giá trị@giây từ đầu clip~nhịp`, nối bằng `>`; nhịp là `em`, `deu`, `vao`, `ra`. Ví dụ zoom chậm vào mặt: `co:1@0~em>1.15@3~em`.
-  - `fx`, `chuyen`, `chu`, `kieu`: hiệu ứng, bộ lọc, chuyển cảnh, chữ. Cách viết và danh sách tên ở `3b-hieu-ung-va-chu.md`.
+  - `fx`, `chuyen`, `chu`, `kieu`: hiệu ứng, bộ lọc, chuyển cảnh, chữ. Cách viết và danh sách tên ở `3b-hieu-ung-va-chu.md`. Motion graphic cũng nằm ở `chu` và `kieu`, đọc `3c-do-hoa.md`.
   - `lopdb`: âm lượng cả lớp tiếng (dB), hoặc `tat`. Người dùng đặt trong app, giữ nguyên.
 - Ảnh tĩnh đặt như clip: `in` là 0, `out` là số giây hiện trên phim.
 - `V1+A1` lấy cả hình lẫn tiếng. `fade` là số frame dissolve từ clip trước sang, cần dư nửa số đó ở hai clip. `gain` tính bằng dB. `note` thành marker. Ở dòng nhạc riêng (`A2`...), `fade` là số frame fade vào và ra trong bản preview.

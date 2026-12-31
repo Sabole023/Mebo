@@ -1,10 +1,10 @@
 "use strict";
 // Vẽ chữ và phụ đề. Màn xem và lúc tạo phim cùng dùng file này. Mọi cỡ tính theo khung phim, nên xuống dòng ở hai bên luôn giống nhau.
 
-const CV_GOC = { k: "", phong: "Be_Vietnam_Pro", co: 8, dam: 1, ng: 0, hoa: 0, mau: "ffffff", mau2: "", vien: 0, mauv: "000000", bong: 0, maub: "000000", sang: 0, nen: "", maun: "000000", don: 70, bo: 20, gc: 0, gd: 1.25, can: "giua", vt: "dg", le: 7, ley: 7, rong: 86, vao: "", tv: .4, ra: "", tr: .3, lap: "", tu: "", maut: "ffd400", dong: 0, pd: 0, gio: "" };
+const CV_GOC = { dh: "", k: "", phong: "Be_Vietnam_Pro", co: 8, dam: 1, ng: 0, hoa: 0, mau: "ffffff", mau2: "", vien: 0, mauv: "000000", bong: 0, maub: "000000", sang: 0, nen: "", maun: "000000", don: 70, bo: 20, gc: 0, gd: 1.25, can: "giua", vt: "dg", le: 7, ley: 7, rong: 86, vao: "", tv: .4, ra: "", tr: .3, lap: "", tu: "", maut: "ffd400", dong: 0, pd: 0, gio: "", nhan: "", tam: "", td: 1, kv: 0, kr: 0, anh: "" }; // dh và sáu mục cuối: motion graphic, xem dohoa.js
 // co: cỡ chữ, phần trăm cạnh ngắn của khung. vt: hàng t/g/d (trên, giữa, dưới) rồi cột t/g/p (trái, giữa, phải). le, ley, rong: phần trăm khung. dong: số dòng tối đa, 0 là không giới hạn. gio: giây bắt đầu của từng từ
-const CV_HAN = { co: [1.5, 60], vien: [0, 30], bong: [0, 100], sang: [0, 100], don: [0, 100], bo: [0, 100], gc: [-10, 60], gd: [.8, 2.5], le: [0, 40], ley: [0, 45], rong: [10, 100], tv: [0, 5], tr: [0, 5], dong: [0, 9], dam: [0, 1], ng: [0, 1], hoa: [0, 1], pd: [0, 1] };
-const CV_CHON = { can: ["trai", "giua", "phai"], nen: ["", "hop", "dong"], vt: ["tt", "tg", "tp", "gt", "gg", "gp", "dt", "dg", "dp"] };
+const CV_HAN = { co: [1.5, 60], vien: [0, 30], bong: [0, 100], sang: [0, 100], don: [0, 100], bo: [0, 100], gc: [-10, 60], gd: [.8, 2.5], le: [0, 40], ley: [0, 45], rong: [10, 100], tv: [0, 5], tr: [0, 5], dong: [0, 9], dam: [0, 1], ng: [0, 1], hoa: [0, 1], pd: [0, 1], td: [.5, 2], kv: [0, 1], kr: [0, 1] };
+const CV_CHON = { tam: ["", "khong", "nhe", "dac"], can: ["trai", "giua", "phai"], nen: ["", "hop", "dong"], vt: ["tt", "tg", "tp", "gt", "gg", "gp", "dt", "dg", "dp"] };
 const CV_VAO = { mo: "Hiện dần", len: "Trồi lên", xuong: "Rơi nhẹ", trai: "Từ trái", phai: "Từ phải", phong: "Phóng to", thu: "Đập vào", nay: "Nảy", xoay: "Xoay vào", lat: "Lật", nhoe: "Nhòe rồi rõ", go: "Gõ chữ", tung_tu: "Hiện từng từ", tung_chu: "Từng chữ cái", nay_chu: "Chữ cái nảy", roi: "Chữ rơi" };
 const CV_LAP = { tho: "Phập phồng", rung: "Rung", lac: "Lắc lư", song: "Gợn sóng", nhap_nhay: "Nhấp nháy", cau_vong: "Cầu vồng" }, CV_TU = { mau: "Đổi màu", nen: "Nền chạy theo", hien: "Hiện theo lời", to: "Phóng to" };
 Object.assign(CV_CHON, { vao: ["", ...Object.keys(CV_VAO)], ra: ["", ...Object.keys(CV_VAO)], lap: ["", ...Object.keys(CV_LAP)], tu: ["", ...Object.keys(CV_TU)] });
@@ -17,9 +17,10 @@ const CV_MAU = { // tên: [tên hiện, nhóm, kiểu]
 
 const cvSo = x => String(+(+x).toFixed(3));
 function cvTach(chu) { const o = {}; for (const x of (chu || "").split(/\s+/).filter(Boolean)) { const i = x.indexOf(":"), k = x.slice(0, i), v = x.slice(i + 1); if (i < 1 || !(k in CV_GOC)) continue;
-  if (k === "k") { if (CV_MAU[v]) o.k = v; } else if (CV_HAN[k]) { if (v !== "" && Number.isFinite(+v)) o[k] = Math.min(CV_HAN[k][1], Math.max(CV_HAN[k][0], +v)); } else if (CV_CHON[k]) { if (CV_CHON[k].includes(v)) o[k] = v; } else if (/^mau/.test(k)) { if (/^[0-9a-f]{6}$/i.test(v) || k === "mau2" && v === "") o[k] = v.toLowerCase(); } else o[k] = v; } return o; }
+  if (k === "k") { if (CV_MAU[v]) o.k = v; } else if (k === "dh") { if (dhCo({ dh: v })) o.dh = v; } else if (k === "nhan") { if (/^[0-9a-f]{6}$/i.test(v)) o.nhan = v.toLowerCase(); } else if (CV_HAN[k]) { if (v !== "" && Number.isFinite(+v)) o[k] = Math.min(CV_HAN[k][1], Math.max(CV_HAN[k][0], +v)); } else if (CV_CHON[k]) { if (CV_CHON[k].includes(v)) o[k] = v; } else if (/^mau/.test(k)) { if (/^[0-9a-f]{6}$/i.test(v) || k === "mau2" && v === "") o[k] = v.toLowerCase(); } else o[k] = v; } return o; }
 const cvDoc = chu => { const o = cvTach(chu); return { ...CV_GOC, ...(o.k ? cvTach(CV_MAU[o.k][2]) : {}), ...o }; }; // k:ten là lấy kiểu có sẵn, các mục khác ghi đè lên
 function cvGhi(o) { const nen = { ...CV_GOC, ...(o.k ? cvTach(CV_MAU[o.k][2]) : {}) }; return [...(o.k ? ["k:" + o.k] : []), ...Object.keys(CV_GOC).filter(k => k !== "k" && o[k] !== undefined && String(o[k]) !== String(nen[k])).map(k => `${k}:${CV_HAN[k] ? cvSo(o[k]) : o[k]}`)].join(" "); }
+const cvCacPhong = o => o.dh ? dhPhong(o) : [cvPhong(o)]; // mọi phông cần nạp trước khi vẽ
 const cvPhong = o => o.phong.replaceAll("_", " ").replace(/["\\;]/g, "");
 const cvTuCua = loi => (loi || "").normalize("NFC").replaceAll("\\n", "\n").split("\n").map(d => d.split(/\s+/).filter(Boolean)); // từng dòng thành các từ
 function cvGio(tu, dai, gio = "") { // giây bắt đầu và hết của từng từ; không có mốc nghe được thì chia theo độ dài chữ
@@ -53,6 +54,7 @@ const cvLe = { go: "chu", tung_chu: "chu", nay_chu: "chu", roi: "chu", tung_tu: 
 
 // Vẽ một câu lên g (canvas 2D, đã phóng để W x H là khung phim). t: giây từ đầu clip, dai: clip dài mấy giây, h: hvTai(...) của clip. Trả về ô chữ và độ đậm chung
 function cvVe(g, W, H, loi, o, t, dai, h = null) {
+  if (o.dh) return dhVe(g, W, H, loi, o, t, dai, h);
   g.save(); g.textBaseline = "alphabetic"; g.textAlign = "left"; g.lineJoin = "round"; g.fontKerning = "normal"; const L = cvXep(g, W, H, loi, o), { px } = L, s = h || { x: 0, y: 0, co: 1, xoay: 0, mo: 1 }, cx = L.X + s.x * W, cy = L.Y + s.y * H;
   const tv = Math.min(o.vao ? o.tv : 0, dai * .6), tr = Math.min(o.ra ? o.tr : 0, dai * .4), ra = tr && t > dai - tr, kieu = ra ? o.ra : tv && t < tv ? o.vao : "", p = ra ? Math.max(0, (dai - t) / tr) : kieu ? Math.max(0, t / tv) : 1, tung = cvLe[kieu], k0 = tung ? cvDong("", 1) : cvDong(kieu, p), le_ = tung === "chu" || o.lap === "song" || o.lap === "cau_vong";
   const O = { cx, cy, w: (L.w + 2 * L.nen) * s.co, h: (L.h + L.nen) * s.co, goc: s.xoay, a: s.mo * k0.a, dong: L.hang.length }; if (!L.tu.length || O.a <= 0) { g.restore(); return O; }
@@ -78,4 +80,6 @@ function cvVe(g, W, H, loi, o, t, dai, h = null) {
   g.restore(); return O;
 }
 const cvDung = (o, t, dai) => !o.lap && !o.tu && !(o.vao && t < o.tv) && !(o.ra && t > dai - o.tr); // lúc này chữ đứng yên, khỏi vẽ lại
-if (typeof module !== "undefined") module.exports = { CV_GOC, CV_MAU, CV_VAO, cvDoc, cvDung, cvGhi, cvGio, cvNgat, cvTuCua, CV_LAP, CV_TU };
+const cvMoc = (W, H, loi, o, t, dai, i) => o.dh ? dhMoc(W, H, loi, o, t, dai, i) : cvDung(o, t, dai) ? "" : i; // hai khung cùng mốc thì hình giống nhau
+if (typeof module !== "undefined") module.exports = { cvRgb, cvChia, cvPhong, cvCacPhong, cvMoc, CV_GOC, CV_MAU, CV_VAO, cvDoc, cvDung, cvGhi, cvGio, cvNgat, cvTuCua, CV_LAP, CV_TU };
+if (typeof module !== "undefined") { Object.assign(globalThis, require("./dohoa.js"), { cvRgb, cvChia, cvNgat, cvTuCua }); require("./dohoarieng.js"); }

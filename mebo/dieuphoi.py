@@ -19,7 +19,7 @@ from . import bandung, bo_may, canh, canhphim, claude_code, ghichu, hanmuc, kho,
 from .tep import doc_json, ghi_chu, ghi_json
 from .trangthai import APP, GIAI_DOAN
 
-CONG_CU = ("vedit.py", "vehinh.py", "hinhve.js", "hieuung.js", "chuve.js", "nhac.py", "tieng_noi.py", "kiem_kho_tang.py")
+CONG_CU = ("vedit.py", "vehinh.py", "hinhve.js", "hieuung.js", "chuve.js", "dohoa.js", "dohoarieng.js", "nhac.py", "tieng_noi.py", "kiem_kho_tang.py")
 CHO, CHAT = f"{APP}/cho-gui.json", f"{APP}/chat-truoc"  # tin nằm chờ; dàn ý trước tin nhắn gần nhất
 DAN_Y = ("Project/Docs/dan-y.md", "Project/Docs/kiem-source.md", canhphim.F)  # những gì tin nhắn ở Phân tích được phép sửa
 DA_GUI = f"{APP}/ho-so-da-gui.json"  # hồ sơ AI đã biết, để lần sau chỉ gửi phần vừa sửa

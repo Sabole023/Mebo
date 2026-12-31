@@ -1,0 +1,30 @@
+<!doctype html><meta charset="utf-8"><pre id="ra">chưa xong</pre>
+<script src="../ui/hinhve.js"></script><script src="../ui/hieuung.js"></script><script src="../ui/chuve.js"></script><script src="../ui/dohoa.js"></script><script src="../ui/dohoarieng.js"></script>
+<script>
+if (location.search === "?ch") { // 88 chuyển cảnh: dịch được, đầu là cảnh trước, cuối là cảnh sau, ở cả khung ngang và dọc
+  const ra = document.getElementById("ra"), loi = [];
+  for (const [W, H] of [[192, 108], [108, 192]]) {
+    const cv = document.createElement("canvas"); cv.width = W; cv.height = H; const g = cv.getContext("webgl2"), V = hvGl(g), M = huGl(g, V); M.co(W, H, [W * 10, H * 10]);
+    const hinh = i => { const c = document.createElement("canvas"); c.width = W; c.height = H; const x = c.getContext("2d"), G = x.createLinearGradient(0, 0, W, H); G.addColorStop(0, i ? "#1d4d6b" : "#e9a15f"); G.addColorStop(1, i ? "#8fc7a5" : "#7a2f3a"); x.fillStyle = G; x.fillRect(0, 0, W, H); x.fillStyle = "#fff"; x.fillRect(W * (.2 + .3 * i), H * .3, W * .2, H * .2); const t = g.createTexture(); g.activeTexture(g.TEXTURE0); g.bindTexture(g.TEXTURE_2D, t); V.kieu(g.TEXTURE_2D); g.texImage2D(g.TEXTURE_2D, 0, g.RGBA, g.RGBA, g.UNSIGNED_BYTE, c); return M.ve(() => V.ve(t, W, H, W, H), false); };
+    const doc = x => { M.vao(x); const d = new Uint8Array(W * H * 4); g.readPixels(0, 0, W, H, g.RGBA, g.UNSIGNED_BYTE, d); return d; }, A = hinh(0), B = hinh(1), a = doc(A), b = doc(B), lech = (x, y) => { let m = 0; for (let i = 0; i < x.length; i++) m += Math.abs(x[i] - y[i]); return m / x.length; };
+    for (const k in HU_CHUYEN) { const e = M.loi(k, "n"); if (e) loi.push(k + ": " + e); const mot = p => { const y = M.chuyen(k, A, B, p), d = doc(y); M.tra(y); return d; }, d0 = lech(mot(0), a), d1 = lech(mot(1), b); if (d0 > 2.5) loi.push(`${k} ${W}x${H} đầu lệch ${d0.toFixed(1)}`); if (d1 > 2.5) loi.push(`${k} ${W}x${H} cuối lệch ${d1.toFixed(1)}`); }
+  }
+  ra.textContent = loi.length ? "xong\n" + loi.join("\n") : "xong " + Object.keys(HU_CHUYEN).length;
+} else (async () => { const ra = document.getElementById("ra"), loi = [];
+  try {
+    const F = { "Be Vietnam Pro": ["../font/BeVietnamPro-Regular", "../font/BeVietnamPro-Bold"], "Cormorant Garamond": ["CormorantGaramond-Regular", "CormorantGaramond-Bold"], Oswald: ["Oswald-Regular", "Oswald-Bold"], Unbounded: ["Unbounded-Regular", "Unbounded-Bold"], "Baloo 2": ["Baloo2-Medium", "Baloo2-Bold"], "Yeseva One": ["YesevaOne-Regular"], "Alfa Slab One": ["AlfaSlabOne-Regular"], "Patrick Hand": ["PatrickHand-Regular"], VT323: ["VT323-Regular"] };
+    for (const [ten, ds] of Object.entries(F)) for (const [i, d] of ds.entries()) { const f = new FontFace(ten, `url(../ui/phong/${d}.ttf)`, { weight: i ? "700" : "400" }); await f.load(); document.fonts.add(f); }
+    const dai_ = "Những chuyến đi Đường Lâm cùng cả nhà mình rất dài và rất nhiều kỷ niệm không thể nào quên", c = document.createElement("canvas"), g = c.getContext("2d", { willReadFrequently: true }); let n = 0;
+    for (const [W, H] of [[[384, 216], [216, 384], [280, 280]][+location.search.slice(1) || 0]]) for (const bo in DH_BO) for (const loai of dhCacLoai(bo)) for (const kieu of ["trong", "mau", "dai"]) {
+      n++; const L = DH_LOAI[loai], ten = `${bo}/${loai} ${W}x${H} ${kieu}`, loi_ = kieu === "mau" ? dhMau(bo, loai) : dhGhep(L.o.map(x => kieu === "trong" ? "" : Array.isArray(x[2]) ? x[1] : x[2] ? [dai_, dai_ + ": 12", "Nguyễn Hoàng Phương Thảo: 7", dai_].join("\n") : dai_)), o = cvDoc(`dh:${bo}/${loai} tam:khong`), dai = L.dai;
+      c.width = W; c.height = H; const ve = (t, d = dai) => { g.setTransform(1, 0, 0, 1, 0, 0); g.clearRect(0, 0, W, H); return cvVe(g, W, H, loi_, o, t, d); };
+      try {
+        ve(0, .1); ve(.05, .1); ve(.3, .8); ve(0); ve(dai - .01); const b = ve(dai * .6), p = g.getImageData(0, 0, W, H).data; if (![b.cx, b.cy, b.w, b.h].every(Number.isFinite)) loi.push(ten + ": khung bao hỏng");
+        const kin = b.w >= W * .985 || b.h >= H * .985; if (!kin) { let m = 0; for (let x = 0; x < W; x++) if (p[x * 4 + 3] > 60 || p[((H - 1) * W + x) * 4 + 3] > 60) m++; for (let y = 0; y < H; y++) if (p[y * W * 4 + 3] > 60 || p[(y * W + W - 1) * 4 + 3] > 60) m++; if (m) loi.push(`${ten}: tràn mép ${m} điểm`); }
+        if (kieu === "mau") { let m = 0; for (let i = 3; i < p.length; i += 4) if (p[i] > 60) m++; if (m < 60) loi.push(ten + ": gần như không có hình"); }
+        const yen = []; for (let i = 0; i <= 40; i++) if (cvMoc(W, H, loi_, o, i / 40 * dai, dai, i) === "") yen.push(i / 40 * dai); if (yen.length > 1) { ve(yen[0]); const x = g.getImageData(0, 0, W, H).data; ve(yen.at(-1)); const y = g.getImageData(0, 0, W, H).data; if (x.some((v, i) => v !== y[i])) loi.push(ten + ": báo đứng yên mà hình đổi"); }
+      } catch (e) { loi.push(`${ten}: ${e.message}`); }
+    }
+    ra.textContent = loi.length ? `xong ${n}, ${loi.length} lỗi\n` + loi.join("\n") : `xong ${n}`;
+  } catch (e) { ra.textContent = "hỏng " + e.stack; } })();
+</script>

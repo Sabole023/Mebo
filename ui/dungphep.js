@@ -1,8 +1,8 @@
 "use strict";
 // Kho kiểu chữ, hiệu ứng, chuyển cảnh, bộ lọc của màn Tự chỉnh, và bảng chỉnh chúng. Ô mẫu vẽ bằng đúng công thức của phim, lên hình của phim đang làm.
 
-const TP_TAB = { v: "Media", m: "Nhạc", a: "Âm thanh", c: "Chữ", s: "Sticker", f: "Hiệu ứng", n: "Chuyển cảnh", l: "Bộ lọc" }, TP_CO = [192, 120];
-const tpKho = k => k === "f" ? HU_FX : k === "n" ? HU_CHUYEN : k === "l" ? HU_LOC : CV_MAU, tpNhom = (k, x) => k === "l" ? "" : x[1];
+const TP_TAB = { v: "Media", m: "Nhạc", a: "Âm thanh", c: "Chữ", d: "Đồ họa", s: "Sticker", f: "Hiệu ứng", n: "Chuyển cảnh", l: "Bộ lọc" }, TP_CO = [192, 120];
+const tpKho = k => k === "d" ? ddKho() : k === "f" ? HU_FX : k === "n" ? HU_CHUYEN : k === "l" ? HU_LOC : CV_MAU, tpNhom = (k, x) => k === "l" ? "" : x[1];
 const tpTen = k => (HU_FX[k] || HU_LOC[k] || [k])[0], tpBoDau = s => s.normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/đ/gi, "d").toLowerCase();
 
 // ---------- Ô mẫu ----------
@@ -19,20 +19,26 @@ function tpHinhMau() { // hình của clip đang ở kim và clip kế, chưa c�
   let sau = anh(V1[i + 1]) || anh(V1[i - 1]); if (!sau || sau === nay) { sau = h("canvas", { width: "192", height: "120" }); const g = sau.getContext("2d"), G = g.createLinearGradient(0, 0, 192, 120); G.addColorStop(0, "#d3202a"); G.addColorStop(1, "#2a0a0c"); g.fillStyle = G; g.fillRect(0, 0, 192, 120); } m.nap(1, sau);
 }
 function tpVeMau(loai, k, cv, t = null) { // t: giây khi đang chạy thử, null là hình đứng
-  if (loai !== "c") return tpMay()?.ve(loai, k, t === null ? (loai === "n" ? .45 : .6) : loai === "n" ? (t % 1.6) / 1.1 : t, cv);
+  if (loai === "d") return ddVeMau(k, cv, t); if (loai !== "c") return tpMay()?.ve(loai, k, t === null ? (loai === "n" ? .45 : .6) : loai === "n" ? (t % 1.6) / 1.1 : t, cv);
   const g = cv.getContext("2d"), o = cvDoc("k:" + k); g.setTransform(1, 0, 0, 1, 0, 0); g.fillStyle = "#3b4149"; g.fillRect(0, 0, cv.width, cv.height); g.setTransform(cv.width / 960, 0, 0, cv.height / 600, 0, 0);
   cvVe(g, 960, 600, o.tu ? "Xin chào bạn" : "Xin chào", { ...o, co: Math.max(17, Math.min(24, o.co * 1.7)), vt: "gg", can: "giua", rong: 92, dong: 1 }, t === null ? 1.2 : t % 2.4, 2.4);
 }
 function tpXepMau(o, loai) { // chỉ vẽ ô đang nhìn thấy, mỗi nhịp màn hình một ô; rê chuột vào thì ô đó chạy thử
-  const T = TD, hang = new Set(); let raf = 0; const lam = async () => { raf = 0; if (TD !== T || !o.isConnected) return; const e = hang.values().next().value; if (!e) return; hang.delete(e); if (loai === "c") await tcNap(cvPhong(cvDoc("k:" + e.dataset.phep))); if (TD !== T) return; tpVeMau(loai, e.dataset.phep, $("canvas", e)); e.dataset.ve = "1"; if (hang.size) raf ||= requestAnimationFrame(lam); };
+  const T = TD, hang = new Set(); let raf = 0; const lam = async () => { raf = 0; if (TD !== T || !o.isConnected) return; const e = hang.values().next().value; if (!e) return; hang.delete(e); if (loai === "c") await tcNap(cvPhong(cvDoc("k:" + e.dataset.phep))); if (loai === "d") await Promise.all(dhPhong({ dh: e.dataset.phep }).map(tcNap)); if (TD !== T) return; tpVeMau(loai, e.dataset.phep, $("canvas", e)); e.dataset.ve = "1"; if (hang.size) raf ||= requestAnimationFrame(lam); };
   const xem = new IntersectionObserver(ds => { for (const x of ds) if (x.isIntersecting && !x.target.dataset.ve) hang.add(x.target); else hang.delete(x.target); if (hang.size) raf ||= requestAnimationFrame(lam); }, { root: o, rootMargin: "120px" }); for (const e of o.querySelectorAll("[data-phep]")) xem.observe(e);
   let nay = null; const thoi = () => { if (nay) { const e = nay; nay = null; if (TD === T && e.isConnected) tpVeMau(loai, e.dataset.phep, $("canvas", e)); } };
   o.onpointerover = ev => { const e = ev.target.closest("[data-phep]"); if (e === nay) return; thoi(); if (!e || TD.X.chay) return; nay = e; const t0 = performance.now(), chay = () => { if (nay !== e || TD !== T || !e.isConnected) return; tpVeMau(loai, e.dataset.phep, $("canvas", e), (performance.now() - t0) / 1000); requestAnimationFrame(chay); }; requestAnimationFrame(chay); }; o.onpointerleave = thoi;
 }
 function tpLuoi(loai, q) { // các ô của một thẻ, chia theo nhóm
   const nhom = {}; q = tpBoDau(q); for (const [k, x] of Object.entries(tpKho(loai))) if (!q || tpBoDau(`${x[0]} ${tpNhom(loai, x)}`).includes(q)) (nhom[tpNhom(loai, x)] ||= []).push([k, x[0]]);
-  const viec = { c: "Thêm vào chỗ kim", f: "Thêm hiệu ứng", n: "Đặt vào chỗ nối gần kim nhất", l: "Dùng bộ lọc này" }[loai];
+  if (loai === "n" && !q) { const hay = Object.entries(HU_HAY).map(([ten, ds]) => [ten, ds.map(k => [k, HU_CHUYEN[k][0]])]), con = Object.entries(nhom); for (const k in nhom) delete nhom[k]; if (con.find(x => x[0] === "Của tôi")) nhom["Của tôi"] = con.find(x => x[0] === "Của tôi")[1]; for (const [k, v] of [...hay, ...con]) nhom[k] ??= v; }
+  const viec = { c: "Thêm vào chỗ kim", d: "Thêm vào chỗ kim", f: "Thêm hiệu ứng", n: "Đặt vào chỗ nối gần kim nhất", l: "Dùng bộ lọc này" }[loai];
   return Object.keys(nhom).length ? Object.entries(nhom).sort(([a], [b]) => (b === "Của tôi") - (a === "Của tôi")).map(([ten, ds]) => [ten && h("h3", { class: "td-nhom" }, ten), ds.map(([k, chu]) => h("div", { class: "td-the phep", title: chu, "data-phep": k, "data-loai": loai }, h("i", { class: "td-khung" }, h("canvas", { width: String(TP_CO[0]), height: String(TP_CO[1]) })), h("span", {}, chu), k.startsWith("rieng_") && h("button", { type: "button", class: "td-bo", title: "Bỏ khỏi Của tôi", "aria-label": `Bỏ ${chu} khỏi Của tôi` }, "×"), h("button", { type: "button", class: "td-them", title: viec, "aria-label": `${viec}: ${chu}` }, hinh("M5 12h14M12 5v14"))))]) : h("p", { class: "mo" }, "Không có tên nào như vậy");
+}
+
+function ddDiem(c, khoa_) { // chọn điểm mà zoom xuyên qua, ngay trên hình của clip trước
+  const [, d] = huChDiem(dbTenCh(c)), truoc = dbTruoc(tdB(), c), cv = h("canvas", { width: "240", height: String(Math.round(240 * tdB().h / tdB().w)) }), g = cv.getContext("2d"), a = TD.anh[tdKhoaAnh(truoc)]?.cv; g.fillStyle = "#2a2a2a"; g.fillRect(0, 0, cv.width, cv.height); if (a) { const k = Math.max(cv.width / a.width, cv.height / a.height); g.drawImage(a, (cv.width - a.width * k) / 2, (cv.height - a.height * k) / 2, a.width * k, a.height * k); }
+  const cham = h("i"); cham.style.left = d[0] * 100 + "%"; cham.style.top = d[1] * 100 + "%"; return h("div", {}, h("p", { class: "mo td-file" }, "Bấm vào chỗ muốn zoom xuyên qua"), h("button", { type: "button", class: "dd-diem", disabled: khoa_, "aria-label": "Chọn điểm zoom xuyên qua", onclick: e => { if (!e.detail) return; const r = cv.getBoundingClientRect(), k = (x, a, b) => +Math.min(1, Math.max(0, (x - a) / b)).toFixed(2); if (lamDung("Đổi điểm zoom", dbDatCh(tdB(), c.id, `zoom_xuyen@${k(e.clientX, r.left, r.width)},${k(e.clientY, r.top, r.height)}`, c.fade, dbGiu(c)))) veTcDung(); } }, cv, cham));
 }
 
 // ---------- Áp dụng ----------
@@ -56,7 +62,7 @@ function tpChonNoi(id) { TD.chon.clear(); TD.lop = null; TD.noi = id; tdChonDoi(
 const tpBoNoi = () => { const id = TD.noi; TD.noi = null; if (lamDung("Bỏ chuyển cảnh", dbDatCh(tdB(), id, "mo", 0))) tdChonDoi(); };
 function tpBam(the) { // nút + trên ô
   if (!tdDuoc()) return void bao("AI đang làm việc nên chỉ xem được"); const { phep: k, loai } = the.dataset, f = TD.X.f;
-  if (loai === "n") { const c = tpNoiGan(f); return c ? tpChuyen(c.id, k) : void bao("Cần ít nhất hai clip nằm sát nhau ở lớp Hình"); } if (loai === "c") return tcThem(k, f);
+  if (loai === "n") { const c = tpNoiGan(f); return c ? tpChuyen(c.id, k) : void bao("Cần ít nhất hai clip nằm sát nhau ở lớp Hình"); } if (loai === "c") return tcThem(k, f); if (loai === "d") return ddThem(k, f);
   const ds = tdHinhDs().filter(c => !c.chu || loai === "f"); return ds.length ? tpGan(k, ds) : tpLopMoi(k, f);
 }
 function tpKeo(e, the) { // kéo ô thả vào timeline: chỗ nối sáng lên, clip nhận hiệu ứng có viền
@@ -64,9 +70,9 @@ function tpKeo(e, the) { // kéo ô thả vào timeline: chỗ nối sáng lên,
   keo(e, ev => { const l = lopO(ev), f = Math.max(0, khung(ev)); dich = null; bong(ev, the.title, 150); if (loai === "n") tpSangNoi(true);
     if (!l || l[0] !== "V") { sang(null); return vach(null); }
     if (loai === "n") { const c = tpNoiGan(f); if (c) { dich = { noi: c.id }; sang(document.querySelector(`.td-moinoi[data-id="${c.id}"]`)); } return; }
-    if (loai === "c") { const g = Math.max(0, hut(f)); dich = { f: g, lop: l === "V1" ? undefined : l }; return vach(g); }
+    if (loai === "c" || loai === "d") { const g = Math.max(0, hut(f)); dich = { f: g, lop: l === "V1" ? undefined : l }; return vach(g); }
     const o = document.elementsFromPoint(ev.clientX, ev.clientY).find(x => x.classList?.contains("td-clip")); if (o) { dich = { clip: +o.dataset.id }; sang(o); return vach(null); } sang(null); const g = Math.max(0, hut(f)); dich = { f: g, lop: l === "V1" ? undefined : l }; vach(g);
-  }, (ev, da) => { sang(null); tpSangNoi(false); if (!da || !dich) return; if (dich.noi) return void tpChuyen(dich.noi, k); if (dich.clip) { const c = tdB().clip.find(x => x.id === dich.clip); if (c) { TD.chon = new Set([c.id]); TD.noi = null; tpGan(k, [c]); } return; } loai === "c" ? tcThem(k, dich.f, dich.lop) : tpLopMoi(k, dich.f, dich.lop); });
+  }, (ev, da) => { sang(null); tpSangNoi(false); if (!da || !dich) return; if (dich.noi) return void tpChuyen(dich.noi, k); if (dich.clip) { const c = tdB().clip.find(x => x.id === dich.clip); if (c) { TD.chon = new Set([c.id]); TD.noi = null; tpGan(k, [c]); } return; } loai === "d" ? ddThem(k, dich.f, dich.lop) : loai === "c" ? tcThem(k, dich.f, dich.lop) : tpLopMoi(k, dich.f, dich.lop); });
 }
 function tpSangNoi(co) { const e = $(".td-lopkim"); if (!e) return; for (const x of e.querySelectorAll(".td-moinoi")) if (!co) x.remove(); if (co && !$(".td-moinoi", e)) { const r = $('[data-lop="V1"]')?.parentElement; for (const c of tpCacNoi()) { const m = h("i", { class: "td-moinoi", "data-id": String(c.id) }); m.style.left = c.dau * TD.z + "px"; m.style.top = r.offsetTop + "px"; m.style.height = r.offsetHeight + "px"; e.append(m); } } }
 
@@ -83,10 +89,10 @@ function tpBangFx(ds, khoa_) {
       tpCoNhip(x.k) && h("label", { class: "td-truot" }, h("span", {}, "Nhanh chậm"), nhip, h("input", { type: "range", min: "0.2", max: "4", step: "0.1", value: String(x.toc), disabled: khoa_, "aria-label": `Nhanh chậm ${tpTen(x.k)}`, oninput: e => { nhip.textContent = `${so(+e.target.value)} lần`; sua("Đổi nhanh chậm", o1(y => ({ ...y, toc: +e.target.value })), true); }, onchange: xong }))); });
 }
 function tpBangNoi(id, khoa_) {
-  const B = tdB(), c = B.clip.find(x => x.id === id), t = c && dbTruoc(B, c); if (!t) { TD.noi = null; return h("p", { class: "mo td-goi" }, "Bấm vào một clip để chỉnh."); } const fps = tdFps(), nay = dbTenCh(c), day = Math.max(c.fade, dbMaxFade(B, t, { ...c, fade: 0 }, dbGiu(c))), nhom = {}; for (const [k, x] of Object.entries(HU_CHUYEN)) (nhom[x[1]] ||= []).push([k, x[0]]);
+  const B = tdB(), c = B.clip.find(x => x.id === id), t = c && dbTruoc(B, c); if (!t) { TD.noi = null; return h("p", { class: "mo td-goi" }, "Bấm vào một clip để chỉnh."); } const fps = tdFps(), day_ = dbTenCh(c), nay = huChDiem(day_)[0], day = Math.max(c.fade, dbMaxFade(B, t, { ...c, fade: 0 }, dbGiu(c))), nhom = {}; for (const [k, x] of Object.entries(HU_CHUYEN)) (nhom[x[1]] ||= []).push([k, x[0]]);
   if (!c.fade) return [h("h2", {}, "Chuyển cảnh"), h("p", { class: "mo" }, "Chỗ nối này đang cắt thẳng."), h("button", { type: "button", disabled: khoa_, onclick: () => tpChuyen(id, "mo") }, "Thêm mờ dần"), h("button", { type: "button", onclick: () => { TD.tab = "n"; veKhoDung(); } }, "Chọn kiểu khác")];
-  const so_ = h("output", { class: "so" }, `${so(c.fade / fps)} giây`), keo = h("input", { type: "range", min: String(2 / fps), max: String(Math.min(day / fps, 3)), step: String(2 / fps), value: String(c.fade / fps), disabled: khoa_, "aria-label": "Độ dài chuyển cảnh", oninput: e => { so_.textContent = `${so(+e.target.value)} giây`; lamDung("Đổi độ dài chuyển cảnh", dbDatCh(tdB(), id, nay, Math.round(+e.target.value * fps / 2) * 2, dbGiu(c)), true); }, onchange: e => { TD.gop = null; e.target.blur(); veTcDung(); } });
-  return [h("h2", {}, "Chuyển cảnh"), h("select", { disabled: khoa_, "aria-label": "Kiểu chuyển cảnh", onchange: e => tpChuyen(id, e.target.value, c.fade) }, Object.entries(nhom).map(([ten, ds]) => h("optgroup", { label: ten }, ds.map(([k, chu]) => h("option", { value: k, selected: k === nay }, chu))))), h("label", { class: "td-truot" }, h("span", {}, "Dài"), so_, keo), dbGiu(c) && h("p", { class: "mo td-file" }, "Hình đứng lại ở mép vì hai clip hết hình dư."),
-    h("div", { class: "td-nutnho hai" }, h("button", { type: "button", onclick: () => { TD.X.dung(); TD.X.toi(Math.max(0, c.dau - c.fade / 2 - Math.round(fps / 2))); TD.X.phat(); } }, "Xem thử"), h("button", { type: "button", disabled: khoa_, onclick: tpBoNoi }, "Bỏ")), h("button", { type: "button", disabled: khoa_, title: "Chỗ nào thiếu hình dư thì hình đứng lại ở mép", onclick: () => { const va = dbDatChHet(tdB(), nay, c.fade); va ? lamDung("Áp chuyển cảnh cho cả phim", va) : bao("Mọi chỗ nối đã giống nhau"); } }, "Áp cho mọi chỗ nối")];
+  const so_ = h("output", { class: "so" }, `${so(c.fade / fps)} giây`), keo = h("input", { type: "range", min: String(2 / fps), max: String(Math.min(day / fps, 3)), step: String(2 / fps), value: String(c.fade / fps), disabled: khoa_, "aria-label": "Độ dài chuyển cảnh", oninput: e => { so_.textContent = `${so(+e.target.value)} giây`; lamDung("Đổi độ dài chuyển cảnh", dbDatCh(tdB(), id, day_, Math.round(+e.target.value * fps / 2) * 2, dbGiu(c)), true); }, onchange: e => { TD.gop = null; e.target.blur(); veTcDung(); } });
+  return [h("h2", {}, "Chuyển cảnh"), h("select", { disabled: khoa_, "aria-label": "Kiểu chuyển cảnh", onchange: e => tpChuyen(id, e.target.value, c.fade) }, Object.entries(nhom).map(([ten, ds]) => h("optgroup", { label: ten }, ds.map(([k, chu]) => h("option", { value: k, selected: k === nay }, chu))))), h("label", { class: "td-truot" }, h("span", {}, "Dài"), so_, keo), nay === "zoom_xuyen" && ddDiem(c, khoa_), dbGiu(c) && h("p", { class: "mo td-file" }, "Hình đứng lại ở mép vì hai clip hết hình dư."),
+    h("div", { class: "td-nutnho hai" }, h("button", { type: "button", onclick: () => { TD.X.dung(); TD.X.toi(Math.max(0, c.dau - c.fade / 2 - Math.round(fps / 2))); TD.X.phat(); } }, "Xem thử"), h("button", { type: "button", disabled: khoa_, onclick: tpBoNoi }, "Bỏ")), h("button", { type: "button", disabled: khoa_, title: "Chỗ nào thiếu hình dư thì hình đứng lại ở mép", onclick: () => { const va = dbDatChHet(tdB(), day_, c.fade); va ? lamDung("Áp chuyển cảnh cho cả phim", va) : bao("Mọi chỗ nối đã giống nhau"); } }, "Áp cho mọi chỗ nối")];
 }
 const tpChonHoa = (ds, khoa_) => ds.every(c => c.lop !== "V1") && h("label", { class: "td-chon" }, h("span", {}, "Hòa với hình dưới"), h("select", { disabled: khoa_, onchange: e => { const v = e.target.value; tdSuaHinh("Đổi cách hòa", ({ hoa: _, ...o }) => v === "thuong" ? o : { ...o, hoa: v }); veTcDung(); } }, Object.entries(HU_HOA).map(([k, chu]) => h("option", { value: k, selected: k === (hvDoc(ds[0].hinh).hoa || "thuong") }, chu))));

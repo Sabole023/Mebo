@@ -6,21 +6,21 @@ from pathlib import Path
 from urllib.parse import unquote
 
 AN = getattr(sp, "CREATE_NO_WINDOW", 0)
-TEP = ("hinhve.js", "hieuung.js", "chuve.js")
+TEP = ("hinhve.js", "hieuung.js", "chuve.js", "dohoa.js", "dohoarieng.js")
 TRANG = """<!doctype html><meta charset=utf-8>""" + "".join(f'<script src="{t}"></script>' for t in (*TEP, "rieng.js")) + """<script>
 (async () => { try {
   const cv = document.createElement("canvas"), g = cv.getContext("webgl2", { antialias: false, depth: false }), V = g && hvGl(g); if (!V) throw "May khong ve duoc WebGL2";
   g.pixelStorei(g.UNPACK_ALIGNMENT, 1); g.pixelStorei(g.PACK_ALIGNMENT, 1); const F = g.createFramebuffer(), dich = g.createTexture(), t = g.createTexture(), t2 = g.createTexture(), M = huGl(g, V); for (const x of [dich, t, t2]) { g.bindTexture(g.TEXTURE_2D, x); V.kieu(g.TEXTURE_2D); }
-  const giay = new OffscreenCanvas(2, 2), G = giay.getContext("2d", { willReadFrequently: true }), coPhong = new Map();
+  const giay = new OffscreenCanvas(2, 2), G = giay.getContext("2d", { willReadFrequently: true }), coPhong = new Map(), coAnh = new Map();
   const phong = ten => { if (!coPhong.has(ten)) coPhong.set(ten, Promise.all([[0, "400"], [1, "700"]].map(async ([i, weight]) => { const r = await fetch("phong/" + encodeURIComponent(ten) + "/" + i); if (r.status !== 200) return; const f = new FontFace(ten, await r.arrayBuffer(), { weight }); await f.load(); document.fonts.add(f); }))); return coPhong.get(ten); };
   for (;;) {
     const r = await fetch("viec"); if (r.status !== 200) return; const v = await r.json(), { loai, w, h, w0, h0, W, H, n, fps, t0 = 0, trong } = v, o = hvDoc(v.hinh || ""), fx = huDoc(v.fx || "");
-    const la = [...(v.fx || "").split(/\\s+/).filter(x => x && !huTen(x.split(/[/:]/)[0])), ...(v.chuyen && !HU_CHUYEN[v.chuyen] ? [v.chuyen] : []), ...(v.cau || []).map(c => (c.kieu || "").match(/(?:^| )k:(\\S*)/)?.[1]).filter(k => k && !CV_MAU[k])]; if (la.length) throw "khong co ten nay trong 3b-hieu-ung-va-chu.md: " + la.join(", ");
+    const la = [...(v.fx || "").split(/\\s+/).filter(x => x && !huTen(x.split(/[/:]/)[0])), ...(v.chuyen && !HU_CHUYEN[huChDiem(v.chuyen)[0]] ? [v.chuyen] : []), ...(v.cau || []).map(c => (c.kieu || "").match(/(?:^| )k:(\\S*)/)?.[1]).filter(k => k && !CV_MAU[k]), ...(v.cau || []).map(c => (c.kieu || "").match(/(?:^| )dh:(\\S*)/)?.[1]).filter(k => k && !dhCo({ dh: k }))]; if (la.length) throw "khong co ten nay trong 3b-hieu-ung-va-chu.md: " + la.join(", ");
     const lay = async () => { const b = await (await fetch("khung/" + v.id)).arrayBuffer(); return b.byteLength ? new Uint8Array(b) : null; }, nap = (x, w, h, b) => { g.activeTexture(g.TEXTURE0); g.bindTexture(g.TEXTURE_2D, x); if (b) g.texImage2D(g.TEXTURE_2D, 0, g.RGBA, w, h, 0, g.RGBA, g.UNSIGNED_BYTE, b); };
     M.co(W, H, v.phim || [W, H]); g.activeTexture(g.TEXTURE0); g.bindTexture(g.TEXTURE_2D, dich); g.texImage2D(g.TEXTURE_2D, 0, g.RGBA8, W, H, 0, g.RGBA, g.UNSIGNED_BYTE, null); const D = { t: dich };
-    const cau = (v.cau || []).map(c => ({ ...c, chu: c.chu.replaceAll("\\\\n", "\\n"), o: cvDoc(c.kieu), h: hvDoc(c.hinh) })); for (const c of cau) await phong(cvPhong(c.o)); if (cau.length) { giay.width = W; giay.height = H; }
+    const cau = (v.cau || []).map(c => ({ ...c, chu: c.chu.replaceAll("\\\\n", "\\n"), o: cvDoc(c.kieu), h: hvDoc(c.hinh) })); for (const c of cau) { for (const p of cvCacPhong(c.o)) await phong(p); for (const [ten, ma] of Object.entries(c.anh || {})) if (coAnh.get(ten) !== ma) { const i = await createImageBitmap(await (await fetch("anh/" + ma)).blob()); dhNap(ten, i, i.width, i.height); coAnh.set(ten, ma); } } if (cau.length) { giay.width = W; giay.height = H; }
     let gui = Promise.resolve(), cu = null, sau = loai !== "chu" ? lay() : null; const day = (b, ma) => { gui = fetch("ra/" + v.id, { method: "POST", body: b }); };
-    const veChu = i => { const c = cau.find(c => i >= c.dau && i < c.dau + c.n), T = c && (i - c.dau) / fps, dai = c && c.n / fps, s = c?.hinh ? hvTai(c.h, T) : null, k = c ? [cau.indexOf(c), s && [s.x, s.y, s.co, s.xoay, s.mo], cvDung(c.o, T, dai) ? "" : i].join("|") : "";
+    const veChu = i => { const c = cau.find(c => i >= c.dau && i < c.dau + c.n), T = c && (i - c.dau) / fps, dai = c && c.n / fps, s = c?.hinh ? hvTai(c.h, T) : null, k = c ? [cau.indexOf(c), s && [s.x, s.y, s.co, s.xoay, s.mo], cvMoc(W, H, c.chu, c.o, T, dai, i)].join("|") : "";
       if (k === cu) return false; cu = k; G.setTransform(1, 0, 0, 1, 0, 0); G.clearRect(0, 0, W, H); if (c) cvVe(G, W, H, c.chu, c.o, T, dai, s); return true; };
     const doc = () => { M.vao(D); const ra = new Uint8Array(W * H * 4); g.readPixels(0, 0, W, H, g.RGBA, g.UNSIGNED_BYTE, ra); return ra; };
     for (let i = 0; i < n; i++) {
@@ -50,6 +50,7 @@ DAU_JS = hashlib.md5(b"".join((Path(__file__).parent / t).read_bytes() for t in 
 class May:
     def __init__(self, phong=None, rieng=None):  # phong: {ten: [file thuong, file dam]}; rieng: hieu ung nguoi dung hoc tu link [{ma, loai, ten, ct}]
         self.phong, self.rieng = phong or {}, rieng or []
+        self.anh = {}  # {ma: file anh cua motion graphic}
         self.viec, self.dang, self.loi, self.ma = queue.Queue(), {}, "", secrets.token_urlsafe(18)
         may = self
 
@@ -67,6 +68,7 @@ class May:
                 elif p and len(p) == 1 and p[0] in TEP: self.tra((Path(__file__).parent / p[0]).read_bytes(), kieu="text/javascript; charset=utf-8")
                 elif p == ["rieng.js"]: self.tra(f"huThem({json.dumps(may.rieng)});".encode(), kieu="text/javascript; charset=utf-8")
                 elif p and p[0] == "phong" and len(p) == 3 and (f := may.phong.get(unquote(p[1]))) and p[2] in "01" and Path(f[int(p[2])]).is_file(): self.tra(Path(f[int(p[2])]).read_bytes())
+                elif p and p[0] == "anh" and len(p) == 2 and p[1] in may.anh: self.tra(may.anh[p[1]].read_bytes())
                 elif p == ["viec"]:
                     v = may.viec.get()
                     self.tra(json.dumps(v).encode()) if v else self.tra(ma=204)

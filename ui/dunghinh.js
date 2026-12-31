@@ -38,7 +38,7 @@ function tdSuaHinh(ten, sua, gop = false, ds = tdHinhDs()) { // sua(o, giây, cl
   if (!ds.length) return void bao("Chọn một clip hình trước"); const m = new Map(ds.map(c => [c.id, hvGhi(sua(hvDoc(c.hinh), tdGiayClip(c), c))]));
   return lamDung(ten, dbLam(tdB(), L => { for (const [id, v] of m) { const c = L.lay(id); if ((c.hinh || "") !== v) { c.hinh = v; L.tay.add(id); } } }), gop);
 }
-function tdDanTt() { const ds = tdHinhDs(), p = TD.chep; if (!ds.length) return void bao("Chọn một clip hình trước"); return lamDung("Dán thuộc tính", dbLam(tdB(), L => { for (const { id } of ds) { const c = L.lay(id); if (!dbHu(c)) c.hinh = hvGhi(hvDoc(p.hinh)); c.fx = p.fx; if (c.chu && p.kieu !== null) { const { pd, gio } = cvDoc(c.kieu); c.kieu = cvGhi({ ...cvDoc(p.kieu), pd, gio }); } L.tay.add(id); } })); }
+function tdDanTt() { const ds = tdHinhDs(), p = TD.chep; if (!ds.length) return void bao("Chọn một clip hình trước"); return lamDung("Dán thuộc tính", dbLam(tdB(), L => { for (const { id } of ds) { const c = L.lay(id); if (!dbHu(c)) c.hinh = hvGhi(hvDoc(p.hinh)); c.fx = p.fx; if (c.chu && p.kieu !== null && cvDoc(p.kieu).dh === cvDoc(c.kieu).dh) { const { pd, gio } = cvDoc(c.kieu); c.kieu = cvGhi({ ...cvDoc(p.kieu), pd, gio }); } L.tay.add(id); } })); }
 const HD_CHUYEN = [...Object.keys(HD_HANG.hinh)];
 if (typeof TD_LENH !== "undefined") Object.assign(TD_LENH, {
   moc: () => tdSuaHinh("Đặt mốc", (o, t) => { const ks = HD_CHUYEN.concat(Object.keys(HD_HANG.mau)).filter(k => Array.isArray(o[k])); return hdMoc(o, ks.length ? ks : ["x", "y", "co", "xoay"], t, tdGan()); }) && veTcDung(),

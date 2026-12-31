@@ -28,7 +28,7 @@ class Lop(unittest.TestCase):
 
     def test_viet_va_doc_thong_so(self):
         self.js("""const s = "rung:0.6 vhs/2:0.5@0~em>1@2~em"; assert.strictEqual(h.huGhi(h.huDoc(s)), s); assert.deepStrictEqual(h.huDoc("la_lam:1 rung").map(x => [x.k, x.v]), [["rung", 1]]);
-assert.strictEqual(h.huDoiGio(s, 1), "rung:0.6 vhs/2:0.5@-1~em>1@1~em"); assert(Object.keys(h.HU_FX).length >= 60 && Object.keys(h.HU_CHUYEN).length >= 60 && Object.keys(h.HU_LOC).length >= 30);
+assert.strictEqual(h.huDoiGio(s, 1), "rung:0.6 vhs/2:0.5@-1~em>1@1~em"); assert.strictEqual(Object.keys(h.HU_CHUYEN).length, 88); for (const k of Object.values(h.HU_HAY).flat()) assert(h.HU_CHUYEN[k], k); assert.deepStrictEqual(h.huChDiem("zoom_xuyen@0.3,0.6"), ["zoom_xuyen", [.3, .6]]); assert.deepStrictEqual(h.huChDiem("mo@x"), ["mo", [.5, .5]]); assert(Object.keys(h.HU_FX).length >= 60 && Object.keys(h.HU_CHUYEN).length >= 60 && Object.keys(h.HU_LOC).length >= 30);
 const k = new Set(Object.keys(h.HU_FX)); assert(Object.keys(h.HU_LOC).every(x => !k.has(x)));
 for (const m in c_.CV_MAU) assert.strictEqual(c_.cvGhi(c_.cvDoc("k:" + m)), "k:" + m); assert.strictEqual(c_.cvGhi(c_.cvDoc("k:meme co:20 mau:zz co:x vt:??")), "k:meme co:20"); assert.strictEqual(c_.cvDoc("co:999").co, 60);
 const g = c_.cvGio(["a", "bbbb"], 2); assert(g[0][0] === 0 && g[0][1] === g[1][0] && g[1][1] <= 2); assert.deepStrictEqual(c_.cvGio(["a", "b"], 2, "0.1,1.5"), [[.1, 1.5], [1.5, 2]]);
