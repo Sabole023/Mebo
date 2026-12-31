@@ -31,7 +31,7 @@ V3,,0,3,4.2,,Tên Lan,,,Lan|Trưởng nhóm ăn vặt,dh:tre_trung/ten,
 V3,,0,4,12,,Giới thiệu Nam,,,Hoàng Nam|người luôn đến trễ,dh:dien_anh/nhan_vat anh:../../Video%20raw/A%20roll/A2.mp4#3.4,
 ```
 
-- `kieu`: `dh:bộ/loại`, rồi thêm khi cần: `nhan:ff8a00` đổi màu nhấn, cả phim dùng một màu; `tam` nền sau (`khong`, `nhe` tối nhẹ, `dac` kín); `td` nhanh chậm lúc hiện, 0.5 tới 2; `anh` danh sách ảnh, cách nhau bằng dấu phẩy.
+- `kieu`: `dh:bộ/loại`, rồi thêm khi cần: `nhan:ff8a00` đổi màu nhấn, cả phim dùng một màu; `tam` nền sau (`khong`, `nhe` tối nhẹ, `dac` kín), bỏ trống là theo mẫu; riêng `tieu_de`, `chuong`, `so_dem`, `chu_lon` của Điện ảnh tự có nền tối nhẹ; `td` nhanh chậm lúc hiện, 0.5 tới 2; `anh` danh sách ảnh, cách nhau bằng dấu phẩy.
 - `chu`: các ô theo đúng thứ tự trong bảng, cách nhau bằng `|`. Ô nhiều dòng dùng `\n`. `*từ*` tô màu nhấn. Ô để trống thì không hiện.
 - `anh`: file ảnh, hoặc `video#giây` để lấy một khung hình. Đường dẫn tính từ `Project/Docs`, dấu cách viết `%20`, dấu phẩy viết `%2C`. Khung lấy từ video log thì điền `lut` của clip đó vào cột `lut` của dòng này.
 - `hinh` dời và phóng cả khối: `x:0.2 y:-0.1 co:0.8`. Khung dọc và vuông app tự xếp lại, không cần viết khác.

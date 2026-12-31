@@ -9,6 +9,7 @@ const DH_BO = { // f: phông tiêu đề, phông phụ, phông số. vao, ra, ca
   hoai_co: { ten: "Hoài cổ", f: ["Alfa Slab One", "Patrick Hand", "VT323"], dam: [0, 0, 0], nhan: "c23b2e", chu: "2c231e", nen: "e3d5b8", giay: "f6eedb", vao: .4, ra: .3, cach: .1, hinh: 12 },
 };
 const DH_LOAI = {}; // loại: { ten, nhom, o: [[tên ô, mẫu, "n" nhiều dòng]], anh: số ảnh, dai: giây, nen: nền mặc định, bo: bộ duy nhất có loại này, ve: { bộ: D => ... } }
+const DH_MANH = new Set(); // các loại chữ mảnh, điền ở cuối file
 const dhThem = (k, x) => { DH_LOAI[k] = { anh: 0, dai: 4, nen: "khong", ...x, ve: typeof x.ve === "function" ? { [x.bo]: x.ve } : x.ve }; };
 const DH_KHO = new Map(); let dhKhoLan = 0; // ảnh đã nạp: tên trong mục anh -> { i, w, h }
 const dhNap = (ten, i, w, h) => { DH_KHO.set(ten, { i, w, h }); dhKhoLan++; };
@@ -94,11 +95,12 @@ function dhBut(g, W, H, loi, o, t, dai, do_ = false) { // do_: chạy thử đ�
     if (A) { const k = Math.max(w / A.w, h / A.h) * (1 + dich), iw = A.w * k, ih = A.h * k; g.imageSmoothingQuality = "high"; g.drawImage(A.i, x + (w - iw) / 2, y + (h - ih) / 2, iw, ih); }
     else { const s = dhRac(n + 3), G = g.createLinearGradient(0, y, 0, y + h); G.addColorStop(0, `hsl(${205 - s * 25},45%,${62 + s * 10}%)`); G.addColorStop(.62, `hsl(${28 + s * 12},75%,78%)`); g.fillStyle = G; g.fillRect(x, y, w, h); g.fillStyle = "rgba(255,247,225,.9)"; g.beginPath(); g.arc(x + w * (.3 + s * .4), y + h * .42, Math.min(w, h) * .09, 0, 7); g.fill(); for (const [m, c] of [[.62, "#6f8a86"], [.76, "#3c5450"]]) { g.fillStyle = c; g.beginPath(); g.moveTo(x, y + h); for (let i = 0; i <= 8; i++) g.lineTo(x + w * i / 8, y + h * (m - (i % 2 ? .14 : 0) * (.4 + dhRac(n * 9 + i + m * 50)))); g.lineTo(x + w, y + h); g.fill(); } }
     if (cu) { g.fillStyle = `rgba(214,160,84,${.2 * cu})`; g.fillRect(x, y, w, h); g.fillStyle = `rgba(255,240,205,${.1 * cu})`; g.fillRect(x, y, w, h); } g.restore(); };
+  const nenNay = o.tam || (bo === "dien_anh" && DH_MANH.has(L) ? "nhe" : L.nen); // chữ mảnh của Điện ảnh cần nền tối nhẹ mới đọc được trên trời sáng
   D.nen = () => { // nền phía sau: không, tối nhẹ, đặc
-    const k = o.tam || L.nen; if (k === "khong") return; const p = D.p(0), q = D.q(0), a = p * q; if (a <= 0) return; g.save(); g.globalAlpha *= a; if (k === "nhe") { g.fillStyle = bo === "hoai_co" ? "rgba(38,26,16,.5)" : "rgba(8,6,8,.55)"; g.fillRect(0, 0, W, H); return g.restore(); }
+    const k = nenNay; if (k === "khong") return; const p = D.p(0), q = D.q(0), a = p * q; if (a <= 0) return; g.save(); g.globalAlpha *= a; if (k === "nhe") { g.fillStyle = bo === "hoai_co" ? "rgba(38,26,16,.5)" : "rgba(8,6,8,.55)"; g.fillRect(0, 0, W, H); return g.restore(); }
     if (bo === "toi_gian") { g.fillStyle = cvRgb(B.nen); g.fillRect(0, 0, W, H); } else if (bo === "dien_anh") { const G = g.createRadialGradient(W * .56, H * .4, 0, W * .5, H * .5, Math.hypot(W, H) * .6); G.addColorStop(0, "#2b3f52"); G.addColorStop(.55, "#141d28"); G.addColorStop(1, "#07090d"); g.fillStyle = G; g.fillRect(0, 0, W, H); D.phu("hat", 0, 0, W, H, .5); }
     else if (bo === "tre_trung") { const G = g.createLinearGradient(0, 0, W, H); G.addColorStop(0, "#6a3cf0"); G.addColorStop(1, "#ff4d8d"); g.fillStyle = G; g.fillRect(0, 0, W, H); D.phu("tram", 0, 0, W, H, .05, 5); } else { g.fillStyle = cvRgb(B.nen); g.fillRect(0, 0, W, H); D.phu("giay", 0, 0, W, H, 1, 1.6); const G = g.createRadialGradient(W / 2, H / 2, Math.min(W, H) * .3, W / 2, H / 2, Math.hypot(W, H) * .56); G.addColorStop(0, "rgba(90,60,25,0)"); G.addColorStop(1, "rgba(90,60,25,.26)"); g.fillStyle = G; g.fillRect(0, 0, W, H); } g.restore(); };
-  D.coNen = (o.tam || L.nen) !== "khong"; D.nhe_ = D.coNen ? null : [1.6, .3, .55]; // bóng mỏng cho chữ nằm thẳng trên cảnh quay
+  D.coNen = nenNay !== "khong"; D.nhe_ = D.coNen ? null : [1.6, .3, .55]; // bóng mỏng cho chữ nằm thẳng trên cảnh quay
   D.the = (T, x, y, { mau = nhan, le = [2.2, .7], bo = 1.8, goc = 0, bongc = .7, vien = 0 } = {}) => { const w = T.w + le[0] * 2 * u, h = T.h + le[1] * 2 * u; D.xoay(x + w / 2, y + h / 2, goc, () => { if (bongc) D.hop(x + bongc * u, y + bongc * u, w, h, { r: bo * u, mau: B.muc || "000000" }); D.hop(x, y, w, h, { r: bo * u, mau, vien: vien * u, mauv: B.muc || "000000" }); T.ve(x + le[0] * u, y + le[1] * u, { mau: dhTren(mau), can: "t" }); }); return [w, h]; }; // nhãn dán bóng cứng
   return D;
 }
@@ -205,4 +207,5 @@ function dhCredit(D) {
   if (!hc) { const l = 9 * u * D.em(D.p(1)) * D.q(1); D.net([[D.gx - l, y1 - 2.4 * u], [D.gx + l, y1 - 2.4 * u]], { day: da ? .16 : tr ? .9 : .5 }); }
   ds.forEach(([v, ten], i) => { const y = y1 + i * hang, mv = da ? { f: 1, hoa: 1, gc: 22, co: co * .56, mau: D.nhan } : { f: 1, co: co * .86, mau: hc ? "8a6f58" : tr ? "ffffff" : "a8a09c" }, V = D.chu(v, { ...mv, rong: nua - 2 * u, dong: 1 }), N = D.chu(ten, { co, f: da ? 0 : tr || hc ? 1 : 0, rong: v ? nua - 2 * u : D.rong * .9, dong: 1, mau: tr ? D.nhan : B.chu }); D.nhom(2 + i * 1.2, D.gx, y, () => { if (!v) return N.ve(D.gx, y, { can: "g" }); V.ve(D.gx - 2 * u, y + (N.h - V.h) / 2, { can: "p" }); N.ve(D.gx + 2 * u, y); }, da ? "mo" : ""); });
 }
+for (const k of ["tieu_de", "chuong", "so_dem", "chu_lon"]) DH_MANH.add(DH_LOAI[k]);
 if (typeof module !== "undefined") module.exports = { DH_BO, DH_LOAI, DH_KHO, dhThem, dhNap, dhCo, dhTach, dhPhong, dhAnhCua, dhO_, dhGhep, dhMau, dhCacLoai, dhSo, dhDem, dhCap, dhDong, dhKep, dhGiua, dhRac, dhTren, dhTron, dhSang, dhVe, dhMoc, dhKhung, dhDo };
