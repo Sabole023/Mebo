@@ -70,8 +70,7 @@ class DieuPhoi:
     # --- Tạo ---
     def tao(self, b: dict, nhap: bool = False) -> Path:
         """nhap: mới có tên, và kịch bản hoặc source; còn đang điền ở tab Kịch bản."""
-        kb = b.get("kb") or {}
-        can = ("ten",) if kb.get("kieu") == "co" and str(kb.get("chu") or "").strip() else ("ten", "source")
+        can = ("ten",) if kichban.co_kb(b.get("kb")) else ("ten", "source")
         if t := [k for k in B.thieu(b) if not nhap or k in can]:
             raise LoiDieuPhoi("Brief còn thiếu: " + ", ".join(t))
         if b.get("source"):
@@ -137,7 +136,7 @@ class DieuPhoi:
     # --- Hồ sơ ở tab Kịch bản ---
     def _ghi_ho_so(self, du_an: Path, b: dict) -> None:
         if isinstance(b.get("kb"), dict):
-            b["kich_ban"] = kichban.luu_chu(du_an, b["kb"])
+            b["kb"], b["kich_ban"] = kichban.luu(du_an, b["kb"])
         ghi_chu(Path(du_an) / "Project/Docs/brief.md", B.ghi_md({"ten": Path(du_an).name, **b}))
         ghi_json(Path(du_an) / APP / "brief.json", b)
 
@@ -160,6 +159,8 @@ class DieuPhoi:
             b.update(doi)
             b["ai_the"] = [k for k in b.get("ai_the") or [] if k not in doi]
             self._ghi_ho_so(du_an, b)
+            if "kb" in doi and t["trang_thai"] != "nhap":
+                kichban.mo(du_an, b["kb"])
         if "muc_duyet" in doi and t["trang_thai"] == "nhap":
             trangthai.ghi(du_an, {**t, "muc_duyet": doi["muc_duyet"] or 6})
         return b
@@ -194,6 +195,7 @@ class DieuPhoi:
                 if not q or q[2] != b["source"]:
                     self._thoi_quet(du_an)
                     self.quet_san(du_an, b["source"])
+        kichban.mo(du_an, b.get("kb") or {})  # chưa bấm đọc kịch bản thì tới đây mới lấy chữ và hình ra cho AI
         t.update(giai_doan="G1", muc_duyet=b["muc_duyet"], trang_thai="moi")
         nhanh = " Kết quả AI nhẹ đọc nhanh ở Project/Docs/app/kich-ban.json, có thể nhầm: chỉ dùng để tham khảo." if (du_an / kichban.LUU).exists() else ""
         nhan = (self._mo_dau(t) + "Người dùng đã điền và xác nhận brief trong app, coi như đã duyệt cổng G0: không hỏi lại điều đã có trong brief. "

@@ -27,8 +27,7 @@ class Logic(unittest.TestCase):
     def test_file_kich_ban(self):
         self.assertEqual([self.js("laKichBan", t) for t in ("C:\\a\\Lời.DOCX", "b.pdf", "c.xls", "d.mp4", "pdf", "e.srt")], [True, True, True, False, False, False])
         self.assertEqual(self.js("xepFile", ["D:/b/Cảnh 10.pdf", "D:/a/Cảnh 2.pdf", "D:/c/an.txt", "D:/a/Cảnh 2.pdf"]), ["D:/c/an.txt", "D:/a/Cảnh 2.pdf", "D:/b/Cảnh 10.pdf"])
-        self.assertEqual(self.js("noiKichBan", "cũ \n\n", "mới"), "cũ\n\nmới")
-        self.assertEqual(self.js("noiKichBan", "", "mới"), "mới")
+        self.assertEqual([self.js("laKichBan", "a.PNG"), self.js("laKichBan", "a.PNG", True)], [False, True])
 
     def test_con_cau_nao_chua_tra_loi(self):
         self.assertEqual(self.js("conHoi", self.HOI, {}), ["a", "b", "c"])

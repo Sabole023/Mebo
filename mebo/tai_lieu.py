@@ -1,11 +1,15 @@
-"""Lấy chữ từ tài liệu: Word, PDF, Excel, CSV, PowerPoint, TXT. Đọc ngay trên máy, không sửa file gốc.
+"""Lấy chữ và hình từ tài liệu: Word, PDF, Excel, CSV, PowerPoint, TXT, ảnh. Đọc ngay trên máy, không sửa file gốc.
+Chỗ có hình để lại dấu \\x02số\\x02 trong chữ, số là thứ tự trong danh sách `hinh`, để AI biết hình nào thuộc đoạn nào.
 PDF do tiến trình con đọc (python -m mebo.tai_lieu <file>), để file hỏng hay quá nặng không kéo theo app."""
 import csv
+import io
 import json
+import os
 import posixpath
 import re
 import subprocess
 import sys
+import tempfile
 import unicodedata
 import zipfile
 from datetime import datetime, timedelta
@@ -14,11 +18,16 @@ from xml.etree import ElementTree
 
 NANG_NHAT, NO_NHAT = 30_000_000, 100_000_000  # byte của file, byte sau khi giải nén
 PDF_LAU = 60  # giây
+NHIEU_HINH, NHO_NHAT = 60, 80  # hình mỗi file, cạnh nhỏ nhất tính bằng điểm ảnh
+ANH = (".jpg", ".jpeg", ".png", ".webp")
 _W = "{http://schemas.openxmlformats.org/wordprocessingml/2006/main}"
 _S = "{http://schemas.openxmlformats.org/spreadsheetml/2006/main}"
 _A = "{http://schemas.openxmlformats.org/drawingml/2006/main}"
 _P = "{http://schemas.openxmlformats.org/presentationml/2006/main}"
 _R = "{http://schemas.openxmlformats.org/officeDocument/2006/relationships}"
+_BLIP, _VML = _A + "blip", "{urn:schemas-microsoft-com:vml}imagedata"
+_LAP = "{http://schemas.openxmlformats.org/markup-compatibility/2006}Fallback"  # bản vẽ lại cho Word đời cũ, trùng nội dung
+_X = "{http://schemas.openxmlformats.org/drawingml/2006/spreadsheetDrawing}"
 _AN = getattr(subprocess, "CREATE_NO_WINDOW", 0)
 
 
@@ -32,7 +41,7 @@ class _Goi:
         with open(p, "rb") as f:
             if f.read(4) == b"\xd0\xcf\x11\xe0":
                 raise LoiTaiLieu(f"File này có mật khẩu hoặc là dạng cũ. Mở bằng {hang}, bỏ mật khẩu rồi lưu lại dạng {p.suffix.lower()}")
-        self.z = zipfile.ZipFile(p)
+        self.z, self.hinh, self.trang, self.sot, self._da = zipfile.ZipFile(p), [], 0, 0, {}
         if sum(i.file_size for i in self.z.infolist() if i.filename.endswith((".xml", ".rels"))) > NO_NHAT:
             self.z.close()
             raise LoiTaiLieu("File này quá lớn")
@@ -50,12 +59,51 @@ class _Goi:
         return {r.get("Id"): (r.get("Type", "").rpartition("/")[2], posixpath.normpath(posixpath.join(d, t)) if not (t := r.get("Target", "")).startswith("/") else t[1:])
                 for r in goc if r.get("TargetMode") != "External"}
 
+    def anh(self, phan: tuple[str, str] | None) -> str:
+        """Dấu chỗ của một hình; bỏ hình quá nhỏ như dấu đầu dòng, và đếm hình không mở được."""
+        loai, ten = phan or ("", "")
+        if loai != "image":
+            return ""
+        if ten not in self._da:
+            self._da[ten] = ""
+            try:
+                b = self.z.read(ten) if self.z.getinfo(ten).file_size <= NANG_NHAT else b""
+                w, h = _co_anh(b)
+            except Exception:  # hình lạ, hỏng hay thiếu không được làm hỏng cả kịch bản
+                self.sot += 1
+                return ""
+            if min(w, h) >= NHO_NHAT:
+                if len(self.hinh) >= NHIEU_HINH:
+                    self.sot += 1
+                else:
+                    self._da[ten] = f"\x02{len(self.hinh)}\x02"
+                    self.hinh.append(b)
+        return self._da[ten]
+
+
+def _co_anh(b: bytes) -> tuple[int, int]:
+    from PIL import Image
+    with Image.open(io.BytesIO(b)) as a:
+        return a.size
+
+
+def _di(e):
+    """Mọi phần tử theo thứ tự, trừ bản lặp dành cho Word đời cũ."""
+    yield e
+    for x in e:
+        if x.tag != _LAP:
+            yield from _di(x)
+
 
 def _word(g: _Goi) -> str:
+    noi = g.noi("word/document.xml")
+
     def doan(e) -> str:
         ra = []
-        for x in e.iter():
-            if x.tag == _W + "t":
+        for x in _di(e):
+            if x.tag in (_BLIP, _VML):
+                ra.append(g.anh(noi.get(x.get(_R + ("embed" if x.tag == _BLIP else "id")))))
+            elif x.tag == _W + "t":
                 ra.append(x.text or "")
             elif x.tag == _W + "tab":
                 ra.append("\t")
@@ -156,9 +204,23 @@ def _excel(g: _Goi) -> str:
         loai, p = noi.get(sh.get(_R + "id"), ("", ""))
         if sh.get("state") in ("hidden", "veryHidden") or loai != "worksheet":
             continue
-        hang = []
+        hang, hinh, so = [], {}, 0
+        for d in [f for loai, f in g.noi(p).values() if loai == "drawing"]:
+            tro = g.noi(d)
+            for neo in g.xml(d):
+                m = "".join(g.anh(tro.get(b.get(_R + "embed"))) for b in neo.iter(_BLIP)) if (tu := neo.find(_X + "from")) is not None else ""
+                if m:
+                    hinh.setdefault(int(tu.findtext(_X + "row") or 0) + 1, []).append((int(tu.findtext(_X + "col") or 0), m))
+
+        def gan(h, tu, den):  # hình nằm ở hàng nào thì vào ô của hàng đó
+            for k in sorted(k for k in hinh if tu < k <= den):
+                for cot, m in hinh.pop(k):
+                    h += [""] * (cot + 1 - len(h))
+                    h[cot] = f"{h[cot]} {m}".strip()
         for r in g.xml(p).iter(_S + "row"):
-            h = []
+            h, truoc, so = [], so, int(r.get("r") or so + 1)
+            if so > truoc + 1 and hang:
+                gan(hang[-1], truoc, so - 1)
             for c in r.iterfind(_S + "c"):
                 cot = 0
                 for k in re.match(r"[A-Z]*", c.get("r", ""))[0]:
@@ -166,7 +228,11 @@ def _excel(g: _Goi) -> str:
                 chu = o(c)
                 if chu and cot <= 16384:
                     h += [""] * ((cot or len(h) + 1) - len(h) - 1) + [chu]
+            gan(h, 0, so)
             hang.append(h)
+        if hinh:
+            hang.append([])
+            gan(hang[-1], 0, max(hinh))
         if chu := _bang(hang):
             ra.append((sh.get("name", ""), chu))
     return ra[0][1] if len(ra) == 1 else "\n\n".join(f"# {t}\n{c}" for t, c in ra)
@@ -175,19 +241,21 @@ def _excel(g: _Goi) -> str:
 def _powerpoint(g: _Goi) -> str:
     noi, ra = g.noi("ppt/presentation.xml"), []
 
-    def doan(e) -> list[str]:
-        return [c for p in e.iter(_A + "p") if (c := "".join("\n" if x.tag == _A + "br" else x.text or "" for x in p.iter() if x.tag in (_A + "t", _A + "br")).strip())]
+    def doan(e, tro={}) -> list[str]:
+        return [c for p in _di(e) if (c := g.anh(tro.get(p.get(_R + "embed"))) if p.tag == _BLIP else "" if p.tag != _A + "p" else
+                                      "".join("\n" if x.tag == _A + "br" else x.text or "" for x in p.iter() if x.tag in (_A + "t", _A + "br")).strip())]
     for s in g.xml("ppt/presentation.xml").iter(_P + "sldId"):
         p = noi.get(s.get(_R + "id"), ("", ""))[1]
         if not p or (e := g.xml(p)).get("show") == "0":
             continue
-        d = doan(e)
-        for loai, f in g.noi(p).values():
+        tro, g.trang = g.noi(p), g.trang + 1
+        d = doan(e, tro)
+        for loai, f in tro.values():
             if loai == "notesSlide":
                 ghi = [c for o in g.xml(f).iter(_P + "sp") if (ph := o.find(f".//{_P}ph")) is not None and ph.get("type") == "body" for c in doan(o)]
                 d += ["Ghi chú: " + " ".join(ghi)] if ghi else []
         if d:
-            ra.append(f"# Trang {len(ra) + 1}\n" + "\n".join(d))
+            ra.append(f"# Trang {g.trang}\n" + "\n".join(d))
     return "\n\n".join(ra)
 
 
@@ -213,7 +281,8 @@ def _csv(p: Path) -> str:
 
 
 # --- PDF ---
-def _pdf(p: Path) -> tuple[str, str]:
+def _pdf(p: Path) -> tuple[list[str], list[int]]:
+    """(chữ từng trang, những trang cần xem hình)."""
     try:
         r = subprocess.run([sys.executable, "-m", "mebo.tai_lieu", str(p.resolve())], cwd=Path(__file__).resolve().parent.parent, capture_output=True,
                            timeout=PDF_LAU, stdin=subprocess.DEVNULL, creationflags=_AN)
@@ -225,11 +294,36 @@ def _pdf(p: Path) -> tuple[str, str]:
     if d.get("khoa"):
         raise LoiTaiLieu("PDF này có mật khẩu. Bỏ mật khẩu rồi thử lại")
     trang = [unicodedata.normalize("NFC", t).strip() for t in d["trang"]]
-    trong = [str(i) for i, t in enumerate(trang, 1) if not t]
-    if len(trong) == len(trang):
-        raise LoiTaiLieu("PDF này là ảnh scan, chưa đọc được")
-    nhieu = f"{len(trong)} trang" if len(trong) > 8 else "Trang " + ", ".join(trong)
-    return "\n".join(filter(None, trang)), f"{nhieu} là ảnh, chưa đọc được" if trong else ""
+    return trang, [i for i, t in enumerate(trang) if len(t) < 40 or i in d["hinh"]]
+
+
+# Windows tự vẽ được trang PDF, nên không phải kèm thêm thư viện. Tham số đi qua biến môi trường để tên file có dấu vẫn đúng.
+_VE_PDF = r"""$ErrorActionPreference='Stop'
+Add-Type -AssemblyName System.Runtime.WindowsRuntime
+$null=[Windows.Storage.StorageFile,Windows.Storage,ContentType=WindowsRuntime]
+$null=[Windows.Data.Pdf.PdfDocument,Windows.Data.Pdf,ContentType=WindowsRuntime]
+$null=[Windows.Storage.Streams.InMemoryRandomAccessStream,Windows.Storage.Streams,ContentType=WindowsRuntime]
+$ms=[System.WindowsRuntimeSystemExtensions].GetMethods() | Where-Object {$_.Name -eq 'AsTask' -and $_.GetParameters().Count -eq 1}
+$op=$ms | Where-Object {$_.GetParameters()[0].ParameterType.Name -eq 'IAsyncOperation`1'} | Select-Object -First 1
+$ac=$ms | Where-Object {$_.GetParameters()[0].ParameterType.Name -eq 'IAsyncAction'} | Select-Object -First 1
+function Wait-Op($x,$t){$k=$op.MakeGenericMethod($t).Invoke($null,@($x)); $k.Wait(); $k.Result}
+$f=Wait-Op ([Windows.Storage.StorageFile]::GetFileFromPathAsync($env:MEBO_PDF)) ([Windows.Storage.StorageFile])
+$d=Wait-Op ([Windows.Data.Pdf.PdfDocument]::LoadFromFileAsync($f)) ([Windows.Data.Pdf.PdfDocument])
+foreach($i in $env:MEBO_TRANG.Split(',')){$p=$d.GetPage([uint32]$i); $o=New-Object Windows.Data.Pdf.PdfPageRenderOptions; if($p.Size.Width -ge $p.Size.Height){$o.DestinationWidth=1500}else{$o.DestinationHeight=1500}; $s=New-Object Windows.Storage.Streams.InMemoryRandomAccessStream; $ac.Invoke($null,@($p.RenderToStreamAsync($s,$o))).Wait(); $n=[System.IO.WindowsRuntimeStreamExtensions]::AsStreamForRead($s.GetInputStreamAt(0)); $w=[IO.File]::Create((Join-Path $env:MEBO_RA "$i.png")); $n.CopyTo($w); $w.Close(); $p.Dispose()}
+"""
+
+
+def ve_pdf(p: Path, trang: list[int]) -> dict[int, bytes]:
+    """{trang: ảnh PNG}. Trang nào Windows không vẽ được thì thiếu trong kết quả."""
+    if not trang:
+        return {}
+    with tempfile.TemporaryDirectory() as d:
+        try:
+            subprocess.run(["powershell", "-NoProfile", "-NonInteractive", "-Command", "-"], input=_VE_PDF.encode(), capture_output=True, timeout=PDF_LAU, creationflags=_AN,
+                           env={**os.environ, "MEBO_PDF": str(Path(p).resolve()), "MEBO_RA": d, "MEBO_TRANG": ",".join(map(str, trang))})
+        except (OSError, subprocess.TimeoutExpired):
+            pass
+        return {i: f.read_bytes() for i in trang if (f := Path(d) / f"{i}.png").is_file() and f.stat().st_size}
 
 
 def _doc_pdf(ten: str) -> dict:
@@ -242,23 +336,34 @@ def _doc_pdf(ten: str) -> dict:
                 return {"khoa": True}
         except Exception:
             return {"khoa": True}
-    return {"trang": [t.extract_text() or "" for t in r.pages]}
+    def co_hinh(t) -> bool:  # ảnh chèn, hoặc bản vẽ bằng nét
+        try:
+            for x in ((t.get("/Resources") or {}).get("/XObject") or {}).values():
+                x = x.get_object()
+                if x.get("/Subtype") == "/Form" or min(int(x.get("/Width", 0)), int(x.get("/Height", 0))) >= NHO_NHAT:
+                    return True
+            than = t.get_contents()
+            return bool(than) and len(re.findall(rb"\s[lcvy]\s", than.get_data())) > 60
+        except Exception:
+            return True
+    return {"trang": [t.extract_text() or "" for t in r.pages], "hinh": [i for i, t in enumerate(r.pages) if co_hinh(t)]}
 
 
 # --- Cổng chung ---
 _GOI = {".docx": ("Word", _word), ".xlsx": ("Excel", _excel), ".xlsm": ("Excel", _excel), ".pptx": ("PowerPoint", _powerpoint)}
 _CU = {".doc": ("Word", ".docx"), ".xls": ("Excel", ".xlsx"), ".ppt": ("PowerPoint", ".pptx")}
-DUOI = (*_GOI, ".pdf", ".csv", ".tsv", ".txt", ".md")
+DUOI = (*_GOI, ".pdf", ".csv", ".tsv", ".txt", ".md", *ANH)
 
 
-def doc(p: Path) -> tuple[str, str]:
-    """(chữ, lưu ý). Không đọc được thì LoiTaiLieu, câu báo dành cho người dùng."""
+def mo(p: Path, ve: bool = True) -> dict:
+    """{"chu", "hinh": [(ảnh, mấy hình một tấm)], "so_hinh", "trang", "luu_y"}. ve=False: chỉ đếm, không vẽ trang PDF.
+    Không đọc được thì LoiTaiLieu, câu báo dành cho người dùng."""
     p = Path(p)
-    duoi, luu_y = p.suffix.lower(), ""
+    duoi, luu_y, hinh, trang = p.suffix.lower(), "", [], 0
     if duoi in _CU:
         raise LoiTaiLieu("File đời cũ. Mở bằng {} rồi lưu lại dạng {}".format(*_CU[duoi]))
     if duoi not in DUOI:
-        raise LoiTaiLieu("Mebo đọc được Word, PDF, Excel, CSV, PowerPoint và TXT")
+        raise LoiTaiLieu("Mebo đọc được Word, PDF, Excel, CSV, PowerPoint, TXT và ảnh")
     try:
         if p.stat().st_size > NANG_NHAT:
             raise LoiTaiLieu("File này quá lớn")
@@ -267,19 +372,49 @@ def doc(p: Path) -> tuple[str, str]:
             try:
                 g = _Goi(p, hang)
                 with g.z:
-                    chu = ham(g)
+                    chu, trang = ham(g), g.trang
+                    if any(re.search(r"/(charts|diagrams)/", x) for x in g.z.namelist()):
+                        luu_y = f"Có biểu đồ hoặc sơ đồ vẽ trong {hang}, AI chưa xem được. Chụp màn hình rồi thêm ảnh đó vào"
+                hinh = [(b, 4 if len(g.hinh) > 2 else 2) for b in g.hinh]
+                if g.sot:
+                    luu_y = ". ".join(filter(None, (f"{g.sot} hình không lấy được", luu_y)))
             except (zipfile.BadZipFile, KeyError, ValueError, IndexError, TypeError, NotImplementedError, RuntimeError, ElementTree.ParseError):
                 raise LoiTaiLieu(f"Không đọc được file {hang} này. Mở bằng {hang} rồi lưu lại dạng {duoi}") from None
         elif duoi == ".pdf":
-            chu, luu_y = _pdf(p)
+            chu_, xem = _pdf(p)
+            trang, bo = len(chu_), xem[NHIEU_HINH:]
+            anh = ve_pdf(p, xem[:NHIEU_HINH]) if ve else {}
+            for i in xem[:NHIEU_HINH]:
+                b, day = anh.get(i), len(chu_[i]) >= 40
+                if ve and (not b or _trang_tron(b)):  # trang không vẽ được, hoặc trắng
+                    if not b and not day:
+                        bo.append(i)
+                    continue
+                chu_[i] = f"{chu_[i]}\n\x02{len(hinh)}\x02".strip()
+                hinh.append((b, 2 if day else 1))
+            chu, luu_y = "\n".join(filter(None, chu_)), f"{len(bo)} trang có hình chưa xem được" if bo else ""
+        elif duoi in ANH:
+            b = p.read_bytes()
+            try:
+                _co_anh(b)
+            except Exception:
+                raise LoiTaiLieu("Không mở được ảnh này") from None
+            chu, hinh = "\x020\x02", [(b, 1)]
         else:
             chu = _csv(p) if duoi in (".csv", ".tsv") else _chu(p)
     except OSError as e:
         raise LoiTaiLieu(f"Không mở được file: {e.strerror or e}") from None
     chu = re.sub(r"\n{3,}", "\n\n", chu.replace("\r\n", "\n").replace("\r", "\n").replace("\0", "")).strip()
     if not chu:
-        raise LoiTaiLieu("File này không có chữ nào")
-    return chu, luu_y
+        raise LoiTaiLieu("File này không có chữ hay hình nào")
+    return {"chu": chu, "hinh": hinh, "trang": trang, "luu_y": luu_y}
+
+
+def _trang_tron(b: bytes) -> bool:
+    from PIL import Image
+    with Image.open(io.BytesIO(b)) as a:
+        lo, hi = a.convert("L").getextrema()
+    return hi - lo < 12
 
 
 if __name__ == "__main__":

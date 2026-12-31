@@ -5,9 +5,14 @@ import zipfile
 from pathlib import Path
 
 from mebo import kichban as K
+from mebo import tai_lieu as T
 
 W = 'xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"'
 MA = ["a", "b", "c"]
+
+
+def doc(p):
+    return T.mo(p)["chu"]
 
 
 class DocFile(unittest.TestCase):
@@ -23,23 +28,21 @@ class DocFile(unittest.TestCase):
     def test_word_co_doan_bang_va_xuong_dong(self):
         p = self.docx("<w:p><w:r><w:t>Cảnh 1. </w:t></w:r><w:r><w:t>Cầu Trường Tiền</w:t><w:br/><w:t>sương sớm</w:t></w:r></w:p>"
                       "<w:tbl><w:tr><w:tc><w:p><w:r><w:t>2</w:t></w:r></w:p></w:tc><w:tc><w:p><w:r><w:t>Bà đi chợ</w:t></w:r></w:p></w:tc></w:tr></w:tbl>")
-        self.assertEqual(K.doc_file(p), "Cảnh 1. Cầu Trường Tiền\nsương sớm\n2 | Bà đi chợ")
+        self.assertEqual(doc(p), "Cảnh 1. Cầu Trường Tiền\nsương sớm\n2 | Bà đi chợ")
 
     def test_txt_cac_kieu_ma_hoa(self):
         for ma in ("utf-8", "utf-8-sig", "utf-16"):
             p = self.d / f"{ma}.txt"
             p.write_bytes("Đêm ở Huế\r\nMưa".encode(ma))
-            self.assertEqual(K.doc_file(p), "Đêm ở Huế\nMưa")
+            self.assertEqual(doc(p), "Đêm ở Huế\nMưa")
 
     def test_bao_loi_de_hieu(self):
         rong, hong = self.d / "a.txt", self.d / "b.docx"
         rong.write_text("  \n ", encoding="utf-8")
         hong.write_bytes(b"khong phai zip")
-        dai = self.d / "c.txt"
-        dai.write_text("a" * (K.DAI_NHAT + 1), encoding="utf-8")
-        for p, chu in ((rong, "không có chữ"), (hong, "Word"), (dai, "quá dài"), (self.d / "x.zip", "Word, PDF"), (self.d / "mat.txt", "Không mở được")):
-            with self.assertRaisesRegex(K.LoiKichBan, chu):
-                K.doc_file(p)
+        for p, chu in ((rong, "không có chữ"), (hong, "Word"), (self.d / "x.zip", "Word, PDF"), (self.d / "mat.txt", "Không mở được")):
+            with self.assertRaisesRegex(T.LoiTaiLieu, chu):
+                doc(p)
 
 
 class Kiem(unittest.TestCase):
@@ -54,7 +57,7 @@ class Kiem(unittest.TestCase):
         d = {"canh": [{"ten": "Cầu", "can": "nghi"}], "nhan_xet": {"tom": " Rõ  ý ", "tot": ["a", 3, "b", "c"], "can_sua": ["1", "", "2", "3", "4"]},
              "chuan_bi": {"ty_le": {"chon": "9:16", "ly_do": "TikTok"}, "phu_de": {"chon": "kich_ban", "ly_do": 5}, "khoang_lang": "vua", "may_quay": {"chon": "slog3"}, "nhac": {"chon": "co"}, "thuong_mai": {"chon": True}}}
         kq = K.kiem(json.dumps(d), MA, [], True)
-        self.assertEqual(kq["nhan_xet"], {"tom": "Rõ ý", "tot": ["a", "b"], "can_sua": ["1", "2", "3"]})
+        self.assertEqual(kq["nhan_xet"], {"tom": "Rõ ý", "hinh": "", "tot": ["a", "b"], "can_sua": ["1", "2", "3"]})
         self.assertEqual(kq["chuan_bi"], {"ty_le": {"chon": "9:16", "ly_do": "TikTok"}, "phu_de": {"chon": "kich_ban", "ly_do": ""}})
         kq = K.kiem(json.dumps({**d, "nhom": []}), MA, [], False)
         self.assertEqual((kq["nhan_xet"], list(kq["chuan_bi"])), (None, ["ty_le"]))  # không có kịch bản thì không nhận xét, không lấy lời từ kịch bản
@@ -67,7 +70,7 @@ class Kiem(unittest.TestCase):
     def test_chua_co_clip_thi_khong_noi_du_thieu(self):
         d = {"canh": [{"ten": "Cầu", "can": "du", "clip": [1], "ly_do": "toàn cảnh cầu"}], "chuan_bi": {"may_quay": {"chon": "thuong"}}}
         kq = K.kiem(json.dumps(d), [], [], True)
-        self.assertEqual(kq["canh"], [{"ten": "Cầu", "can": "", "clip": [], "ly_do": "toàn cảnh cầu"}])
+        self.assertEqual(kq["canh"], [{"ten": "Cầu", "can": "", "clip": [], "ly_do": "toàn cảnh cầu", "y_do": "", "hinh": []}])
         self.assertEqual(kq["chuan_bi"]["may_quay"]["chon"], "khong_ro")
         nhan = K._loi_nhan({"kieu": "co", "chu": "Cầu"}, [], [], {}, [], set(), 0)
         for x in ("Danh sách clip", "may_quay", "đoán theo tên file"):

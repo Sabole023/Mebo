@@ -67,13 +67,12 @@ function deXuat(kq, font, b) {
   for (const k of ["may_quay", "phu_de", "khoang_lang", "nhac", "ty_le"]) them(k, cb[k]?.chon, cb[k]?.ly_do || "");
   return ds;
 }
-// Kịch bản: nhận ra tài liệu theo đuôi, xếp theo tên và bỏ file trùng, nối vào phần đang có
-const laKichBan = t => /[^\\/]\.(docx?|pdf|xlsx?|xlsm|csv|tsv|pptx?|txt|md)$/i.test(t);
+// Kịch bản: nhận ra tài liệu theo đuôi (ảnh chỉ tính khi đang ở tab Kịch bản), xếp theo tên và bỏ file trùng
+const laKichBan = (t, anh = false) => anh && /\.(jpe?g|png|webp)$/i.test(t) || /[^\\/]\.(docx?|pdf|xlsx?|xlsm|csv|tsv|pptx?|txt|md)$/i.test(t);
 const xepFile = ds => {
   const ten = p => p.split(/[\\/]/).pop();
   return [...new Set(ds)].sort((a, b) => ten(a).localeCompare(ten(b), "vi", { numeric: true }));
 };
-const noiKichBan = (cu, moi) => cu?.trim() ? cu.trimEnd() + "\n\n" + moi : moi;
 // Timecode giờ:phút:giây.mili.
 function tcMs(s) { const t = Math.max(0, Math.round((s || 0) * 1000)), p = (n, d = 2) => String(n).padStart(d, "0"); return `${p(Math.floor(t / 3600000))}:${p(Math.floor(t / 60000) % 60)}:${p(Math.floor(t / 1000) % 60)}.${p(t % 1000, 3)}`; }
 function docTc(chu) { // "83.5", "1:23,5" hay "00:01:23.500" đều được; sai thì null
@@ -83,4 +82,4 @@ function docTc(chu) { // "83.5", "1:23,5" hay "00:01:23.500" đều được; sa
 // Khoảng cách hai vạch thước sao cho nhãn không chen nhau.
 const buocThuoc = (dai, rong, nhan = 84) => [.1, .2, .5, 1, 2, 5, 10, 15, 30, 60, 120, 300, 600, 900, 1800, 3600].find(b => b / dai * rong >= nhan) || 7200;
 const doanTai = (v1, t) => v1.findIndex(c => t >= c.dau - .01 && t < c.dau + c.dai - .01);
-if (typeof module !== "undefined") module.exports = { buocThuoc, chuPhut, conHan, conHoi, chonHet, deXuat, doanTai, docTc, laKichBan, locKho, nenHoiHan, noiKichBan, nutChinh, tcMs, tenTrack, xepFile, xepKho };
+if (typeof module !== "undefined") module.exports = { buocThuoc, chuPhut, conHan, conHoi, chonHet, deXuat, doanTai, docTc, laKichBan, locKho, nenHoiHan, nutChinh, tcMs, tenTrack, xepFile, xepKho };
