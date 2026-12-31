@@ -1,0 +1,235 @@
+"""Bản dựng cho màn Tự chỉnh: đọc plan.csv thành các clip theo khung hình, và ghi ngược lại. Không gọi AI, không đụng source."""
+import csv
+import json
+import os
+import re
+import subprocess
+import time
+from concurrent.futures import ThreadPoolExecutor
+from fractions import Fraction
+from pathlib import Path, PureWindowsPath
+
+from . import canh
+from .tep import doc_json, ghi_json
+
+APP = f"{canh.DOCS}/app"
+NHAP, TAY = f"{APP}/dung-nhap.json", f"{APP}/tu-chinh.json"
+COT = ["track", "file", "in", "out", "start", "fade", "lut", "gain", "note", "muc"]
+_AN = getattr(subprocess, "CREATE_NO_WINDOW", 0)
+_LOP = re.compile(r"[VA][1-9]\d?")
+
+
+class LoiDung(Exception):
+    pass
+
+
+def soi(p: Path) -> dict | None:
+    """Thông tin một file: có hình, có tiếng, dài bao nhiêu giây, có nền trong không."""
+    try:
+        r = subprocess.run(["ffprobe", "-v", "error", "-show_entries", "stream=codec_type,width,height,pix_fmt,duration,r_frame_rate:stream_disposition=attached_pic:stream_side_data=rotation:format=duration", "-of", "json", str(p)],
+                           capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=60, creationflags=_AN)
+        d = json.loads(r.stdout or "{}")
+    except (OSError, ValueError, subprocess.SubprocessError):
+        return None
+    st = [s for s in d.get("streams", []) if not (s.get("disposition") or {}).get("attached_pic")]
+    v, a = next((s for s in st if s.get("codec_type") == "video"), None), next((s for s in st if s.get("codec_type") == "audio"), None)
+    if not v and not a:
+        return None
+    giay = canh._so((v or a).get("duration")) or canh._so(d.get("format", {}).get("duration"))
+    w, h = (int(v.get("width") or 0), int(v.get("height") or 0)) if v else (0, 0)
+    if v and any(int(canh._so(x.get("rotation"))) % 180 for x in v.get("side_data_list", [])):
+        w, h = h, w
+    return {"hinh": bool(v), "tieng": bool(a), "giay": giay, "w": w, "h": h, "trong": bool(v and re.search(r"^(yuva|gbrap|rgba|argb|bgra|abgr|ya)", v.get("pix_fmt") or "")), "fps": (v or {}).get("r_frame_rate", "")}
+
+
+def _nhip(fps: str) -> Fraction:
+    try:
+        x = Fraction(fps)
+    except (ValueError, ZeroDivisionError):
+        raise LoiDung("Không đọc được tốc độ khung hình của bản này") from None
+    if not 1 <= x <= 240:
+        raise LoiDung("Tốc độ khung hình của bản này không hợp lệ")
+    return x
+
+
+def _tim(docs: Path, tep: str) -> Path:
+    return (docs / tep).resolve()
+
+
+def thong_tin(du_an: Path, tep: list[str], fps: Fraction) -> dict[str, dict]:
+    """{đường dẫn như trong plan: tên, số khung, có hình, có tiếng}. File mất thì "mat"."""
+    docs = Path(du_an) / canh.DOCS
+
+    def mot(t):
+        p = _tim(docs, t)
+        d = soi(p) if p.is_file() else None
+        co = {"ten": PureWindowsPath(t).name}
+        return {**co, "mat": True, "khung": 0, "hinh": False, "tieng": False} if d is None else {**co, **d, "khung": int(Fraction(d["giay"]).limit_denominator(10**6) * fps + Fraction(1, 2))}
+    with ThreadPoolExecutor(4) as ex:
+        return dict(zip(tep, ex.map(mot, tep)))
+
+
+def _db(docs: Path, d: dict) -> float:
+    """gain "=-27" nghĩa là tự đo rồi đưa về mức đó, đúng như vedit.py levels."""
+    g = d.get("gain") or "0"
+    if not g.startswith("="):
+        return canh._so(g)
+    try:
+        r = subprocess.run(["ffmpeg", "-hide_banner", "-nostdin", "-ss", str(canh._so(d.get("in"))), "-t", str(canh._so(d.get("out")) - canh._so(d.get("in"))), "-i", str(_tim(docs, d["file"])), "-vn", "-af", "volumedetect", "-f", "null", "-"],
+                           capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=120, creationflags=_AN)
+    except (OSError, subprocess.SubprocessError):
+        return 0.0
+    m = re.search(r"mean_volume: (-?[\d.]+)", r.stderr)
+    return round(min(18, canh._so(g[1:]) - float(m[1])), 1) if m and float(m[1]) > -70 else 0.0
+
+
+def doc_plan(du_an: Path, plan: str, fps: Fraction) -> dict:
+    """{"clip": [...], "tep": {...}}. Dòng "V1+A1" thành hai clip nối nhau (cùng noi)."""
+    docs = Path(du_an) / canh.DOCS
+    dong = [d for d in canh._doc(docs / plan) if d.get("track") and d.get("file")]
+    tep = thong_tin(du_an, list(dict.fromkeys(d["file"] for d in dong)), fps)
+    with ThreadPoolExecutor(4) as ex:
+        db = list(ex.map(lambda d: _db(docs, d) if "A" in d["track"].upper() else 0.0, dong))
+
+    def fr(s):
+        try:
+            return round(Fraction(str(s)) * fps)
+        except (ValueError, ZeroDivisionError):
+            raise LoiDung("Kế hoạch dựng của bản này có mốc giờ không đọc được") from None
+    clip, cuoi, n = [], {}, 0
+    for i, d in enumerate(dong):
+        lop = [t for t in d["track"].upper().split("+") if _LOP.fullmatch(t)]
+        a, b = fr(d.get("in") or 0), fr(d["out"]) if d.get("out") else tep[d["file"]]["khung"]
+        if not lop or b <= a:
+            continue
+        dau = fr(d["start"]) if d.get("start") else cuoi.get(lop[0], 0)
+        for t in lop:
+            n += 1
+            clip.append({"id": n, "lop": t, "tep": d["file"], "vao": a, "ra": b, "dau": dau, "fade": int(canh._so(d.get("fade"))) if t[0] == "V" or len(lop) == 1 else 0,
+                         "gain": d.get("gain") or "0", "db": db[i] if t[0] == "A" else 0, "muc": d.get("muc") or "", "lut": d.get("lut") or "", "note": d.get("note") or "", "noi": i + 1 if len(lop) > 1 else 0,
+                         "giu": bool(d.get("giu")), "cot": {k: v for k, v in d.items() if k not in COT and k != "giu" and v}})
+            cuoi[t] = dau + b - a
+    return {"clip": clip, "tep": tep}
+
+
+def mo(du_an: Path, video: str) -> dict:
+    du_an = Path(du_an)
+    if not (plan := canh.plan_cua(du_an, video)):
+        raise LoiDung("Không rõ kế hoạch dựng của bản này nên chưa chỉnh được. Chọn bản mới nhất, hoặc nhờ AI dựng lại bản này")
+    if not (v := soi(du_an / video)) or not v["hinh"]:
+        raise LoiDung("Không mở được bản xem thử này")
+    fps = _nhip(v["fps"])
+    ban = {"nguon": video, "plan": plan, "fps": [fps.numerator, fps.denominator], "w": v["w"], "h": v["h"], **doc_plan(du_an, plan, fps)}
+    if not any(c["lop"] == "V1" for c in ban["clip"]):
+        raise LoiDung("Kế hoạch dựng của bản này không đọc được")
+    return ban
+
+
+def kiem(ban: dict) -> str:
+    """Lý do bản này chưa tạo phim được; rỗng là được. vedit.py sẽ dừng ở đúng các lỗi này."""
+    lop = {}
+    for c in ban["clip"]:
+        if not _LOP.fullmatch(c["lop"]) or not 0 <= c["vao"] < c["ra"] or c["dau"] < 0:
+            return "Có clip nằm sai chỗ trên timeline"
+        if ban["tep"].get(c["tep"], {}).get("mat"):
+            return f"Không còn thấy file {PureWindowsPath(c['tep']).name}"
+        lop.setdefault(c["lop"], []).append(c)
+    if not lop.get("V1"):
+        return "Lớp Hình đang trống"
+    for ds in lop.values():
+        ds.sort(key=lambda c: c["dau"])
+        if any(a["dau"] + a["ra"] - a["vao"] > b["dau"] for a, b in zip(ds, ds[1:])):
+            return "Có hai clip đè lên nhau"
+    return ""
+
+
+def dong_plan(ban: dict) -> tuple[list[str], list[dict]]:
+    fps = Fraction(*ban["fps"])
+
+    def s(n):
+        return f"{float(n / fps):.6f}".rstrip("0").rstrip(".")
+    ds = sorted(ban["clip"], key=lambda c: (c["dau"], c["lop"][0] != "V", int(c["lop"][1:])))
+    ra, da = [], set()
+    for c in ds:
+        if c["id"] in da:
+            continue
+        cap = next((x for x in ds if c["noi"] and x["noi"] == c["noi"] and x["id"] != c["id"] and x["id"] not in da and x["lop"][0] != c["lop"][0]
+                    and all(x[k] == c[k] for k in ("tep", "vao", "ra", "dau"))), None) if c["lop"][0] == "V" else None
+        tieng = cap or c
+        da |= {c["id"], *([cap["id"]] if cap else [])}
+        ra.append({"track": f"{c['lop']}+{cap['lop']}" if cap else c["lop"], "file": c["tep"], "in": s(c["vao"]), "out": s(c["ra"]), "start": s(c["dau"]), "fade": c["fade"] or "", "lut": c["lut"],
+                   "gain": tieng["gain"] if tieng["gain"] != "0" else "", "note": c["note"], "muc": tieng["muc"], **c["cot"], "giu": "x" if c["giu"] or (cap and cap["giu"]) else ""})
+    them = list(dict.fromkeys(k for d in ra for k in d if k not in COT and k != "giu"))
+    return [*COT, *them, "giu"], ra
+
+
+def ghi_plan(ban: dict, f: Path) -> None:
+    cot, dong = dong_plan(ban)
+    tam = Path(f).with_suffix(".tam")
+    with open(tam, "w", encoding="utf-8-sig", newline="") as h:
+        w = csv.DictWriter(h, cot, restval="")
+        w.writeheader()
+        w.writerows(dong)
+    os.replace(tam, f)
+
+
+# --- Bản nháp: tự lưu sau mỗi thao tác ---
+def doc_nhap(du_an: Path) -> dict | None:
+    try:
+        d = doc_json(Path(du_an) / NHAP, {})
+    except ValueError:
+        return None
+    return d if isinstance(d, dict) and isinstance(d.get("ban"), dict) and d["ban"].get("clip") else None
+
+
+def luu_nhap(du_an: Path, nhap: dict) -> None:
+    if not isinstance(nhap, dict) or not isinstance(nhap.get("ban"), dict) or not isinstance(nhap["ban"].get("clip"), list):
+        raise LoiDung("Bản nháp không hợp lệ")
+    ghi_json(Path(du_an) / NHAP, {**nhap, "luc": time.time()})
+
+
+def bo_nhap(du_an: Path) -> None:
+    (Path(du_an) / NHAP).unlink(missing_ok=True)
+
+
+# --- Bản người dùng tự chỉnh ---
+def ten_moi(du_an: Path) -> str:
+    """Edit_004 nếu đã có tới Edit_003, tính cả kế hoạch của bản đã xóa phim."""
+    du_an = Path(du_an)
+    so = [int(m[1]) for p in [*(du_an / "Export/Preview").glob("*.mp4"), *(du_an / canh.DOCS).glob("plan_*.csv")] if (m := re.search(r"Edit_(\d+)", p.stem, re.I))]
+    return f"Edit_{max(so, default=0) + 1:03d}"
+
+
+def ghi_tay(du_an: Path, ten: str, ban: dict, truoc: list[dict]) -> None:
+    """truoc: các clip của bản nguồn, để biết người dùng đã bỏ clip nào."""
+    con = {c["tep"] for c in ban["clip"]}
+    ghi_json(Path(du_an) / TAY, {"video": f"Export/Preview/{ten}.mp4", "plan": f"plan_{ten}.csv", "nguon": ban["nguon"],
+                                 "bo": list(dict.fromkeys(PureWindowsPath(c["tep"]).name for c in truoc if c["tep"] not in con))})
+
+
+def tu_chinh(du_an: Path) -> dict | None:
+    try:
+        d = doc_json(Path(du_an) / TAY, {})
+    except ValueError:
+        return None
+    return d if isinstance(d, dict) and d.get("plan") and (Path(du_an) / canh.DOCS / d["plan"]).is_file() else None
+
+
+def loi_nhan(du_an: Path) -> str:
+    if not (d := tu_chinh(du_an)):
+        return ""
+    bo = f" Người dùng đã bỏ: {', '.join(d['bo'][:12])}; đừng đưa lại." if d.get("bo") else ""
+    return (f"\nNgười dùng đã tự chỉnh bản dựng trong Mebo: {d['video']}, kế hoạch Project/Docs/{d['plan']}. Nếu chưa có bản nào mới hơn thì plan.csv chính là nó: làm tiếp từ đó, đừng dựng lại từ bản cũ. "
+            f"Dòng có giu=x là người dùng đã chỉnh: giữ nguyên track, file, in, out, trừ khi ghi chú của họ nói tới. Giữ cột giu và mọi cột khác. Chỉnh màu thì chỉ đổi cột lut.{bo}")
+
+
+def mat(du_an: Path, plan: str) -> list[str]:
+    """Tên các đoạn người dùng đã chỉnh mà bản mới hơn của AI không còn giữ đúng."""
+    d, docs = tu_chinh(du_an), Path(du_an) / canh.DOCS
+    if not d or d["plan"] == plan:
+        return []
+
+    def khoa(x):
+        return {(t, _tim(docs, x["file"]), round(canh._so(x.get("in")), 2), round(canh._so(x.get("out")), 2)) for t in x["track"].upper().split("+")}
+    moi = set().union(*[khoa(x) for x in canh._doc(docs / plan) if x.get("track") and x.get("file")])
+    return [canh._ten(x.get("note") or "") or PureWindowsPath(x["file"]).stem for x in canh._doc(docs / d["plan"]) if x.get("giu") and x.get("track") and x.get("file") and not khoa(x) <= moi]

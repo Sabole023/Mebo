@@ -27,13 +27,13 @@ class Xem:
         self._khoa, self._mo_clip, self._ps = threading.Lock(), None, set()
         self._cam, self._dang, self._hong = 0, set(), set()
 
-    def _chay(self, lenh: list, cwd=None, la_clip=False) -> bytes:
+    def _chay(self, lenh: list, cwd=None, la_clip=False, nhe=False) -> bytes:
         with self._khoa:
             if self._cam:
                 raise LoiXem("Đang di chuyển source, chờ một chút rồi mở lại")
             if la_clip and self._mo_clip:  # bấm sang clip khác thì bỏ clip đang làm dở
                 self._mo_clip.kill()
-            p = subprocess.Popen([self.ffmpeg, "-v", "error", "-nostdin", "-y", *map(str, lenh)], cwd=cwd, stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, creationflags=_AN)
+            p = subprocess.Popen([self.ffmpeg, "-v", "error", "-nostdin", "-y", *map(str, lenh)], cwd=cwd, stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, creationflags=_AN | (subprocess.BELOW_NORMAL_PRIORITY_CLASS if nhe else 0))
             self._ps.add(p)
             if la_clip:
                 self._mo_clip = p
@@ -67,11 +67,11 @@ class Xem:
                     x._cam -= 1
         return K()
 
-    def _ra_file(self, lenh: list, dich: Path, la_clip=False) -> None:
+    def _ra_file(self, lenh: list, dich: Path, la_clip=False, nhe=False) -> None:
         """Làm ở folder tạm rồi mới đưa vào, để không ai thấy file dở."""
         with tempfile.TemporaryDirectory() as t:
             tam = Path(t) / f"a{dich.suffix}"
-            self._chay([*lenh, tam], la_clip=la_clip)
+            self._chay([*lenh, tam], la_clip=la_clip, nhe=nhe)
             if not tam.is_file():
                 raise LoiXem("Không lấy được hình của file này")
             dich.parent.mkdir(parents=True, exist_ok=True)

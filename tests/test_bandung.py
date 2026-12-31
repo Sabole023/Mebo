@@ -1,0 +1,134 @@
+import csv
+import shutil
+import subprocess
+import sys
+import tempfile
+import time
+import unittest
+from fractions import Fraction
+from pathlib import Path
+
+from mebo import bandung as B, canh, xem, xemnhe
+
+VEDIT = Path(__file__).parent.parent / "quy-trinh/skills/dung-video/scripts/vedit.py"
+COT = "track,file,in,out,start,fade,lut,gain,note,muc,clean".split(",")
+
+
+def ff(*a):
+    subprocess.run(["ffmpeg", "-v", "error", "-y", *map(str, a)], check=True)
+
+
+class BanDung(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        cls.t = tempfile.TemporaryDirectory()
+        cls.mau = Path(cls.t.name) / "phim"
+        docs, raw = cls.mau / canh.DOCS, cls.mau / "Video raw"
+        docs.mkdir(parents=True), raw.mkdir(), (cls.mau / "Export/Preview").mkdir(parents=True)
+        for ten, dai in (("A1", 4), ("A2", 5)):
+            ff("-f", "lavfi", "-i", f"testsrc=s=320x180:r=30:d={dai}", "-f", "lavfi", "-i", f"sine=d={dai}", "-pix_fmt", "yuv420p", "-shortest", raw / f"{ten}.mp4")
+        ff("-f", "lavfi", "-i", "sine=f=300:d=9", raw / "nhac.wav")
+        ff("-f", "lavfi", "-i", "color=red@0.5:s=320x180:r=30:d=2,format=yuva444p10le", "-c:v", "prores_ks", "-profile:v", 4444, docs / "T01_TieuDe.mov")
+        with open(docs / "plan.csv", "w", encoding="utf-8-sig", newline="") as f:
+            csv.writer(f).writerows([COT, ["V1+A1", "../../Video raw/A1.mp4", ".5", "3", "", "", "", "=-27", "SC01_CauSang_Toan", "", "giong"], ["V1+A1", "../../Video raw/A2.mp4", "1", "4.5", "", "10", "", "", "SC02", "", ""],
+                                     ["V2", "T01_TieuDe.mov", "0", "1.5", "1", "", "", "", "CHU", "", ""], ["A2", "../../Video raw/nhac.wav", "0", "6", "0", "15", "", "-12", "", "2:0 2.5:-6", ""]])
+        cls.phim(cls.mau, "plan.csv", "Edit_001")
+
+    @classmethod
+    def tearDownClass(cls):
+        cls.t.cleanup()
+
+    @staticmethod
+    def phim(da, plan, ten):
+        r = subprocess.run([sys.executable, "-X", "utf8", str(VEDIT), "preview", str(da / canh.DOCS / plan), str(da / f"Export/Preview/{ten}.mp4"), "--fps", "30", "--size", "320x180"], capture_output=True, text=True, encoding="utf-8")
+        if r.returncode:
+            raise AssertionError(r.stdout[-600:] + r.stderr[-600:])
+
+    def setUp(self):
+        self.da = Path(self.enterContext(tempfile.TemporaryDirectory())) / "phim"
+        shutil.copytree(self.mau, self.da)
+        self.docs = self.da / canh.DOCS
+
+    def test_doc_roi_ghi_lai_ra_dung_phim_cu(self):
+        ban = B.mo(self.da, "Export/Preview/Edit_001.mp4")
+        self.assertEqual((ban["fps"], ban["w"], ban["h"], len(ban["clip"])), ([30, 1], 320, 180, 6))
+        v = [c for c in ban["clip"] if c["lop"] == "V1"]
+        self.assertEqual([(c["vao"], c["ra"], c["dau"], c["fade"]) for c in v], [(15, 90, 0, 0), (30, 135, 75, 10)])
+        a = next(c for c in ban["clip"] if c["lop"] == "A1")
+        self.assertEqual((a["noi"], a["gain"], a["cot"]), (v[0]["noi"], "=-27", {"clean": "giong"}))
+        self.assertNotEqual(a["db"], 0)
+        self.assertEqual(ban["tep"]["T01_TieuDe.mov"]["trong"], True)
+        self.assertEqual(B.kiem(ban), "")
+        truoc = canh.lop(self.da)
+        B.ghi_plan(ban, self.docs / "plan_Edit_002.csv")
+        self.assertEqual(canh.lop(self.da, "plan_Edit_002.csv"), truoc)
+        self.assertEqual([d.get("clean") for d in canh._doc(self.docs / "plan_Edit_002.csv") if d["track"] == "V1+A1"], ["giong", ""])
+        self.phim(self.da, "plan_Edit_002.csv", "Edit_002")
+        lai = B.mo(self.da, "Export/Preview/Edit_002.mp4")
+        self.assertEqual(lai["plan"], "plan_Edit_002.csv")
+        bo = ("id", "noi")
+        self.assertEqual(sorted([{k: x for k, x in c.items() if k not in bo} for c in lai["clip"]], key=str), sorted([{k: x for k, x in c.items() if k not in bo} for c in ban["clip"]], key=str))
+
+    def test_nhip_le(self):
+        fps = Fraction(30000, 1001)
+        ban = {"fps": [30000, 1001], "clip": [{"id": i, "lop": "V1", "tep": "../../Video raw/A1.mp4", "vao": i * 7, "ra": i * 7 + 5, "dau": i * 5, "fade": 0, "gain": "0", "muc": "", "lut": "", "note": "", "noi": 0, "giu": True, "cot": {}} for i in range(12)]}
+        B.ghi_plan(ban, self.docs / "p.csv")
+        d = B.doc_plan(self.da, "p.csv", fps)["clip"]
+        self.assertEqual([(c["vao"], c["ra"], c["dau"], c["giu"]) for c in d], [(c["vao"], c["ra"], c["dau"], True) for c in ban["clip"]])
+
+    def test_tach_tieng_va_kiem(self):
+        ban = B.mo(self.da, "Export/Preview/Edit_001.mp4")
+        a = next(c for c in ban["clip"] if c["lop"] == "A1")
+        a["dau"] += 3
+        a["ra"] -= 3
+        self.assertEqual([d["track"] for d in B.dong_plan(ban)[1]], ["V1", "A2", "A1", "V2", "V1+A1"])
+        ban["clip"][-1]["lop"] = "A1"
+        self.assertIn("đè", B.kiem(ban))
+        self.assertIn("trống", B.kiem({**ban, "clip": []}))
+
+    def test_nhap(self):
+        self.assertIsNone(B.doc_nhap(self.da))
+        with self.assertRaises(B.LoiDung):
+            B.luu_nhap(self.da, {"ban": 1})
+        B.luu_nhap(self.da, {"ban": {"clip": [{"id": 1}]}, "lich": []})
+        self.assertEqual(B.doc_nhap(self.da)["ban"]["clip"], [{"id": 1}])
+        (self.da / B.NHAP).write_text("{hỏng", encoding="utf-8")
+        self.assertIsNone(B.doc_nhap(self.da))
+
+    def test_giao_lai_cho_ai(self):
+        self.assertEqual((B.loi_nhan(self.da), B.mat(self.da, "plan.csv"), B.ten_moi(self.da)), ("", [], "Edit_002"))
+        ban = B.mo(self.da, "Export/Preview/Edit_001.mp4")
+        cu = [dict(c) for c in ban["clip"]]
+        ban["clip"] = [c for c in ban["clip"] if c["lop"] != "V2"]
+        for c in ban["clip"]:
+            c["giu"] = c["noi"] == 1
+        B.ghi_plan(ban, self.docs / "plan_Edit_002.csv")
+        B.ghi_tay(self.da, "Edit_002", ban, cu)
+        self.assertIn("plan_Edit_002.csv", B.loi_nhan(self.da))
+        self.assertIn("T01_TieuDe.mov", B.loi_nhan(self.da))
+        self.assertEqual(B.ten_moi(self.da), "Edit_003")
+        shutil.copy(self.docs / "plan_Edit_002.csv", self.docs / "plan_Edit_003.csv")
+        self.assertEqual(B.mat(self.da, "plan_Edit_003.csv"), [])
+        f = self.docs / "plan_Edit_003.csv"
+        f.write_text(f.read_text("utf-8-sig").replace("A1.mp4,0.5,3,", "A1.mp4,0.5,2,"), encoding="utf-8-sig")
+        self.assertEqual(B.mat(self.da, "plan_Edit_003.csv"), ["Cau Sang"])
+
+    def test_ban_xem_nhe(self):
+        n = xemnhe.Nhe(xem.Xem(lambda: None))
+        tep = ["../../Video raw/A1.mp4", "T01_TieuDe.mov", "../../Video raw/nhac.wav", "mat.mp4"]
+        self.assertEqual([list(x) for x in n.xin(self.da, tep, "nhe").values()], [["cho"], ["cho"], ["cho"], ["loi"]])
+        het = time.time() + 40
+        d = n.xin(self.da, tep, "nhe")
+        while any("cho" in x for x in d.values()) and time.time() < het:
+            time.sleep(.1)
+            d = n.xin(self.da, tep, "nhe")
+        self.assertEqual([Path(d[t]["duong"]).suffix for t in tep[:3]], [".mp4", ".webm", ".m4a"])
+        i = B.soi(self.da / d[tep[0]]["duong"])
+        self.assertEqual((i["w"], i["h"], i["tieng"]), (320, 180, True))  # nhỏ sẵn thì không phóng to
+        self.assertAlmostEqual(i["giay"], 4, delta=.06)
+        self.assertAlmostEqual(len(n.song(self.da, tep[2])), 180, delta=2)
+        self.assertEqual(n.song(self.da, tep[1]), [])
+
+
+if __name__ == "__main__":
+    unittest.main()
