@@ -10,6 +10,7 @@ from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path, PureWindowsPath
 from typing import Callable
 
+from . import canh
 from .canh import DOCS, _doc, _so, _ten
 from .trangthai import APP
 
@@ -49,8 +50,8 @@ def _canh(du_an: Path, plan: str) -> list[dict]:
             except OSError:
                 pass  # AI chưa ghi xong file màu
         ten = PureWindowsPath(d["file"]).stem
-        ra.append({"ten": _ten(d.get("note") or "") or _ten(ten) or ten, "dau": round(dau, 3), "giua": round(dau + (b - a) / 2, 3), "file": docs / d["file"], "luc": round((a + b) / 2, 3), "lut": lut})
-        dau += b - a
+        ra.append({"ten": _ten(d.get("note") or "") or _ten(ten) or ten, "dau": round(dau, 3), "giua": round(dau + (b - a) / canh.toc(d) / 2, 3), "file": docs / d["file"], "luc": round((a + b) / 2, 3), "lut": lut})
+        dau += (b - a) / canh.toc(d)
     return ra
 
 

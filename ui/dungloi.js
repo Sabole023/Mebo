@@ -3,6 +3,7 @@
 // Mỗi thao tác trả về bản vá { id: clip mới | null nếu bỏ }, hoặc null nếu không làm được. Hoàn tác là bản vá ngược.
 
 const dbDai = c => c.ra - c.vao, dbCuoi = c => c.dau + c.ra - c.vao;
+const dbToc_ = c => c.toc || 1, dbKhung = (B, c) => { const f = B.tep[c.tep]; return f ? Math.floor(f.khung / Math.abs(dbToc_(c)) + 1e-6) : 0; }; // clip đổi tốc độ: vao, ra tính theo khung trên phim, nên độ dài luôn là ra - vao; tua ngược thì đếm từ cuối file
 const dbTheoLop = (ds, lop) => ds.filter(c => c.lop === lop).sort((a, b) => a.dau - b.dau);
 const dbPhim = B => Math.max(0, ...B.clip.filter(c => c.lop === "V1").map(dbCuoi));
 const dbNhom = (B, ids) => { const n = new Set(B.clip.filter(c => ids.includes(c.id) && c.noi).map(c => c.noi)); return B.clip.filter(c => ids.includes(c.id) || n.has(c.noi)).map(c => c.id); };
@@ -38,7 +39,7 @@ function dbSuaFade(B, ds) { // dissolve thiếu hình dư hoặc clip quá ngắ
     let truoc = null;
     for (const c of dbTheoLop(ds, lop)) {
       if (c.fade) {
-        const du = truoc && dbCuoi(truoc) === c.dau ? Math.min(c.fade, 2 * c.vao, 2 * ((B.tep[truoc.tep]?.khung ?? 0) - truoc.ra), dbDai(c), dbDai(truoc) - Math.floor(truoc.fade / 2)) : 0;
+        const du = truoc && dbCuoi(truoc) === c.dau ? Math.min(c.fade, 2 * c.vao, 2 * (dbKhung(B, truoc) - truoc.ra), dbDai(c), dbDai(truoc) - Math.floor(truoc.fade / 2)) : 0;
         c.fade = Math.max(0, Math.floor(du / 2) * 2);
       }
       truoc = c;
@@ -52,9 +53,9 @@ function dbKiem(B) {
     for (const c of dbTheoLop(B.clip, lop)) {
       const f = B.tep[c.tep], ten = `${lop} clip ${c.id}`;
       if (![c.vao, c.ra, c.dau, c.fade].every(Number.isInteger)) loi.push(`${ten}: mốc lẻ`);
-      if (c.vao < 0 || c.ra <= c.vao || c.dau < 0 || (f && !f.mat && c.ra > f.khung)) loi.push(`${ten}: ngoài file`);
+      if (c.vao < 0 || c.ra <= c.vao || c.dau < 0 || (f && !f.mat && c.ra > dbKhung(B, c))) loi.push(`${ten}: ngoài file`);
       if (t && dbCuoi(t) > c.dau) loi.push(`${ten}: đè clip ${t.id}`);
-      if (lop[0] === "V" && c.fade) { const h = c.fade / 2; if (c.fade % 2 || !t || dbCuoi(t) !== c.dau || c.vao < h || t.ra + h > (B.tep[t.tep]?.khung ?? 0) || Math.min(dbDai(c), dbDai(t)) < c.fade + Math.floor(t.fade / 2)) loi.push(`${ten}: chuyển cảnh thiếu hình`); }
+      if (lop[0] === "V" && c.fade) { const h = c.fade / 2; if (c.fade % 2 || !t || dbCuoi(t) !== c.dau || c.vao < h || t.ra + h > dbKhung(B, t) || Math.min(dbDai(c), dbDai(t)) < c.fade + Math.floor(t.fade / 2)) loi.push(`${ten}: chuyển cảnh thiếu hình`); }
       t = c;
     }
   }
@@ -123,6 +124,18 @@ function dbRut(L, ids) { // lấy ra khỏi timeline; lớp Hình khép lại ch
 const dbXoa = (B, ids, khep = true) => dbLam(B, L => { ids = dbNhom(B, ids); if (!ids.length) return false; if (khep) dbRut(L, ids); else L.bo(ids); });
 const dbTach = (B, ids) => dbLam(B, L => { for (const id of dbNhom(B, ids)) L.lay(id).noi = 0; });
 const dbSua = (B, ids, doi) => dbLam(B, L => { for (const id of ids) { const c = L.lay(id); if (!c) continue; Object.assign(c, doi); L.tay.add(id); } });
+const dbToc = (B, ids, toc) => dbLam(B, L => { // giữ đúng đoạn hình đang dùng, chỉ đổi độ dài; cả nhóm đi cùng
+  if (!(Math.abs(toc) >= .1 && Math.abs(toc) <= 10)) return false; const fps = B.fps[0] / B.fps[1]; let lam = 0;
+  for (const id of dbNhom(B, ids).sort((a, b) => (L.lay(b).lop === "V1") - (L.lay(a).lop === "V1"))) {
+    const c = L.lay(id), cu = dbToc_(c); if (!c || cu === toc || B.tep[c.tep]?.anh || B.tep[c.tep]?.mat) continue;
+    const day = c.lop === "V1", cuoi = dbCuoi(c), dai0 = dbDai(c), n0 = dbKhung(B, c), a = Math.abs(cu), b = Math.abs(toc), goc = cu < 0 ? n0 - c.ra : c.vao, k = dbKhung(B, { ...c, toc }), dai = Math.min(k, Math.max(1, Math.round(dai0 * a / b))), dau = Math.min(k - dai, Math.round(goc * a / b));
+    if (!day && !dbTrong(L.ds, c.lop, c.dau, dai, [id])) return false;
+    if (day) dbDay(L, cuoi, dai - dai0, dbNhom(B, [id]));
+    c.vao = toc < 0 ? k - dau - dai : dau; c.ra = c.vao + dai; c.toc = toc; L.tay.add(id); lam++;
+    if (c.muc) c.muc = c.muc.split(/\s+/).filter(Boolean).map(m => { const [t, v] = m.split(":"); return `${dbGiay(+t * dai / dai0)}:${v}`; }).filter((m, i, x) => !i || +m.split(":")[0] > +x[i - 1].split(":")[0]).join(" ");
+  }
+  return lam > 0;
+});
 const dbCat = (B, f, ids = []) => dbLam(B, L => {
   const fps = B.fps[0] / B.fps[1], trung = c => c.dau < f && dbCuoi(c) > f;
   let ds = L.ds.filter(c => trung(c) && dbNhom(B, ids).includes(c.id));
@@ -141,7 +154,7 @@ const dbTia = (B, id, dau, f) => dbLam(B, L => {
   const cung = dbNhom(B, [id]).map(L.lay).filter(x => dau ? x.vao === c.vao && x.dau === c.dau : x.ra === c.ra && dbCuoi(x) === dbCuoi(c)), chinh = c.lop === "V1" || cung.some(x => x.lop === "V1");
   let n = f - (dau ? c.dau : dbCuoi(c));
   for (const x of cung) {
-    n = dau ? Math.max(-x.vao, Math.min(n, dbDai(x) - 1)) : Math.max(1 - dbDai(x), Math.min(n, (B.tep[x.tep]?.khung ?? x.ra) - x.ra));
+    n = dau ? Math.max(-x.vao, Math.min(n, dbDai(x) - 1)) : Math.max(1 - dbDai(x), Math.min(n, (B.tep[x.tep] ? dbKhung(B, x) : x.ra) - x.ra));
     if (!chinh) { const k = dbTheoLop(L.ds, x.lop), i = k.indexOf(x); n = dau ? Math.max(n, (i ? dbCuoi(k[i - 1]) : 0) - x.dau) : Math.min(n, (k[i + 1]?.dau ?? Infinity) - dbCuoi(x)); }
   }
   if (!n) return false;
@@ -166,11 +179,11 @@ const dbDoi = (B, id, f, lop) => dbLam(B, L => {
 });
 const dbThem = (B, tep, f, lop, note = "") => dbLam(B, L => { // B.tep phải có sẵn thông tin của tep
   const t = B.tep[tep]; if (!t || t.mat || !t.khung) return false;
-  const goc = { tep, vao: 0, ra: t.khung, dau: Math.max(0, Math.round(f)), fade: 0, gain: "0", db: 0, muc: "", lut: "", note, noi: 0, giu: true, cot: {} }, noi = t.hinh && t.tieng ? ++L.noi : 0;
+  const dai = t.anh ? Math.min(t.khung, Math.round(5 * B.fps[0] / B.fps[1])) : t.khung, goc = { tep, vao: 0, ra: dai, toc: 1, hinh: "", dau: Math.max(0, Math.round(f)), fade: 0, gain: "0", db: 0, muc: "", lut: "", note, noi: 0, giu: true, cot: {} }, noi = t.hinh && t.tieng ? ++L.noi : 0;
   if (!t.hinh) { const l = lop?.[0] === "A" ? lop : "A1"; goc.dau = lop ? dbCho(L.ds, l, goc.dau, t.khung) : goc.dau; L.them({ ...goc, lop: lop ? l : dbLopTrong(L.ds, "A", goc.dau, t.khung, "A1") }); return; }
   const v = { ...goc, id: ++L.id, lop: "V1", noi }, a = noi && { ...goc, id: ++L.id, lop: "A1", noi };
   if ((lop ?? "V1") === "V1") return void dbChen(L, a ? [v, a] : [v], f);
-  v.dau = dbCho(L.ds, lop, v.dau, t.khung); v.lop = lop; L.ds.push(v);
+  v.dau = dbCho(L.ds, lop, v.dau, dai); v.lop = lop; L.ds.push(v);
   if (a) { a.dau = v.dau; a.lop = dbLopTrong(L.ds, "A", a.dau, t.khung, "A1"); L.ds.push(a); }
 });
 function dbHut(B, f, gan, tru = [], them = []) { // mốc để hút tới: mép các clip, đầu phim, kim
@@ -190,4 +203,4 @@ const dbLui = S => S.vi ? { ...S, ban: dbDat(S.ban, S.lich[S.vi - 1].nguoc)[0], 
 const dbToi = S => S.vi < S.lich.length ? { ...S, ban: dbDat(S.ban, S.lich[S.vi].xuoi)[0], vi: S.vi + 1 } : S;
 const dbTc = (f, fps) => { const n = Math.round(fps), s = Math.floor(f / n), p = x => String(x).padStart(2, "0"); return `${p(Math.floor(s / 3600))}:${p(Math.floor(s / 60) % 60)}:${p(s % 60)}:${p(f % n)}`; };
 
-if (typeof module !== "undefined") module.exports = { dbBao, dbCat, dbCatDau, dbCatDuoi, dbCatMuc, dbCuoi, dbDai, dbDat, dbDoi, dbGhi, dbHut, dbKiem, dbLui, dbMucTai, dbPhim, dbSua, dbTach, dbTc, dbThem, dbTia, dbToi, dbXoa };
+if (typeof module !== "undefined") module.exports = { dbBao, dbCat, dbCatDau, dbCatDuoi, dbCatMuc, dbCuoi, dbDai, dbDat, dbDoi, dbGhi, dbHut, dbKhung, dbKiem, dbLui, dbMucTai, dbPhim, dbSua, dbTach, dbTc, dbThem, dbTia, dbToc, dbToi, dbXoa };

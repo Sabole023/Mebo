@@ -23,6 +23,11 @@ def _so(x, mac_dinh=0.0) -> float:
         return mac_dinh
 
 
+def toc(d: dict) -> float:
+    """Tốc độ của một dòng plan, không tính chiều; 1 nếu trống hoặc sai."""
+    return abs(t) if .1 <= abs(t := _so(d.get("toc"), 1)) <= 10 else 1
+
+
 def _ten(chu: str) -> str:
     """SC07_BonBanDem_Can -> Bon Ban Dem; CHU T02_TieuDe -> Tieu De."""
     chu = re.sub(r"^((SC|T)\d+[ _]+|CHU +)+", "", chu)
@@ -97,7 +102,7 @@ def lop(du_an: Path, plan: str = "plan.csv") -> dict:
             truoc = ra.setdefault(t, [])
             if dau is None:
                 dau = _so(d["start"], 0) if d.get("start") else truoc[-1]["dau"] + truoc[-1]["dai"] if truoc else 0
-            truoc.append({"dau": round(dau, 3), "dai": round(b - a, 3), "ten": _ten(d.get("note") or "") or _ten(ten) or ten, "anh": goc["anh"] if goc and t[0] == "V" else None, "goc": goc["file"] if goc else None,
+            truoc.append({"dau": round(dau, 3), "dai": round((b - a) / toc(d), 3), "ten": _ten(d.get("note") or "") or _ten(ten) or ten, "anh": goc["anh"] if goc and t[0] == "V" else None, "goc": goc["file"] if goc else None,
                           "file": PureWindowsPath(d["file"]).name, "vao": round(a, 3), "gain": _so(d.get("gain")), "muc": _muc(d.get("muc") or ""), "tep": d["file"]})
     return ra
 

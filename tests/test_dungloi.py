@@ -55,6 +55,22 @@ assert.strictEqual(d.dbDoi(mau(), 6, 10, "A1"), null);""")
         self.js("""let B = ap(mau(), d.dbDoi(mau(), 3, 0)); assert.deepStrictEqual([lay(B, "V1").map(c => c[0]), lay(B, "A2")], [["b", "a", "c"], [["n", 0, 160, 0]]]);
 B = ap(mau(), d.dbThem(mau(), "c", 0)); assert.strictEqual(lay(B, "A2")[0][3], 0); // chèn vào đầu phim cũng vậy""")
 
+    def test_toc_do(self):
+        self.js("""let B = ap(mau(), d.dbToc(mau(), [1], 2)); assert.deepStrictEqual([lay(B, "V1"), lay(B, "A1")[0], lay(B, "V2")[0][3]], [[["a", 5, 30, 0], ["b", 20, 90, 25], ["c", 0, 40, 95]], ["a", 5, 30, 0], 35]);
+assert(B.clip.filter(c => c.tep === "a").every(c => c.toc === 2 && c.giu)); assert.strictEqual(d.dbKhung(B, B.clip[0]), 50);
+let C = ap(B, d.dbCat(B, 11)); assert.deepStrictEqual(lay(C, "V1").slice(0, 2), [["a", 5, 16, 0], ["a", 16, 30, 11]]); assert(C.clip.filter(c => c.tep === "a").every(c => c.toc === 2)); // cắt giữa không hụt khung
+C = ap(B, d.dbTia(B, 1, false, 999)); assert.strictEqual(lay(C, "V1")[0][2], 50);
+C = ap(B, d.dbToc(B, [1], 1)); assert.deepStrictEqual(lay(C, "V1"), lay(mau(), "V1"));
+B = ap(mau(), d.dbToc(mau(), [1], .5)); assert.deepStrictEqual(lay(B, "V1").map(c => c.slice(1)), [[20, 120, 0], [20, 90, 100], [0, 40, 170]]);
+B = ap(mau(), d.dbToc(mau(), [1], -1)); assert.deepStrictEqual(lay(B, "V1")[0], ["a", 40, 90, 0]); // vẫn đúng đoạn 10 tới 60 của file, chạy ngược
+B = ap(B, d.dbToc(B, [1], 1)); assert.deepStrictEqual(lay(B, "V1"), lay(mau(), "V1"));
+assert.strictEqual(d.dbToc(mau(), [1], 0), null); assert.strictEqual(d.dbToc(mau(), [1], 11), null);
+B = ap(mau(), d.dbToc(mau(), [6], .25)); assert.deepStrictEqual(lay(B, "V2"), [["c", 0, 80, 60]]); assert.deepStrictEqual(lay(B, "V1"), lay(mau(), "V1"));""")
+
+    def test_them_anh(self):
+        self.js("""const M = mau(); M.tep = { ...TEP, h: { khung: 108000, hinh: true, tieng: false, anh: true } }; const B = ap(M, d.dbThem(M, "h", 50)); assert.deepStrictEqual(lay(B, "V1")[1], ["h", 0, 150, 50]);
+assert.strictEqual(d.dbToc(B, [9], 2), null); // ảnh không có tốc độ""")
+
     def test_them_tach_hut(self):
         self.js("""let B = ap(mau(), d.dbThem(mau(), "a", 55)); assert.deepStrictEqual([lay(B, "V1").map(c => c[3]), lay(B, "A1").map(c => c[3])], [[0, 50, 150, 220], [0, 50, 150]]);
 B = ap(mau(), d.dbThem(mau(), "s", 10)); assert.strictEqual(B.clip.find(c => c.id === 9).lop, "A3");
@@ -72,7 +88,7 @@ for (let phim = 0; phim < 60; phim++) {
   for (let i = 0; i < 90; i++) {
     const B = S.ban, c = B.clip[r(B.clip.length)], f = r(d.dbPhim(B) + 60), lop = c && c.lop[0] + (1 + r(4));
     const va = c ? [() => d.dbCat(B, f), () => d.dbCat(B, f, [c.id]), () => r(3) ? null : d.dbXoa(B, [c.id]), () => d.dbXoa(B, [c.id], false), () => d.dbTia(B, c.id, !!r(2), f), () => d.dbDoi(B, c.id, f, lop), () => d.dbDoi(B, c.id, f),
-      () => d.dbThem(B, "abcns"[r(5)], f, r(2) ? undefined : ["V1", "V2", "A2"][r(3)]), () => d.dbTach(B, [c.id]), () => d.dbSua(B, [c.id], { fade: r(20) * 2 }), () => d.dbCatDau(B, f), () => d.dbCatDuoi(B, f)][r(12)]() : d.dbThem(B, "a", 0);
+      () => d.dbThem(B, "abcns"[r(5)], f, r(2) ? undefined : ["V1", "V2", "A2"][r(3)]), () => d.dbTach(B, [c.id]), () => d.dbSua(B, [c.id], { fade: r(20) * 2 }), () => d.dbCatDau(B, f), () => d.dbCatDuoi(B, f), () => d.dbToc(B, [c.id], [.5, 2, 1, -1, .3, -1.7, 4][r(7)])][r(13)]() : d.dbThem(B, "a", 0);
     if (!va) continue; lam++; S = d.dbGhi(S, "x", va); const loi = d.dbKiem(S.ban); assert.deepStrictEqual(loi, []);
     for (const x of S.ban.clip) for (const y of S.ban.clip) if (x.noi && x.noi === y.noi && x.tep === y.tep) { assert.strictEqual(x.dau - x.vao, y.dau - y.vao, "tiếng lệch hình"); }
   }

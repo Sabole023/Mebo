@@ -8,7 +8,7 @@ import unittest
 from fractions import Fraction
 from pathlib import Path
 
-from mebo import bandung as B, canh, xem, xemnhe
+from mebo import bandung as B, canh, mau, xem, xemnhe
 
 VEDIT = Path(__file__).parent.parent / "quy-trinh/skills/dung-video/scripts/vedit.py"
 COT = "track,file,in,out,start,fade,lut,gain,note,muc,clean".split(",")
@@ -68,6 +68,33 @@ class BanDung(unittest.TestCase):
         self.assertEqual(lai["plan"], "plan_Edit_002.csv")
         bo = ("id", "noi")
         self.assertEqual(sorted([{k: x for k, x in c.items() if k not in bo} for c in lai["clip"]], key=str), sorted([{k: x for k, x in c.items() if k not in bo} for c in ban["clip"]], key=str))
+
+    def test_toc_do_va_anh(self):
+        ff("-f", "lavfi", "-i", "color=blue:s=80x60", "-frames:v", 1, self.docs / "anh.png")
+        with open(self.docs / "plan_Edit_001.csv", "w", encoding="utf-8-sig", newline="") as f:
+            csv.writer(f).writerows([["track", "file", "in", "out", "start", "toc"], ["V1+A1", "../../Video raw/A1.mp4", "1", "3", "", "2"], ["V1+A1", "../../Video raw/A2.mp4", "1", "2", "", "-0.5"], ["V1", "anh.png", "0", "1.5", "", ""], ["V1", "../../Video raw/A2.mp4", "0", "1", "", ""]])
+        ban = B.mo(self.da, "Export/Preview/Edit_001.mp4")
+        v = [c for c in ban["clip"] if c["lop"] == "V1"]
+        self.assertEqual([(c["vao"], c["ra"], c["dau"], c["toc"]) for c in v], [(15, 45, 0, 2), (180, 240, 30, -.5), (0, 45, 90, 1), (0, 30, 135, 1)])
+        self.assertTrue(ban["tep"]["anh.png"]["anh"] and ban["tep"]["anh.png"]["khung"] == 108000)
+        self.assertEqual(B.kiem(ban), "")
+        self.assertEqual([(c["dau"], c["dai"]) for c in canh.lop(self.da, "plan_Edit_001.csv")["V1"]], [(0, 1), (1, 2), (3, 1.5), (4.5, 1)])
+        self.assertEqual([c["dau"] for c in mau._canh(self.da, "plan_Edit_001.csv")], [0, 1, 3, 4.5])
+        B.ghi_plan(ban, self.docs / "plan_Edit_002.csv")
+        d = canh._doc(self.docs / "plan_Edit_002.csv")
+        self.assertEqual([(x["in"], x["out"], x["toc"]) for x in d], [("1", "3", "2"), ("1", "2", "-0.5"), ("0", "1.5", ""), ("0", "1", "")])
+        self.phim(self.da, "plan_Edit_002.csv", "Edit_002")
+        self.assertAlmostEqual(B.soi(self.da / "Export/Preview/Edit_002.mp4")["giay"], 5.5, delta=.02)
+        lai = B.mo(self.da, "Export/Preview/Edit_002.mp4")
+        self.assertEqual([(c["vao"], c["ra"], c["dau"], c["toc"]) for c in lai["clip"] if c["lop"] == "V1"], [(c["vao"], c["ra"], c["dau"], c["toc"]) for c in v])
+        ten = B.tao_phim(self.da, {**ban, "tep": {}}, lambda plan, ra, fps, co: (ra.parent.mkdir(exist_ok=True), shutil.copy(self.da / "Export/Preview/Edit_002.mp4", ra)), lambda: False)
+        self.assertEqual([x["in"] for x in canh._doc(self.docs / f"plan_{Path(ten).stem}.csv")], ["1", "1", "0", "0"])
+        for c in ban["clip"]:
+            c["giu"] = True
+        B.ghi_plan(ban, self.docs / "plan_Edit_003.csv")
+        B.ghi_tay(self.da, "Edit_003", ban, ban["clip"])
+        (self.docs / "plan.csv").write_text("track,file,in,out,start\nV1+A1,../../Video raw/A1.mp4,1,3,\n", encoding="utf-8")
+        self.assertIn("A1", B.mat(self.da, "plan.csv"))  # AI bỏ mất tốc độ người dùng đã đặt
 
     def test_nhip_le(self):
         fps = Fraction(30000, 1001)

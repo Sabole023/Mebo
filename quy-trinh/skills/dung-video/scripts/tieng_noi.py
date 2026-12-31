@@ -252,19 +252,20 @@ def srt(o):
         a = float(r.get("in") or 0)
         b = float(r["out"]) if r.get("out") else thong_tin(p)["dai"]
         dat = float(r["start"]) if r.get("start") else duoi.get(tr[0], 0.0)
+        toc = float(r.get("toc") or 1)
         for t in tr:
-            duoi[t] = dat + b - a
-        if o.track.upper() in tr:
-            ds.append((p.resolve(), a, b, dat, i))
+            duoi[t] = dat + (b - a) / abs(toc)
+        if o.track.upper() in tr and toc > 0:  # doan tua nguoc khong co loi nghe duoc
+            ds.append((p.resolve(), a, b, dat, i, toc))
     if not ds:
         sys.exit(f"LOI: plan khong co clip nao tren {o.track}")
     nghe_het([p for p, *_ in ds])
     tu = []
-    for p, a, b, dat, i in ds:
+    for p, a, b, dat, i, toc in ds:
         for c in (da_nghe(p) or {"cau": []})["cau"]:
             for x, y, w in c["tung"] or [[c["tu"], c["den"], c["chu"]]]:
                 if w and a <= (x + y) / 2 < b:
-                    tu.append([dat + max(x, a) - a, dat + min(y, b) - a, w, i])
+                    tu.append([dat + (max(x, a) - a) / toc, dat + (min(y, b) - a) / toc, w, i])
     dong = gom(sorted(tu, key=lambda x: x[0]), o.dai)
     ghi(Path(o.out), viet_srt(dong))
     print(f"{o.out}: {len(dong)} dong. Whisper co the nghe nham hoac bia chu cho chi co nhac: xoa dong vo ly, sua ten rieng theo kich ban, roi de nguoi dung soat")

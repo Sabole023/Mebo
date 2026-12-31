@@ -122,6 +122,23 @@ class Xuat(unittest.TestCase):
         self.assertNotIn("Mở file này.xml", ten)
         self.assertIn("01 Hình/C01.mp4", ten)
 
+    def test_clip_doi_toc_do_va_anh_di_kem_du(self):
+        ff("-f", "lavfi", "-i", "color=blue:s=64x64", "-frames:v", 1, self.da / "Video raw/A/anh.png")
+        self.dong = [[*d, ""] for d in self.dong] + [["V3", "../../Video raw/A/anh.png", 0, 1, 1, "", "", "", "Ảnh", "", ""]]
+        self.dong[0][-1] = 2
+        with open(self.da / "Project/Docs/plan_Edit_002.csv", "w", encoding="utf-8-sig", newline="") as f:
+            csv.writer(f).writerows([[*COT, "toc"], *self.dong])
+        for pm, duoi in (("Premiere", ".xml"), ("DaVinci", ".fcpxml")):
+            with self.subTest(pm=pm):
+                kq = self.chay(pm)
+                d = Path(kq["folder"] if isinstance(kq, dict) else kq)
+                san = [x for x in self.ds(d) if "_" in x and x.rsplit("_", 1)[-1].split(".")[0].isalnum() and len(x.rsplit("_", 1)[-1].split(".")[0]) == 20]
+                self.assertEqual(sorted(x[-4:] for x in san), [".mov", ".mov", ".wav"])
+                chu = unquote(next(d.glob("*" + duoi)).read_text("utf-8"))
+                for x in san:
+                    self.assertIn(Path(x).name, chu)
+                self.assertNotIn("dang-xuat", chu)
+
     def test_can_tang_qua_nhieu_thi_co_file_chinh_san(self):
         self.dong[4][7] = 15
         self.ghi()

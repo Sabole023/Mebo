@@ -62,7 +62,7 @@ def dung_card(o, app):  # Cai dat cua Mebo: "ky" la nen bang CPU nhu cu
     return chon == "auto" and co_card()
 
 def don_kho(kho, dung, toi_da=10 * 10**9):  # bo doan lau khong dung nhat; doan vua dung trong mot gio co the dang duoc lenh khac doc
-    ds = sorted(((p.stat(), p) for p in kho.glob("*.mp4")), key=lambda x: x[0].st_mtime); tong = sum(a.st_size for a, _ in ds)
+    ds = sorted(((p.stat(), p) for p in kho.iterdir() if p.suffix in (".mp4", ".mov", ".wav")), key=lambda x: x[0].st_mtime); tong = sum(a.st_size for a, _ in ds)
     for a, p in ds:
         if time.time() - a.st_mtime < 3600 or p.stem in dung: continue
         if tong > toi_da or p.name.startswith("tam-"):
@@ -568,7 +568,48 @@ def ghi_am(x, tr, fps):  # bo loc audiolevels cua FCP7 XML: gia tri la he so nha
             for f, v in ds if len(ds) > 1 else []:
                 m = ET.SubElement(q, "keyframe"); ET.SubElement(m, "when").text = str(f); ET.SubElement(m, "value").text = v
 
-def load(plan, fps):  # plan.csv: track,file,in,out,start,fade,lut,gain,note,muc   (giay; fade = so frame)
+ANH = {".jpg", ".jpeg", ".png", ".webp", ".bmp", ".gif", ".tif", ".tiff"}
+
+def doc_toc(s):  # cot toc: 2 la nhanh gap doi, 0.5 la cham mot nua, am la tua nguoc; trong la 1
+    t = Fraction(s or "1")
+    if not Fraction(1, 10) <= abs(t) <= 10: raise ValueError
+    return t
+
+def san(c, fps, h0, h1, kho):  # lam san doan doi toc do hoac anh (them h0, h1 frame hinh du hai dau), roi thay vao clip: moi lenh sau do doc nhu clip thuong
+    t, hinh, anh, p = abs(c["toc"]), c["hinh"], c["anh"], c["p"]; n = c["n"] + h0 + h1; v0 = c["a"] - h0; st = p.stat()
+    trong = anh and bool(re.search(r"^(yuva|gbrap|rgba|argb|bgra|abgr|ya|pal8)", c["d"]["v"].get("pix_fmt", ""))) or hinh and c["d"]["v"].get("pix_fmt", "").startswith(("yuva", "gbrap"))
+    k = hashlib.md5(json.dumps(["s1", str(p), st.st_size, st.st_mtime_ns, str(c["toc"]), hinh, v0, n, str(fps)]).encode()).hexdigest()[:20]; q = kho / f"{p.stem[:40]}_{k}{'.mov' if hinh else '.wav'}"
+    if not q.exists():
+        kho.mkdir(parents=True, exist_ok=True); tam = q.with_name(f"tam-{os.getpid()}-{q.name}"); s = lambda x: f"{float(x):.6f}"
+        ma = ["-c:v", "prores_ks", "-profile:v", 4444 if trong else 3, "-pix_fmt", "yuva444p10le" if trong else "yuv422p10le", "-vendor", "apl0", "-color_range", "tv", "-colorspace", "bt709", "-color_primaries", "bt709", "-color_trc", "bt709", "-an"]
+        try:
+            if anh: ff("-loop", 1, "-framerate", fps, "-i", p, "-vf", "scale='trunc(iw*min(1,3840/max(iw,ih))/2)*2':'trunc(ih*min(1,3840/max(iw,ih))/2)*2':out_color_matrix=bt709:out_range=tv,setsar=1", "-frames:v", n, *ma, tam)
+            else:
+                K = int(c["d"]["dur"] * fps + Fraction(1, 2)); dai = n * t  # dai: so frame goc can doc
+                if c["toc"] > 0: dau = v0 * t; r = dau - int(dau); dau = int(dau)
+                else: cuoi = (int(K / t + Fraction(1, 10**6)) - v0) * t; E = math.ceil(cuoi); r = E - cuoi; dau = max(0, E - math.ceil(dai + r) - 1)
+                if hinh:
+                    nhan = f"settb=1/1000000,setpts='max(0,(T-{s(r / fps)})/{s(t)}*1000000-300)',fps={fps}:round=up,settb=1/90000,setpts=N/({fps})/TB,tpad=stop=-1:stop_mode=clone"
+                    if c["toc"] > 0: ff("-ss", s(dau / fps), "-i", p, "-map", "0:v:0", "-vf", nhan, "-frames:v", n, *ma, tam)
+                    else:  # dao tung doan ngan roi noi lai, de clip dai khong an het RAM
+                        with tempfile.TemporaryDirectory(dir=kho) as tm:
+                            ds, x, doan = [], E, max(8, int(120 * 921600 / max(921600, c["d"]["w"] * c["d"]["h"])))
+                            while x > dau:
+                                y = max(dau, x - doan); f = Path(tm) / f"{len(ds):05}.mov"; ff("-ss", s(y / fps), "-t", s((x - y + 2) / fps), "-i", p, "-map", "0:v:0", "-frames:v", x - y, "-vf", f"trim=end_frame={x - y},reverse,setpts=N/({fps})/TB", "-r", fps, *ma, f); ds.append(f); x = y
+                            l = Path(tm) / "l.txt"; l.write_text("".join(f"file '{f.name}'\n" for f in ds), encoding="utf-8"); ff("-f", "concat", "-safe", 0, "-i", l, "-vf", nhan, "-frames:v", n, *ma, tam)
+                else:
+                    x, loc = float(t), []
+                    while x < .5: loc.append("atempo=0.5"); x /= .5
+                    nguoc = c["toc"] < 0; loc = (["areverse"] if nguoc else []) + (loc + [f"atempo={x:.6f}"] if t != 1 else [])
+                    ff("-ss", s((dau if not nguoc else cuoi - dai) / fps), "-t", s(dai / fps), "-i", p, "-map", "0:a:0", "-af", ",".join(["aresample=48000:async=1:first_pts=0", *loc, "apad"]), "-t", s(n / fps), "-c:a", "pcm_s24le", tam)
+            try: os.replace(tam, q)
+            except PermissionError:
+                if not q.exists(): raise
+        finally: tam.unlink(missing_ok=True)
+    else: os.utime(q)
+    c.update(goc=dict(p=p, a=c["a"], d=c["d"], toc=c["toc"]), p=q, d=probe(q), a=h0, end=n)
+
+def load(plan, fps, noi=None):  # plan.csv: track,file,in,out,start,fade,lut,gain,note,muc,toc   (giay; fade = so frame)
     base, cache, tracks, err = Path(plan).resolve().parent, {}, {}, []
     fr = lambda s: round(Fraction(str(s)) * fps)
     with open(plan, encoding="utf-8-sig", newline="") as f: rows = list(csv.DictReader(f))
@@ -577,7 +618,11 @@ def load(plan, fps):  # plan.csv: track,file,in,out,start,fade,lut,gain,note,muc
         p = Path(r["file"]); p = p if p.is_absolute() else base / p
         if not p.exists(): err.append(f"dong {i}: khong thay {p}"); continue
         if p not in cache: cache[p] = probe(p)
-        d = cache[p]; a, b = fr(r["in"] or 0), fr(r["out"] or d["dur"]); end = int(d["dur"] * fps + Fraction(1, 2))
+        d = cache[p]; anh = p.suffix.lower() in ANH; a, b = fr(r["in"] or 0), fr(r["out"] or d["dur"] or 5); end = 10**7 if anh else int(d["dur"] * fps + Fraction(1, 2))
+        try: toc = Fraction(1) if anh else doc_toc(r.get("toc"))
+        except (ValueError, ZeroDivisionError): err.append(f"dong {i}: cot toc phai tu 0.1 den 10, am la tua nguoc"); toc = Fraction(1)
+        if toc != 1:  # tu day a, b, end tinh bang frame tren phim
+            k = abs(toc); end = int(end / k + Fraction(1, 10**6)); x, y = (Fraction(str(r["in"] or 0)) * fps / k, Fraction(str(r["out"] or d["dur"])) * fps / k); a, b = (round(x), round(y)) if toc > 0 else (end - round(y), end - round(x)); b = min(b, end) if b - end <= 1 else b
         if not 0 <= a < b <= end: err.append(f"dong {i}: in/out {a}-{b} ngoai file ({end} frame)")
         try: muc = duong_muc(r.get("muc") or "")
         except ValueError: err.append(f"dong {i}: cot muc phai dang 'giay:dB giay:dB', giay tang dan"); muc = []
@@ -586,11 +631,11 @@ def load(plan, fps):  # plan.csv: track,file,in,out,start,fade,lut,gain,note,muc
             L = tracks.setdefault(t, []); prev = L[-1] if L else None; tail = prev["at"] + prev["n"] if prev else 0
             if at is None: at = fr(r["start"]) if r.get("start") else tail
             c = dict(p=p, d=d, a=a, n=b - a, at=at, fade=int(r.get("fade") or 0) if t[0] == "V" or "+" not in r["track"] else 0, end=end, row=i,
-                     lut=r.get("lut") and str((base / r["lut"]).resolve()), gain=r.get("gain") or "0", note=r.get("note", ""), muc=muc)
+                     lut=r.get("lut") and str((base / r["lut"]).resolve()), gain=r.get("gain") or "0", note=r.get("note", ""), muc=muc, toc=toc, anh=anh, hinh=t[0] == "V")
             if at < tail: err.append(f"dong {i}: chong len clip truoc tren {t}")
             if t == "V1" and at > tail: print(f"CANH BAO dong {i}: V1 trong {at - tail} frame")
             if t[0] == "V":
-                bad = [x for x in flags(d, fps) if x.startswith("CONVERT")]
+                bad = [x for x in flags(d, fps) if x.startswith("CONVERT")] if not anh else []
                 if not d["v"]: err.append(f"dong {i}: file khong co hinh")
                 elif bad: err.append(f"dong {i}: {p.name} can chay prep ({', '.join(bad)})")
             elif not d["a"]: err.append(f"dong {i}: file khong co tieng")
@@ -601,6 +646,11 @@ def load(plan, fps):  # plan.csv: track,file,in,out,start,fade,lut,gain,note,muc
                 elif min(c["n"], prev["n"]) < c["fade"] + prev["fade"] // 2: err.append(f"dong {i}: clip qua ngan so voi dissolve")
             L.append(c)
     if err: sys.exit("LOI PLAN:\n" + "\n".join(err))
+    lam = [(c, c["fade"] // 2 if c["hinh"] else 0, L[j + 1]["fade"] // 2 if c["hinh"] and j + 1 < len(L) else 0) for L in tracks.values() for j, c in enumerate(L) if c["toc"] != 1 or c["anh"]]
+    if lam:
+        app = noi_app(plan); kho = Path(noi).resolve() if noi else (app or base) / "san"  # noi: folder project dang xuat, doan lam san phai di kem
+        with ThreadPoolExecutor(2) as ex: list(ex.map(lambda x: san(x[0], fps, x[1], x[2], kho), lam))
+        if not noi: don_kho(kho, {c["p"].stem for c, *_ in lam}, 20 * 10**9)
     return dict(sorted(tracks.items(), key=lambda t: (t[0][0] != "V", int(t[0][1:]))))
 
 def levels(tr, fps):  # gain "=-27": tu do am luong doan do va dua ve -27 dB trung binh (tang toi da 18 dB)
@@ -640,7 +690,7 @@ def build(o):
         if not o.root: return p
         if home not in p.parents: sys.exit(f"LOI: {p} nam ngoai {home}, khong doi sang --root duoc")
         return (PureWindowsPath if re.match(r"[A-Za-z]:", o.root) else Path)(o.root) / p.relative_to(home).as_posix()
-    tr_all = levels(load(o.plan, fps), fps); tieng_san([c for n, L in tr_all.items() if n[0] == "A" for c in L], fps, o.tieng)
+    tr_all = levels(load(o.plan, fps, o.tieng), fps); tieng_san([c for n, L in tr_all.items() if n[0] == "A" for c in L], fps, o.tieng)
     so_tc = lambda c: round(ot.from_timecode(c["d"]["tc"], R).value) if c["d"]["tc"] else 0
     for name, L in tr_all.items():
         tr = S.Track(name=name, kind=S.TrackKind.Video if name[0] == "V" else S.TrackKind.Audio); cur = 0

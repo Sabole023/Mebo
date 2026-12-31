@@ -15,6 +15,8 @@ from .tep import doc_json, ghi_json
 APP = f"{canh.DOCS}/app"
 NHAP, TAY = f"{APP}/dung-nhap.json", f"{APP}/tu-chinh.json"
 COT = ["track", "file", "in", "out", "start", "fade", "lut", "gain", "note", "muc"]
+THEM = ["toc", "hinh"]  # chỉ ghi khi có clip dùng tới, để plan cũ giữ nguyên dạng
+ANH = {".jpg", ".jpeg", ".png", ".webp", ".bmp", ".gif", ".tif", ".tiff"}
 _AN = getattr(subprocess, "CREATE_NO_WINDOW", 0)
 _LOP = re.compile(r"[VA][1-9]\d?")
 
@@ -35,11 +37,12 @@ def soi(p: Path) -> dict | None:
     v, a = next((s for s in st if s.get("codec_type") == "video"), None), next((s for s in st if s.get("codec_type") == "audio"), None)
     if not v and not a:
         return None
-    giay = canh._so((v or a).get("duration")) or canh._so(d.get("format", {}).get("duration"))
+    anh = p.suffix.lower() in ANH
+    giay = 3600.0 if anh else canh._so((v or a).get("duration")) or canh._so(d.get("format", {}).get("duration"))
     w, h = (int(v.get("width") or 0), int(v.get("height") or 0)) if v else (0, 0)
     if v and any(int(canh._so(x.get("rotation"))) % 180 for x in v.get("side_data_list", [])):
         w, h = h, w
-    return {"hinh": bool(v), "tieng": bool(a), "giay": giay, "w": w, "h": h, "trong": bool(v and re.search(r"^(yuva|gbrap|rgba|argb|bgra|abgr|ya)", v.get("pix_fmt") or "")), "fps": (v or {}).get("r_frame_rate", "")}
+    return {"hinh": bool(v), "tieng": bool(a), "giay": giay, "w": w, "h": h, "trong": bool(v and re.search(r"^(yuva|gbrap|rgba|argb|bgra|abgr|ya)", v.get("pix_fmt") or "")), "fps": (v or {}).get("r_frame_rate", ""), **({"anh": True} if anh else {})}
 
 
 def _nhip(fps: str) -> Fraction:
@@ -97,17 +100,33 @@ def doc_plan(du_an: Path, plan: str, fps: Fraction) -> dict:
         except (ValueError, ZeroDivisionError):
             raise LoiDung("Kế hoạch dựng của bản này có mốc giờ không đọc được") from None
     clip, cuoi, n = [], {}, 0
+
+    def moc(d):  # vao, ra tính bằng khung trên phim, đã chia tốc độ; tua ngược thì đếm từ cuối file. Giống load của vedit.py
+        t, k = Fraction(1), tep[d["file"]]["khung"]
+        if d.get("toc") and not tep[d["file"]].get("anh"):
+            try:
+                t = Fraction(d["toc"])
+            except (ValueError, ZeroDivisionError):
+                t = Fraction(0)
+            if not Fraction(1, 10) <= abs(t) <= 10:
+                raise LoiDung("Kế hoạch dựng của bản này có tốc độ không đọc được")
+        if t == 1:
+            return fr(d.get("in") or 0), fr(d["out"]) if d.get("out") else k, 1
+        k = int(k / abs(t) + Fraction(1, 10**6))
+        a, b = (round(Fraction(str(x)) * fps / abs(t)) for x in (canh._so(d.get("in")), canh._so(d["out"]) if d.get("out") else tep[d["file"]]["giay"]))
+        a, b = (a, min(b, k) if b - k <= 1 else b) if t > 0 else (max(0, k - b) if b - k <= 1 else k - b, k - a)
+        return a, b, int(t) if t.denominator == 1 else float(t)
     for i, d in enumerate(dong):
         lop = [t for t in d["track"].upper().split("+") if _LOP.fullmatch(t)]
-        a, b = fr(d.get("in") or 0), fr(d["out"]) if d.get("out") else tep[d["file"]]["khung"]
+        a, b, toc = moc(d)
         if not lop or b <= a:
             continue
         dau = fr(d["start"]) if d.get("start") else cuoi.get(lop[0], 0)
         for t in lop:
             n += 1
-            clip.append({"id": n, "lop": t, "tep": d["file"], "vao": a, "ra": b, "dau": dau, "fade": int(canh._so(d.get("fade"))) if t[0] == "V" or len(lop) == 1 else 0,
+            clip.append({"id": n, "lop": t, "tep": d["file"], "vao": a, "ra": b, "dau": dau, "toc": toc, "hinh": (d.get("hinh") or "") if t[0] == "V" else "", "fade": int(canh._so(d.get("fade"))) if t[0] == "V" or len(lop) == 1 else 0,
                          "gain": d.get("gain") or "0", "db": db[i] if t[0] == "A" else 0, "muc": d.get("muc") or "", "lut": d.get("lut") or "", "note": d.get("note") or "", "noi": i + 1 if len(lop) > 1 else 10**6 + int(d["noi"]) if (d.get("noi") or "").isdigit() else 0,
-                         "giu": bool(d.get("giu")), "cot": {k: v for k, v in d.items() if k not in COT and k not in ("giu", "noi") and v}})
+                         "giu": bool(d.get("giu")), "cot": {k: v for k, v in d.items() if k not in COT and k not in THEM and k not in ("giu", "noi") and v}})
             cuoi[t] = dau + b - a
     return {"clip": clip, "tep": tep}
 
@@ -148,17 +167,25 @@ def dong_plan(ban: dict) -> tuple[list[str], list[dict]]:
 
     def s(n):
         return f"{float(n / fps):.6f}".rstrip("0").rstrip(".")
+
+    def vr(c):  # về lại giây trong file gốc
+        t = Fraction(str(c.get("toc") or 1))
+        if t == 1:
+            return s(c["vao"]), s(c["ra"])
+        k = int(ban["tep"][c["tep"]]["khung"] / abs(t) + Fraction(1, 10**6))
+        a, b = (c["vao"], c["ra"]) if t > 0 else (k - c["ra"], k - c["vao"])
+        return s(a * abs(t)), s(b * abs(t))
     ds = sorted(ban["clip"], key=lambda c: (c["dau"], c["lop"][0] != "V", int(c["lop"][1:])))
     ra, da = [], set()
     for c in ds:
         if c["id"] in da:
             continue
         cap = next((x for x in ds if c["noi"] and x["noi"] == c["noi"] and x["id"] != c["id"] and x["id"] not in da and x["lop"][0] != c["lop"][0]
-                    and not x["fade"] and all(x[k] == c[k] for k in ("tep", "vao", "ra", "dau"))), None) if c["lop"][0] == "V" else None
+                    and not x["fade"] and all(x[k] == c[k] for k in ("tep", "vao", "ra", "dau")) and (x.get("toc") or 1) == (c.get("toc") or 1)), None) if c["lop"][0] == "V" else None
         tieng = cap or c
         da |= {c["id"], *([cap["id"]] if cap else [])}
-        ra.append({"track": f"{c['lop']}+{cap['lop']}" if cap else c["lop"], "file": c["tep"], "in": s(c["vao"]), "out": s(c["ra"]), "start": s(c["dau"]), "fade": c["fade"] or "", "lut": c["lut"],
-                   "gain": tieng["gain"] if tieng["gain"] != "0" else "", "note": c["note"], "muc": tieng["muc"], **c["cot"], "giu": "x" if c["giu"] or (cap and cap["giu"]) else "", **({"noi": str(c["noi"])} if c["noi"] and not cap else {})})
+        ra.append({"track": f"{c['lop']}+{cap['lop']}" if cap else c["lop"], "file": c["tep"], "in": vr(c)[0], "out": vr(c)[1], "start": s(c["dau"]), "fade": c["fade"] or "", "lut": c["lut"],
+                   "gain": tieng["gain"] if tieng["gain"] != "0" else "", "note": c["note"], "muc": tieng["muc"], **c["cot"], **({"toc": f"{c['toc']:g}"} if (c.get("toc") or 1) != 1 else {}), **({"hinh": c["hinh"]} if c.get("hinh") else {}), "giu": "x" if c["giu"] or (cap and cap["giu"]) else "", **({"noi": str(c["noi"])} if c["noi"] and not cap else {})})
     them = list(dict.fromkeys(k for d in ra for k in d if k not in COT and k != "giu"))
     return [*COT, *them, "giu"], ra
 
@@ -220,7 +247,7 @@ def loi_nhan(du_an: Path) -> str:
         return ""
     bo = f" Người dùng đã bỏ: {', '.join(d['bo'][:12])}; đừng đưa lại." if d.get("bo") else ""
     return (f"\nNgười dùng đã tự chỉnh bản dựng trong Mebo: {d['video']}, kế hoạch Project/Docs/{d['plan']}. Nếu chưa có bản nào mới hơn thì plan.csv chính là nó: làm tiếp từ đó, đừng dựng lại từ bản cũ. "
-            f"Dòng có giu=x là người dùng đã chỉnh: giữ nguyên track, file, in, out, trừ khi ghi chú của họ nói tới. Giữ cột giu và mọi cột khác. Chỉnh màu thì chỉ đổi cột lut, và chỉnh cả đoạn mới thêm chưa có lut.{bo}")
+            f"Dòng có giu=x là người dùng đã chỉnh: giữ nguyên track, file, in, out, toc, hinh, trừ khi ghi chú của họ nói tới. Giữ cột giu và mọi cột khác. Chỉnh màu thì chỉ đổi cột lut, và chỉnh cả đoạn mới thêm chưa có lut.{bo}")
 
 
 def mat(du_an: Path, plan: str) -> list[str]:
@@ -230,7 +257,7 @@ def mat(du_an: Path, plan: str) -> list[str]:
         return []
 
     def khoa(x):
-        return {(t, _tim(docs, x["file"]), round(canh._so(x.get("in")), 2), round(canh._so(x.get("out")), 2)) for t in x["track"].upper().split("+")}
+        return {(t, _tim(docs, x["file"]), round(canh._so(x.get("in")), 2), round(canh._so(x.get("out")), 2), round(canh._so(x.get("toc"), 1), 3), " ".join(sorted((x.get("hinh") or "").split())) if t[0] == "V" else "") for t in x["track"].upper().split("+")}
     moi = set().union(*[khoa(x) for x in canh._doc(docs / plan) if x.get("track") and x.get("file")])
     return [canh._ten(x.get("note") or "") or PureWindowsPath(x["file"]).stem for x in canh._doc(docs / d["plan"]) if x.get("giu") and x.get("track") and x.get("file") and not khoa(x) <= moi]
 
@@ -257,6 +284,8 @@ def tao_phim(du_an: Path, ban: dict, lenh, huy) -> str:
     if loi := kiem(ban):
         raise LoiDung(loi)
     docs, ten = du_an / canh.DOCS, ten_moi(du_an)
+    if thieu := [t for t in dict.fromkeys(c["tep"] for c in ban["clip"]) if t not in ban["tep"]]:
+        ban = {**ban, "tep": {**ban["tep"], **thong_tin(du_an, thieu, Fraction(*ban["fps"]))}}
     truoc = doc_plan(du_an, ban["plan"], Fraction(*ban["fps"]))["clip"]
     plan, tam = docs / f"plan_{ten}.csv", du_an / APP / "dang-dung.mp4"
     ghi_plan(ban, plan)

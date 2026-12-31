@@ -1,0 +1,67 @@
+import csv, subprocess, tempfile, unittest
+from pathlib import Path
+
+import numpy as np
+
+import vedit
+
+NHOM = ["-color_range", "tv", "-colorspace", "bt709", "-color_primaries", "bt709", "-color_trc", "bt709"]
+
+
+def ff(*a): subprocess.run(["ffmpeg", "-v", "error", "-y", *map(str, a)], check=True)
+
+
+def khung(p):  # moi khung cua file mau co do sang 20 + 2 x so thu tu
+    b = subprocess.run(["ffmpeg", "-v", "error", "-i", str(p), "-vf", "crop=20:20:22:12,scale=1:1:flags=area,format=gray", "-f", "rawvideo", "-"], capture_output=True, check=True).stdout
+    return [round((x * 219 / 255 + 16 - 20) / 2) for x in b]  # gray cua FFmpeg la 0..255
+
+
+class Toc(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        cls._t = tempfile.TemporaryDirectory(); cls.t = Path(cls._t.name)
+        ff("-f", "lavfi", "-i", "color=black:s=64x36:r=30:d=3.334,format=yuv420p,geq=lum='20+2*N':cb=128:cr=128", "-f", "lavfi", "-i", "aevalsrc='0.5*sin(2*PI*440*t)*between(t,1,2)':s=48000:d=3.334", "-frames:v", 100,
+           "-c:v", "libx264", "-crf", 4, "-pix_fmt", "yuv420p", *NHOM, "-c:a", "aac", "-shortest", cls.t / "m.mp4")
+        ff("-f", "lavfi", "-i", "color=0x00FF00@0.5:s=40x80,format=rgba", "-frames:v", 1, cls.t / "a.png")
+
+        cls.goc = khung(cls.t / "m.mp4")
+
+    @classmethod
+    def tearDownClass(cls): cls._t.cleanup()
+
+    def lam(self, *dong, ten="r"):
+        cot = ["track", "file", "in", "out", "start", "fade", "lut", "gain", "note", "muc", "toc"]
+        with open(self.t / "p.csv", "w", encoding="utf-8-sig", newline="") as f:
+            w = csv.DictWriter(f, cot, restval=""); w.writeheader(); w.writerows(dong)
+        r = subprocess.run(["python", "-X", "utf8", str(Path(vedit.__file__)), "preview", "p.csv", f"{ten}.mp4", "--fps", "30", "--size", "64x36", "--crf", "4"], cwd=self.t, capture_output=True, text=True, encoding="utf-8")
+        self.assertEqual(r.returncode, 0, r.stdout + r.stderr); return self.t / f"{ten}.mp4"
+
+    def dung(self, ra, mong):
+        mong = [self.goc[x] for x in mong]  # so voi chinh file mau, vi do sang doc ra co the lech mot chut
+        self.assertEqual(len(ra), len(mong)); self.assertLessEqual(max(abs(a - b) for a, b in zip(ra, mong)), 1, (ra, mong)); self.assertLess(sum(abs(a - b) for a, b in zip(ra, mong)) / len(ra), .35, (ra, mong))
+
+    def test_nhanh_cham_nguoc(self):
+        g = lambda x: f"{x / 30:.6f}"
+        for toc, a, b in ((2, 10, 70), (.5, 10, 30), (-1, 10, 60), (1.5, 9, 69), (-2, 20, 80)):
+            n = round((b - a) / abs(toc)); K = int(100 / abs(toc) + 1e-6)
+            mong = [int(a + k * toc + 1e-6) for k in range(n)] if toc > 0 else [int(np.ceil((K - (K - round(b / -toc)) - k) * -toc - 1e-6)) - 1 for k in range(n)]
+            with self.subTest(toc=toc): self.dung(khung(self.lam(dict(track="V1+A1", file="m.mp4", **{"in": g(a), "out": g(b)}, toc=toc))), mong)
+
+    def test_chuyen_canh_co_hinh_du(self):
+        f = khung(self.lam(dict(track="V1", file="m.mp4", **{"in": "0", "out": "1"}), dict(track="V1", file="m.mp4", **{"in": "1", "out": "3"}, toc="2", fade="6"), dict(track="V1", file="m.mp4", **{"in": "0.5", "out": "1.5"}, fade="6")))
+        self.assertEqual(len(f), 30 + 30 + 30); self.assertAlmostEqual(f[40], self.goc[50], delta=1); self.assertAlmostEqual(f[80], self.goc[35], delta=1)
+
+    def test_tieng_giu_cao_do_va_dung_cho(self):
+        p = self.lam(dict(track="V1+A1", file="m.mp4", **{"in": "0", "out": "3"}, toc="2"))
+        x = np.frombuffer(subprocess.run(["ffmpeg", "-v", "error", "-i", str(p), "-ac", "1", "-ar", "48000", "-f", "f32le", "-"], capture_output=True).stdout, np.float32)
+        co = np.where(np.abs(x) > .08)[0] / 48000; self.assertAlmostEqual(co[0], .5, delta=.04); self.assertAlmostEqual(co[-1], 1, delta=.04)
+        s = np.abs(np.fft.rfft(x[int(.6 * 48000):int(.9 * 48000)])); self.assertAlmostEqual(np.argmax(s) / .3, 440, delta=8)
+
+    def test_anh(self):
+        p = self.lam(dict(track="V1", file="m.mp4", **{"in": "0", "out": "2"}), dict(track="V2", file="a.png", **{"in": "0", "out": "1"}, start="0.5"))
+        b = subprocess.run(["ffmpeg", "-v", "error", "-i", str(p), "-pix_fmt", "rgb24", "-f", "rawvideo", "-"], capture_output=True).stdout
+        F = np.frombuffer(b, np.uint8).reshape(-1, 36, 64, 3).astype(int)
+        self.assertEqual(len(F), 60); xanh = F[:, 18, 32, 1] - F[:, 18, 32, 0]; self.assertLess(xanh[14], 6); self.assertGreater(xanh[15], 90); self.assertGreater(xanh[44], 90); self.assertLess(xanh[45], 6); self.assertLess(F[30, 18, 2, 1] - F[30, 18, 2, 0], 6)
+
+
+if __name__ == "__main__": unittest.main()
