@@ -304,7 +304,7 @@ class DieuPhoi:
         if t["trang_thai"] == "nhap":  # xác nhận xong là vào thẳng Phân loại
             t.update(giai_doan="G1", muc_duyet=self.brief(du_an).get("muc_duyet") or 6)
         if t["trang_thai"] == "cho_duyet" and t["nhac"] not in ("goi_y", "nghe"):
-            if t["giai_doan"] == "G5":
+            if t["giai_doan"] in ("G4", "G5"):  # sau màu là Xuất file, không gọi AI
                 return None
             t["giai_doan"] = GIAI_DOAN[GIAI_DOAN.index(t["giai_doan"]) + 1]
             if t["nhac"] is None and self._dich(t["giai_doan"], t["muc_duyet"]) == "G3":
@@ -361,8 +361,8 @@ class DieuPhoi:
 
     # --- Lời giao việc ---
     def _dich(self, giai_doan: str, muc: int) -> str:
-        cong = ("G1", "G3", "G4", "G5") if bo_may.soat(self.cd) else ("G1", "G3", "G5")  # soát màu xong mới xuất; người dùng không thấy cổng G4 này
-        return giai_doan if muc == 6 else next(g for g in cong if g >= giai_doan)
+        # Xuất file là việc của người dùng và máy, AI dừng ở màu
+        return giai_doan if muc == 6 else next((g for g in ("G1", "G3", "G4") if g >= giai_doan), giai_doan)
 
     def _cac_buoc(self, t: dict, sua: bool = False) -> tuple[str, bool, list[str]]:
         """Lượt này dừng ở đâu, có soát không, gồm những bước nào. Chỉ sửa vài ghi chú thì không soát, để đỡ chờ."""
@@ -376,8 +376,8 @@ class DieuPhoi:
             dau = "" if a == b else f"Làm từ Giai đoạn {a[1]}, rồi "
             return f"{dau}{'l' if dau else 'L'}àm BƯỚC NHẠC: {t['nhac']} của Giai đoạn 3, theo mục Bước nhạc trong quy ước. Chưa dựng tinh. Ghi cho-duyet.json rồi dừng ở cổng {b}."
         viec = f"Làm Giai đoạn {a[1]}" if a == b else f"Làm từ Giai đoạn {a[1]} đến hết Giai đoạn {b[1]}"
-        if t["muc_duyet"] != 6 and b == "G4":
-            return f"{viec}, ghi cho-duyet.json rồi dừng ở cổng G4. Người dùng không thấy cổng này: để `cau_hoi` là [], trừ khi SKILL.md buộc phải hỏi ngay. Mebo sẽ tự giao bước xuất."
+        if b == "G4":
+            viec += ". Đây là lượt cuối của bạn: soát chữ và khung hình cho xong, không xuất bản cuối, Mebo tự xuất. Rồi"
         return (f"{viec}, ghi cho-duyet.json rồi dừng ở cổng {b}. Câu hỏi hiện thành thẻ có hình, nên viết đúng mẫu mới trong quy ước dù lượt trước viết khác: "
                 "`hoi` tối đa 8 chữ, mỗi `lua_chon` tối đa 4 chữ, lợi ích ghi ở `phu`, hình thật ghi ở `hinh`, lý do ghi ở `them`.")
 
@@ -430,6 +430,8 @@ class DieuPhoi:
             raise LoiDieuPhoi("Điền xong tab Kịch bản và bấm Xác nhận trước")
         if t["trang_thai"] in ("cho_duyet", "xong"):
             raise LoiDieuPhoi("Dự án đang chờ bạn duyệt" if t["trang_thai"] == "cho_duyet" else "Dự án đã xong")
+        if t["giai_doan"] == "G5":  # lượt xuất bằng AI của bản cũ bị dở
+            return self._xong_ai(du_an, t)
         if (t["soat"] or {}).get("buoc") == "soat":
             return self._mo_soat(du_an, t)
         if not t["viec"]:
@@ -472,12 +474,15 @@ class DieuPhoi:
             dong.append(f"Lời nhắn thêm: {them}")
         if duyet and g == "G1":
             dong.append("App đã di chuyển source vào Video raw; inventory.csv đã trỏ theo đường dẫn mới.")
+        khac = [h for h in hoi if tra_loi.get(h["id"]) and (h.get("de_xuat") is None or tra_loi[h["id"]] != h["lua_chon"][h["de_xuat"]])]
+        if duyet and g == "G4" and not them and not khac:  # chọn đúng điều AI đã làm thì không cần thêm lượt nào
+            return self._xong_ai(du_an, t)
         doi_canh = g == "G2" and any((tra_loi or {}).values())
         if g == "G2" and (c := canhphim.loi_nhan(du_an)):
             dong.append(c + (" Câu trả lời ở trên làm thêm, bớt hay đổi chỗ cảnh thì câu trả lời thắng: sửa canh-phim.json và dan-y.md theo đó trước, rồi mới làm tiếp." if doi_canh else ""))
         if duyet and pd:
             dong.append("Người dùng đã soát phụ đề ở Project/Docs/phu-de.srt: dùng đúng chữ đó, đặt vào plan bằng tieng_noi.py gan, không chép lời lại.")
-        if duyet and g != "G5":
+        if duyet and g < "G4":
             t["giai_doan"] = GIAI_DOAN[GIAI_DOAN.index(g) + 1]
             if t["nhac"] is None and self._dich(t["giai_doan"], t["muc_duyet"]) == "G3":
                 self._vao_buoc_nhac(du_an, t)
@@ -488,7 +493,13 @@ class DieuPhoi:
                         return self._khi_doi()
                     dong.append("Người dùng đã có nhạc trong Sound/Music: ở bước goi_y chỉ viết cam-xuc.json, KHÔNG tìm bài, không viết goi-y.json.")
         dong.append(self._giao(t))
-        self._giao_moi(du_an, t, "\n".join(dong), duyet_cuoi=duyet and g == "G5", sua=not duyet, doi_canh=doi_canh)
+        self._giao_moi(du_an, t, "\n".join(dong), duyet_cuoi=duyet and g == "G5", sua=not duyet or g == "G4", doi_canh=doi_canh)
+
+    def _xong_ai(self, du_an: Path, t: dict) -> None:
+        """Hết phần việc của AI: dự án sang Xuất file. Mọi bản đã xuất giữ nguyên."""
+        with self._mot_minh():
+            trangthai.ghi(du_an, {**t, "giai_doan": "G5", "trang_thai": "xong", "viec": None, "soat": None, "thong_bao": ""})
+        self._khi_doi()
 
     # --- Nhạc: hai lần dừng nằm trong G3 ---
     def _vao_buoc_nhac(self, du_an: Path, t: dict) -> None:
@@ -931,14 +942,11 @@ class DieuPhoi:
             return t, False
         if viec.get("soat") and t["giai_doan"] in ("G3", "G4"):
             return {**t, "trang_thai": "tam_dung", "thong_bao": APP_TAT, "soat": {"buoc": "soat", "tu": viec["tu"], "cac": viec["cac"], "loi": [], "chua": ""}}, True
-        return self._qua_cong(t) if viec.get("den") == "G4" else (t, False)
+        return t, False
 
-    def _qua_cong(self, t: dict, nghi: str = "") -> tuple[dict, bool]:
-        """Đủ 6 chốt thì dừng cho người dùng duyệt. Nhanh 3 chốt thì sau bước màu tự sang bước xuất. nghi: lý do phải chờ người dùng bấm Chạy tiếp."""
-        if t["muc_duyet"] == 6 or t["giai_doan"] != "G4" or (t["ket_qua"] or {}).get("cau_hoi"):
-            return {**t, "trang_thai": "cho_duyet", "viec": None, "thong_bao": ""}, False
-        t = {**t, "giai_doan": "G5", "trang_thai": "tam_dung", "thong_bao": nghi or APP_TAT}
-        return {**t, "viec": {"nhan": "Mebo đã soát xong bước màu, mọi lựa chọn dùng theo đề xuất của bạn. " + self._giao(t), "ghi_chu": []}}, not nghi
+    @staticmethod
+    def _cho_duyet(t: dict) -> dict:
+        return {**t, "trang_thai": "cho_duyet", "viec": None, "thong_bao": ""}
 
     def _mo_soat(self, du_an: Path, t: dict) -> None:
         du_an, khoa = Path(du_an), self._mot_minh()
@@ -984,16 +992,16 @@ class DieuPhoi:
     def _soat(self, du_an: Path, t: dict, khoa) -> None:
         dung_nhip, tiep, s = self._dem_nhip(self._td), False, t["soat"]
         try:
-            loi, video, chua, nghi, bao = [], "", "", "", ""
+            loi, video, chua, bao = [], "", "", ""
             try:
-                loi, video, chua, nghi, bao = self._goi_soat(du_an, t)
+                loi, video, chua, _, bao = self._goi_soat(du_an, t)
             except soat.LoiSoat as e:
                 chua = str(e)
             except Exception:  # soát hỏng thì người dùng vẫn phải nhận được bản đã dựng
                 traceback.print_exc()
                 chua = "Mebo gặp lỗi khi soát"
             if self._huy_soat.is_set():
-                chua, nghi = NGAN["bi_dung"], LOI["bi_dung"]
+                chua = NGAN["bi_dung"]
             t = {**t, "bao_sau": " ".join(x for x in (t["bao_sau"], bao) if x)}
             nang = any(x["muc"] == "phai_sua" for x in loi)
             if self._dang_tat and chua:
@@ -1010,9 +1018,8 @@ class DieuPhoi:
                     chua, nang = "không chép được bản đầu nên chưa sửa", False
             if not tiep and t["trang_thai"] == "dang_chay":
                 xong = {"buoc": "xong", "chua": chua, "loi": [{**x, "tt": "chua_sua" if x["muc"] == "phai_sua" else "nen_xem"} for x in loi]}
-                t, tiep = self._qua_cong({**t, "soat": xong}, nghi)
-                if not tiep:
-                    t["thong_bao"], t["bao_sau"] = t["thong_bao"] or t["bao_sau"], ""
+                t = self._cho_duyet({**t, "soat": xong})
+                t["thong_bao"], t["bao_sau"] = t["bao_sau"], ""
             dung_nhip(t["soat"]["buoc"] == "xong", ("sua",) if t["soat"]["buoc"] == "xong" else ())
             t["thong_bao"] = t["thong_bao"].replace(claude_code.TEN, self.bm.TEN).replace(claude_code.GOI, self.bm.GOI)
             if not tiep:
@@ -1034,10 +1041,9 @@ class DieuPhoi:
             return {**t, "soat": {"buoc": "xong", "chua": "", "loi": []}}, False
         if self._dang_tat and k.loi == "bi_dung":
             return {**t, "thong_bao": APP_TAT}, False
-        chua, nghi = "", ""
+        chua = ""
         if t["trang_thai"] != "cho_duyet":
             chua = f"chưa sửa được vì {NGAN.get(k.loi, 'AI báo lỗi')}"
-            nghi = self.loi_ai(k) if k.loi in NGAN else ""
         elif set(self._mat(du_an)) - set(s.get("da_mat") or []):
             chua = "bản sửa đụng vào đoạn bạn đã tự chỉnh, nên Mebo giữ bản đầu"
         if chua:
@@ -1046,7 +1052,7 @@ class DieuPhoi:
             loi = [{**x, "tt": "chua_sua" if x["muc"] == "phai_sua" else "nen_xem"} for x in s["loi"]]
         else:
             loi = soat.ket_sua(du_an, s["loi"], soat.co_ban_moi(du_an))
-        return self._qua_cong({**t, "soat": {"buoc": "xong", "chua": chua, "loi": loi}}, nghi)
+        return self._cho_duyet({**t, "soat": {"buoc": "xong", "chua": chua, "loi": loi}}), False
 
     @staticmethod
     def _bao_doi_model(dem) -> str:

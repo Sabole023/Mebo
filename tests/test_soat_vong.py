@@ -98,15 +98,15 @@ class Soat(test_dieuphoi.Vong):
         self.dp.cd["che_do"] = "tiet_kiem"
         t = self.o("G3")
         self.assertEqual((self.cb.called, t["soat"], self.video()), (False, None, ["Edit_001.mp4"]))
-        self.assertIn("dừng ở cổng G5", self.dp._giao({"giai_doan": "G4", "muc_duyet": 3, "nhac": "da_chon"}))
+        for muc in (3, 6):
+            nhan = self.dp._giao({"giai_doan": "G4", "muc_duyet": muc, "nhac": "da_chon"})
+            self.assertTrue("dừng ở cổng G4" in nhan and "không xuất bản cuối" in nhan, nhan)
 
-    def test_ba_chot_tu_chay_tiep_sau_khi_lam_mau(self):
+    def test_ba_chot_dung_o_mau_cho_nguoi_dung_xem(self):
         self.gia("khong_hoi")
         t = self.o("G4", 3)
-        self.assertEqual((t["trang_thai"], t["giai_doan"]), ("cho_duyet", "G5"))
-        n = [x["nhan"] for x in self.nhan()]
-        self.assertTrue(len(n) == 3 and "cổng G4" in n[0] and "không thấy cổng này" in n[0] and "Một AI khác" in n[1] and "cổng G5" in n[2])
-        self.assertEqual([x["tt"] for x in t["soat"]["loi"]], ["da_sua", "nen_xem"])  # vẫn xem được ở cổng xuất
+        self.assertEqual((t["trang_thai"], t["giai_doan"], len(self.nhan())), ("cho_duyet", "G4", 2))
+        self.assertEqual([x["tt"] for x in t["soat"]["loi"]], ["da_sua", "nen_xem"])
 
     def test_ba_chot_ma_ai_buoc_phai_hoi_thi_dung(self):
         t = self.o("G4", 3)  # AI giả luôn có câu hỏi
@@ -142,7 +142,7 @@ class Soat(test_dieuphoi.Vong):
         t = trangthai.doc(self.da)
         self.assertEqual((t["trang_thai"], t["soat"]["chua"], self.dp.dang_chay), ("cho_duyet", "bạn đã dừng", None))
 
-    def test_ba_chot_bam_dung_thi_khong_tu_xuat(self):
+    def test_bam_dung_luc_soat_mau_thi_cho_duyet(self):
         self.gia("khong_hoi")
         self._soat_lau()
         trangthai.ghi(self.da, {**trangthai.doc(self.da), "giai_doan": "G4", "nhac": "da_chon", "muc_duyet": 3, "trang_thai": "moi"})
@@ -151,9 +151,7 @@ class Soat(test_dieuphoi.Vong):
         self.dp.tam_dung(self.da)
         self.dp.cho()
         t = trangthai.doc(self.da)
-        self.assertEqual((t["trang_thai"], t["giai_doan"]), ("tam_dung", "G5"))
-        self.cb.side_effect = self.cu
-        self.assertEqual(self.chay()["trang_thai"], "cho_duyet")
+        self.assertEqual((t["trang_thai"], t["giai_doan"]), ("cho_duyet", "G4"))
 
     def test_tat_app_luc_soat_roi_mo_lai(self):
         self._soat_lau()

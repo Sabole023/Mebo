@@ -1046,7 +1046,8 @@ def _preview(o, final, tr, fps, w, h, sec, enc, tmp, r709, kho, vua, fit, ve):
                 k += 1
         if au: fc.append("".join(au) + f"amix={len(au)}:normalize=0{'' if final else ',alimiter=limit=0.84:level=0'},apad[a]")
         mp = ["-map", f"[{last}]" if last != "0:v" else last] + (["-map", "[a]", *(["-c:a", "pcm_f32le"] if final else ["-c:a", "aac", "-b:a", "384k"])] if au else [])
-        nen(final or [enc], float(cur / fps), [*ins, *(["-filter_complex", ";".join(fc)] if fc else []), *mp], ["-movflags", "+faststart", "-t", sec(cur), Path(o.out).resolve()], t)
+        d0, d1 = getattr(o, "doan", None) or (0, cur)  # chi xuat mot khuc: van ghep du roi moi cat, de nhac va chuyen canh dung y ban xem
+        nen(final or [enc], float((d1 - d0) / fps), [*ins, *(["-filter_complex", ";".join(fc)] if fc else []), *mp], ["-movflags", "+faststart", *(["-ss", sec(d0)] if d0 else []), "-t", sec(d1 - d0), Path(o.out).resolve()], t)
         if kho: don_kho(kho, set(jobs))
     print("OK", o.out, f"| doan: lam {len(lam)}, dung lai {len(jobs) - len(lam)}")
 
@@ -1107,25 +1108,54 @@ def layers(o):  # moi track mot file, cung bat dau o giay 0 va dai bang V1, de t
 
 def loud(e): return tuple(float(re.findall(k + r":\s+(-?[\d.]+|-?inf) " + u, e)[-1]) for k, u in (("I", "LUFS"), ("Peak", "dBFS")))
 
+def plan_rieng(o, tam):  # ban sao plan bo phu de hoac bo nhac; duong dan tinh tu folder cua plan nen ban sao nam canh no
+    with open(o.src, encoding="utf-8-sig", newline="") as f: r = csv.DictReader(f); cot, dong = list(r.fieldnames or []), list(r)
+    goc = Path(o.src).resolve().parent
+    def nhac(d): q = [x.lower() for x in Path(os.path.normpath(goc / (d.get("file") or "").strip())).parts[:-1]]; return any(a == "sound" and b == "music" for a, b in zip(q, q[1:]))
+    pd = lambda d: (d.get("chu") or "").startswith("@") or "pd:1" in (d.get("kieu") or "").split()
+    with open(tam, "w", encoding="utf-8", newline="") as f: w = csv.DictWriter(f, cot, extrasaction="ignore", restval=""); w.writeheader(); w.writerows(d for d in dong if not (o.bo_phu_de and pd(d) or o.bo_nhac and nhac(d)))
+
+def tron_tieng(o, fps, out):  # chi tieng: tron moi lop tieng, khong dung hinh
+    tr = levels(load(o.src, fps, bao_bo=False), fps); cuoi = tr["V1"][-1]; d0, d1 = o.doan or (0, cuoi["at"] + cuoi["n"]); sec = lambda x: f"{float(x / fps):.6f}"
+    ds = [c for t, L in tr.items() if t[0] == "A" for c in L]
+    if not ds: sys.exit("LOI: phim nay khong co tieng")
+    ff_theo("nen", float((d1 - d0) / fps), *[x for c in ds for x in ("-ss", sec(c["a"]), "-t", sec(c["n"]), "-i", c["p"].resolve())], "-filter_complex", ";".join([f"[{k}:a]{loc_tieng(c, fps)}[a{k}]" for k, c in enumerate(ds)] + ["".join(f"[a{k}]" for k in range(len(ds))) + f"amix={len(ds)}:normalize=0,apad[a]"]),
+            "-map", "[a]", "-c:a", "pcm_f32le", "-ar", 48000, *(["-ss", sec(d0)] if d0 else []), "-t", sec(d1 - d0), out)
+
 def export(o):  # plan.csv hoac master .mov tu Resolve -> ban cuoi dung loudness; hinh chi nen mot lan
-    M, out = float(o.mbps), Path(o.out)
+    la_plan = o.src.lower().endswith(".csv")
+    if la_plan and (o.bo_phu_de or o.bo_nhac):
+        tam = Path(o.src).with_name(f".xuat-{os.getpid()}.csv")
+        try: plan_rieng(o, tam); return _export(SimpleNamespace(**{**vars(o), "src": str(tam)}))
+        finally: tam.unlink(missing_ok=True)
+    _export(o)
+
+def _export(o):
+    M, out = float(o.mbps), Path(o.out); fps = rate(o.fps); wav, pro = out.suffix.lower() == ".wav", o.prores
+    o.doan = (round(o.tu * fps), round(o.den * fps)) if o.den else None
+    if o.doan and o.doan[1] <= o.doan[0]: sys.exit("LOI: khuc xuat phai co giay cuoi sau giay dau")
     vc = ["-c:v", "libx265", "-preset", "medium", "-crf", 18, "-tag:v", "hvc1"] if o.h265 else ["-c:v", "libx264", "-preset", "slow", "-b:v", f"{M}M", "-maxrate", f"{M * 1.5}M", "-bufsize", f"{M * 2}M"]
     chung = ["-pix_fmt", "yuv420p", "-video_track_timescale", 90000, "-color_primaries", "bt709", "-color_trc", "bt709", "-colorspace", "bt709"]
     cach = [[*vc, *chung]]; app = noi_app(*([o.src] if o.src.lower().endswith(".csv") else []), out.parent)
-    if not o.h265 and (loai := dung_card(o, app)): cach.insert(0, [*NEN[loai], *vc[4:], *chung, "-pix_fmt", "nv12"])
+    if pro: cach = [[*PRORES]]
+    elif not o.h265 and (loai := dung_card(o, app)): cach.insert(0, [*NEN[loai], *vc[4:], *chung, "-pix_fmt", "nv12"])
     if out.exists(): sys.exit("LOI: file da co, dat ten so tiep theo")
     with tempfile.TemporaryDirectory(dir=out.resolve().parent) as t:
         m = Path(t) / "m.mov"
-        if o.src.lower().endswith(".csv"): preview(SimpleNamespace(plan=o.src, out=m, fps=o.fps, size=o.size, crf=14), cach)
+        if wav: tron_tieng(o, fps, m)
+        elif o.src.lower().endswith(".csv"): preview(SimpleNamespace(plan=o.src, out=m, fps=o.fps, size=o.size, crf=14, doan=o.doan), cach)
         else: nen(cach, probe(o.src)["dur"], ["-i", o.src, "-map", "0:v:0", "-map", "0:a:0?", "-c:a", "pcm_f32le", "-ar", 48000], [m])
+        cuoi = ["-c:a", "pcm_s24le", "-ar", 48000] if wav or pro else ["-c:a", "aac", "-b:a", f"{o.aac}k", "-ar", 48000]; hinh = ["-vn"] if wav else ["-c:v", "copy", *(["-tag:v", "hvc1"] if o.h265 else []), "-movflags", "+faststart"]
         if not probe(m)["a"]: ff("-i", m, "-c", "copy", "-movflags", "+faststart", out); print("OK", out, "(khong co tieng)"); return
+        if o.giu_tieng:  # giu nguyen do to, chi chan dinh cho khoi vo tieng
+            ff("-i", m, *hinh, "-af", "aresample=192000,alimiter=limit=0.84:level=0,aresample=48000", *cuoi, out); may("tieng", 5, 5); print(f"OK {out}: giu nguyen do lon"); return
         chain = lambda g: f"volume={g:.2f}dB,aresample=192000,alimiter=limit=0.84:level=0,aresample=48000"; g, first = 0.0, None
         for k in range(4):  # limiter an bot mot chut nen do lai vai lan
             may("tieng", k, 5)
             I, P = loud(ff("-i", m, "-vn", "-af", (chain(g) if k else "anull") + ",ebur128=peak=true", "-f", "null", "-")[1]); first = first or (I, P)
             if I < -70 or k and abs(I - o.lufs) < .2: break
             g += o.lufs - I
-        ff("-i", m, "-c:v", "copy", *(["-tag:v", "hvc1"] if o.h265 else []), "-af", chain(g), "-c:a", "aac", "-b:a", "384k", "-ar", 48000, "-movflags", "+faststart", out); may("tieng", 5, 5)
+        ff("-i", m, *hinh, "-af", chain(g), *cuoi, out); may("tieng", 5, 5)
     print(f"OK {out}: tieng goc {first[0]} LUFS, dinh {first[1]} dB, da chinh {g:+.1f} dB")
     if first[1] + g > 5: print(f"XEM LAI: limiter phai ep {first[1] + g + 1.5:.0f} dB o dinh, nen ha tieng dot ngot trong plan")
 
@@ -1304,7 +1334,8 @@ cmd(build, ("plan", {}), ("out", {}), FPS, ("--name", r), ("--root", {}), ("--ho
 cmd(layers, ("plan", {}), ("outdir", {}), FPS, SIZE)
 cmd(preview, ("plan", {}), ("out", {}), FPS, ("--size", dict(default="960x540")), ("--crf", dict(default=20)))
 cmd(match, ("plan", {}), ("out", {}), FPS, ("--raw", dict(action="store_true")), ("--hero", dict(type=int)), ("--shots", {}))
-cmd(export, ("src", {}), ("out", {}), ("--fps", dict(default="30")), SIZE, num("--mbps", 16), num("--lufs", -14), ("--h265", dict(action="store_true")), ("--card", dict(choices=["auto", "khong"])))
+cmd(export, ("src", {}), ("out", {}), ("--fps", dict(default="30")), SIZE, num("--mbps", 16), num("--lufs", -14), ("--h265", dict(action="store_true")), ("--card", dict(choices=["auto", "khong"])), ("--prores", dict(action="store_true")), ("--aac", dict(type=int, default=384)),
+    ("--giu-tieng", dict(action="store_true")), ("--bo-phu-de", dict(action="store_true")), ("--bo-nhac", dict(action="store_true")), num("--tu", 0), num("--den", 0))
 cmd(pace, ("src", {}), ("--fps", dict(default="30")))
 cmd(qc, ("file", {}), ("--fps", {}), ("--size", {}), ("--plan", {}), num("--lufs", -14))
 cmd(xong, ("plan", {}), ("out", {}), FPS, ("--size", dict(default="960x540")), ("--timeline", {}), ("--name", {}), ("--cho", dict(default="premiere", choices=["premiere", "davinci"])))

@@ -1,5 +1,5 @@
 """Âm lượng trong timeline XML, và xuất từng track thành một file."""
-import math, subprocess, sys, tempfile, unittest
+import json, math, re, subprocess, sys, tempfile, unittest
 from fractions import Fraction
 from pathlib import Path
 from xml.etree import ElementTree as ET
@@ -30,6 +30,31 @@ class Xuat(unittest.TestCase):
         self.ra = self.chay("build", self.g / "p.csv", self.g / "t", "--fps", 30, "--name", "t", *them)
         x = ET.parse(self.g / "t.xml")
         return x, [t.findall("clipitem") for t in x.findall(".//sequence/media/audio/track")[::2]]  # mỗi track tiếng ghi thành hai kênh
+
+    def xuat(self, ten, *them):
+        ra = self.g / ten; ra.unlink(missing_ok=True); self.chay("export", self.g / "x.csv", ra, "--fps", 30, "--size", "320x180", "--card", "khong", *them)
+        d = json.loads(subprocess.run(["ffprobe", "-v", "error", "-of", "json", "-show_streams", "-show_format", str(ra)], capture_output=True, text=True).stdout)
+        return {s["codec_type"]: s for s in d["streams"]}, float(d["format"]["duration"]), ra
+
+    def diem(self, f, giay):  # mau trung binh nua duoi khung o mot giay
+        return list(subprocess.run(["ffmpeg", "-v", "error", "-ss", str(giay), "-i", str(f), "-frames:v", "1", "-vf", "crop=iw:ih/3:0:ih*2/3,scale=1:1", "-f", "rawvideo", "-pix_fmt", "rgb24", "-"], capture_output=True).stdout)
+
+    def to(self, f):
+        e = subprocess.run(["ffmpeg", "-i", str(f), "-af", "ebur128", "-f", "null", "-"], capture_output=True, text=True, encoding="utf-8").stderr
+        return float(re.findall(r"I:\s+(-?[\d.]+) LUFS", e)[-1])
+
+    def test_dinh_dang_khuc_va_bo_phu_de_bo_nhac(self):
+        (self.g / "Sound/Music").mkdir(parents=True, exist_ok=True); ff("-f", "lavfi", "-i", "aevalsrc='0.2*sin(2*PI*1000*t)|0.2*sin(2*PI*1000*t)':s=48000:d=9", self.g / "Sound/Music/bai.wav")
+        ff("-f", "lavfi", "-i", "color=black:s=320x180:r=30:d=6", "-f", "lavfi", "-i", "aevalsrc='0.05*sin(2*PI*300*t)|0.05*sin(2*PI*300*t)':s=48000:d=6", "-c:v", "libx264", "-pix_fmt", "yuv420p", self.g / "den.mp4")
+        (self.g / "x.csv").write_text("track,file,in,out,start,gain,chu,kieu\nV1+A1,den.mp4,0,6,,,,\nV2,,0,6,0,,MMMMMMMM,co:20 vt:dg ley:2 pd:1\nA2,Sound/Music/bai.wav,0,6,0,-6,,\n", encoding="utf-8")
+        s, dai, f = self.xuat("a.mp4", "--aac", 192)
+        self.assertEqual((s["video"]["codec_name"], s["video"]["pix_fmt"], s["audio"]["codec_name"], round(dai)), ("h264", "yuv420p", "aac", 6)); self.assertAlmostEqual(self.to(f), -14, delta=1)
+        self.assertGreater(self.diem(f, 3)[0], 40)
+        s, dai, f = self.xuat("b.mov", "--prores", "--bo-phu-de", "--tu", 1, "--den", 3.5)
+        self.assertEqual((s["video"]["codec_name"], s["audio"]["codec_name"], round(dai, 1)), ("prores", "pcm_s24le", 2.5)); self.assertLess(self.diem(f, 1)[0], 8)
+        co = self.to(self.xuat("c.wav", "--giu-tieng")[2]); s, dai, f = self.xuat("d.wav", "--giu-tieng", "--bo-nhac")
+        self.assertEqual((list(s), s["audio"]["codec_name"], round(dai)), (["audio"], "pcm_s24le", 6)); self.assertLess(self.to(f), co - 3)
+        self.assertEqual([x.name for x in self.g.glob(".xuat-*")], [])
 
     def moc(self, c):
         p = c.find("filter/effect/parameter")

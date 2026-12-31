@@ -441,12 +441,39 @@ class Vong(unittest.TestCase):
 
     def test_claude_khong_tu_danh_dau_xong(self):
         (self.da / "Export/Final/a.mp4").write_bytes(b"x")
-        trangthai.ghi(self.da, {**trangthai.doc(self.da), "giai_doan": "G5"})
+        trangthai.ghi(self.da, {**trangthai.doc(self.da), "giai_doan": "G4", "nhac": "da_chon"})
         self.gia("xong")
         self.assertEqual(self.chay()["trang_thai"], "cho_duyet")
-        self.dp.tra_loi(self.da, {"q1": "A"})
+
+    def test_duyet_mau_la_het_viec_cua_ai(self):
+        self.gia("khong_hoi")
+        trangthai.ghi(self.da, {**trangthai.doc(self.da), "giai_doan": "G4", "nhac": "da_chon"})
+        self.chay()
+        n = len(self.nhan())
+        self.assertIsNone(self.dp.uoc(self.da, trangthai.doc(self.da)))
+        self.dp.tra_loi(self.da, {})
+        t = trangthai.doc(self.da)
+        self.assertEqual((t["giai_doan"], t["trang_thai"], len(self.nhan())), ("G5", "xong", n))
+
+    def test_mau_con_cau_hoi(self):
+        hoi = [{"id": "q1", "hoi": "Màu thế nào?", "lua_chon": ["Giữ", "Ấm hơn"], "de_xuat": 0}]
+        goc = {**trangthai.doc(self.da), "giai_doan": "G4", "nhac": "da_chon", "trang_thai": "cho_duyet", "ket_qua": {"cau_hoi": hoi}}
+        trangthai.ghi(self.da, goc)
+        self.dp.tra_loi(self.da, {"q1": "Giữ"})
+        self.assertEqual((trangthai.doc(self.da)["giai_doan"], (self.da / "nhan.jsonl").exists()), ("G5", False))
+        trangthai.ghi(self.da, goc)
+        self.dp.tra_loi(self.da, {"q1": "Ấm hơn"})  # chọn khác thì AI làm lại màu rồi mới chờ duyệt tiếp
         self.dp.cho()
-        self.assertEqual(trangthai.doc(self.da)["trang_thai"], "xong")
+        self.assertEqual((trangthai.doc(self.da)["giai_doan"], len(self.nhan())), ("G4", 1))
+        self.assertIn("Ấm hơn", self.nhan()[0]["nhan"])
+
+    def test_du_an_cu_dang_do_o_buoc_xuat(self):
+        (self.da / "Export/Final/a.mp4").write_bytes(b"x")
+        for tt in ("tam_dung", "loi", "moi"):
+            trangthai.ghi(self.da, {**trangthai.doc(self.da), "giai_doan": "G5", "trang_thai": tt, "viec": {"nhan": "xuất đi", "ghi_chu": []}})
+            self.dp.chay(self.da)
+            t = trangthai.doc(self.da)
+            self.assertEqual((t["trang_thai"], t["viec"], (self.da / "nhan.jsonl").exists(), (self.da / "Export/Final/a.mp4").exists()), ("xong", None, False, True))
 
     def test_tra_loi_khi_claude_bao_loi(self):
         self.gia("bao_loi")
@@ -561,7 +588,7 @@ class Nhac(Vong):
         self.assertIn("KHÔNG tìm bài", self.nhan()[-1]["nhan"])
 
     def test_du_an_ban_truoc_di_tiep_nhu_cu(self):
-        for g, sau in (("G3", "G4"), ("G4", "G5")):
+        for g, sau in (("G3", "G4"),):
             self.dat(giai_doan=g)
             t = trangthai.doc(self.da)
             del t["nhac"]
