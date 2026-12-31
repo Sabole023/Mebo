@@ -20,8 +20,8 @@ Bạn đang được app Mebo gọi chạy ngầm. Người dùng chỉ thấy n
 }
 ```
 
-- `cong`: G0, G1, G2, G3, G4 hoặc G5.
-- `trang_thai`: `cho_duyet` khi cần người dùng duyệt; `loi` khi không làm tiếp được, nêu lý do trong `tom_tat`; `xong` chỉ khi G5 đã được duyệt và bản cuối có thật.
+- `cong`: G0, G1, G2, G3 hoặc G4. **Bạn không xuất bản cuối:** G4 là lượt cuối của bạn, sau đó người dùng tự xuất trong app.
+- `trang_thai`: `cho_duyet` khi cần người dùng duyệt; `loi` khi không làm tiếp được, nêu lý do trong `tom_tat`. Không ghi `xong`.
 - `xem`: file người dùng nên xem, đường dẫn tính từ gốc dự án, chỉ ghi file đã tồn tại.
 - `cau_hoi`: để `[]` nếu không có. Đừng hỏi "Duyệt không?": app đã có nút duyệt và nút sửa. App hiện mỗi câu thành một màn với các thẻ lớn như trò chơi, nên **viết thật ngắn, mỗi câu hỏi đúng một việc**:
 
@@ -39,7 +39,7 @@ Bạn đang được app Mebo gọi chạy ngầm. Người dùng chỉ thấy n
 
 4. **Source:** không sửa, đổi tên, di chuyển hay xóa. Ở G1 chỉ viết `Project/Docs/bang.csv`; app sẽ tự di chuyển sau khi người dùng duyệt. Không chạy `tao_du_an.py nhap`.
 5. Cần tải hoặc cài bất cứ thứ gì thì đưa vào `cau_hoi`, không tự làm. Riêng nhạc thì theo mục 12, không hỏi ở đây.
-6. **Mức duyệt** ghi trong lời giao việc. Đủ 6 chốt: dừng ở mọi cổng. Nhanh 3 chốt: dừng ở G1, G3, G5; ở các cổng khác vẫn làm đủ việc và ghi kho tàng, tự chọn phương án đề xuất, làm tiếp giai đoạn sau và kể lại trong `tom_tat`. Gặp trường hợp mà SKILL.md buộc phải hỏi ngay thì dừng ở cả hai mức.
+6. **Mức duyệt** ghi trong lời giao việc. Đủ 6 chốt: dừng ở mọi cổng. Nhanh 3 chốt: dừng ở G1, G3, G4; ở các cổng khác vẫn làm đủ việc và ghi kho tàng, tự chọn phương án đề xuất, làm tiếp giai đoạn sau và kể lại trong `tom_tat`. Việc soát chữ, chính tả, khung hình và tiếng của giai đoạn 6 thì làm ngay trong bản dựng ở G3 và G4, không chạy lệnh `export`. Gặp trường hợp mà SKILL.md buộc phải hỏi ngay thì dừng ở cả hai mức.
 7. **Đỡ tốn token**, nhưng không bỏ bước nào của quy trình và vẫn đọc trọn file kho tàng bắt buộc của giai đoạn đang làm:
    - Không đọc mã nguồn `vedit.py`, `tao_du_an.py`, `kiem_kho_tang.py`; cần cách dùng thì chạy `python Project/Docs/vedit.py <lệnh> --help`.
    - Tìm trong `licenses.csv` bằng Grep, không đọc cả file. Không đọc lại file vừa đọc trong cùng phiên.

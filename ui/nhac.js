@@ -30,7 +30,7 @@ function veDuong(c, nhac) {
 function veNhac() {
   const nghe = D.nhac.buoc === "nghe";
   neuDoi("man", ["nhac", D.nhac.buoc], () => { const m = khoa.man; khoa = { man: m }; ngheThu = null;
-    thay($("#chinh"), nghe ? h("div", { class: "hai nghe" }, h("div", { id: "nghe-video" }), h("div", { id: "nghe-the" })) : h("div", { class: "chon-nhac" }, h("div", { id: "nhac-tren" }), h("div", { id: "nhac-duoi", class: "chan" }))); });
+    khungDung(nghe ? h("div", { class: "hai nghe" }, h("div", { id: "nghe-video" }), h("div", { id: "nghe-the" })) : h("div", { class: "chon-nhac" }, h("div", { id: "nhac-tren" }), h("div", { id: "nhac-duoi", class: "chan" }))); });
   neuDoi("nhac", [D.nhac, D.dang_hoi, D.ket_qua?.tom_tat], nghe ? veNghe : veChonNhac);
 }
 async function hoiCau(tieu_de, goiY, nutChu) { // hộp có một ô nhập; trả null nếu hủy
@@ -106,7 +106,7 @@ function veNghe() {
   if (!cu && ds.length) v.src = media(ten, ds[0].video);
   danhDau();
 }
-function dungTrinhPhat() {
+function dungTrinhPhat(noi = "#nghe-video") {
   const v = h("video", { preload: "auto" }), day = h("b"), gio = h("span", { class: "gio" }), phat = h("button", { type: "button", onclick: () => v.onclick() });
   const tua = h("div", { class: "tua", role: "slider", tabindex: "0", "aria-label": "Tua video", "aria-valuemin": "0" }, h("i", {}, day)), khung = h("div", { class: "khung" }, v, h("div", { class: "dk" }, tua, h("div", { class: "dk-hang so" }, phat, gio))), san = h("div", { class: "san" }, khung);
   const nhip = () => { const n = v.duration || 0, p = n ? v.currentTime / n : 0; day.style.width = p * 100 + "%"; gio.textContent = `${phut(v.currentTime)} / ${phut(n)}`; tua.setAttribute("aria-valuenow", String(Math.round(v.currentTime))); v.veKim(); if (!v.paused && v.isConnected) requestAnimationFrame(nhip); };
@@ -119,15 +119,28 @@ function dungTrinhPhat() {
   tua.onpointerdown = e => { tua.setPointerCapture(e.pointerId); toi(e); tua.onpointermove = toi; }; tua.onpointerup = tua.onpointercancel = () => (tua.onpointermove = null);
   const xep = () => { const W = san.clientWidth, H = san.clientHeight, r = v.videoWidth ? v.videoWidth / v.videoHeight : 9 / 16, w = Math.min(W, H * r); if (w > 0) { khung.style.width = Math.floor(w) + "px"; khung.style.height = Math.floor(w / r) + "px"; } };
   v.onloadedmetadata = () => { v.volume = am.muc; v.muted = am.tat; tua.setAttribute("aria-valuemax", String(Math.round(v.duration))); xep(); nhip(); };
-  new ResizeObserver(xep).observe(san); veNut(); thay($("#nghe-video"), san);
+  new ResizeObserver(xep).observe(san); veNut(); thay($(noi), san);
 }
 document.addEventListener("keydown", e => {
   if (!"123".includes(e.key) || !e.key || e.ctrlKey || e.altKey || e.metaKey || $("dialog[open]")) return;
   const t = document.querySelectorAll(".the")[+e.key - 1]; if (t && t.dataset.id !== ngheThu) { t.click(); e.preventDefault(); }
 });
 
+// ---------- Tab Nhạc khi phim đã dựng ----------
+function veTabNhac() {
+  neuDoi("man", ["tab-nhac", D.ten], () => { const m = khoa.man; khoa = { man: m }; khungDung(h("div", { class: "chon-nhac" }, h("div", { id: "nhac-tren" }), h("div", { id: "nhac-duoi", class: "chan" }))); });
+  neuDoi("nhac", [D.nhac, daiNay(), D.trang_thai, D.dang_hoi], () => {
+    const lop = daiNay()?.lop || {}, ma = tenTrack(lop).filter(t => t.ten === "Nhạc").map(t => t.ma), ds = ma.flatMap(m => lop[m]).sort((a, b) => a.dau - b.dau);
+    thay($("#nhac-tren"), h("div", { class: "khoi" }, h("div", { class: "nhac-dau" }, h("h1", {}, "Nhạc trong phim"), hoi("Tự đổi thì chỗ cắt hình giữ nguyên và không tốn hạn mức. AI phối lại thì chỗ cắt hình đổi theo bài mới.", "Hai cách đổi nhạc")),
+      ds.length ? h("ul", { class: "nhac-dung" }, ds.map(c => h("li", {}, hinh(VE.nhac), h("b", {}, c.ten), h("span", { class: "mo so" }, `${phut(c.dau)} đến ${phut(c.dau + c.dai)}`)))) : h("p", { class: "mo" }, "Phim chưa có nhạc."),
+      h("div", { class: "tha", id: "tha" }, h("span", {}, D.nhac.file.length ? "Thả thêm nhạc vào đây" : "Thả file nhạc của bạn vào đây"), nut("Chọn file", async () => themNhac(await goi("chon_file")))),
+      D.nhac.file.length > 0 && h("div", { class: "nhac-file" }, D.nhac.file.map(f => h("div", { class: "bai", "data-f": f.file }, h("div", { class: "bai-dau" }, nutBai(f), h("b", {}, f.ten), h("small", { class: "so mo" }, phut(f.dai))))))));
+    thay($("#nhac-duoi"), h("div", { class: "khoi" }, Object.assign(nut("Tự đổi trong Timeline", () => { ngungBai(); xem.khoDau = "m"; veDungPhim_("tl"); }, "chinh"), { disabled: !daiNay() }), coTheLamLai() && Object.assign(nut("Nhờ AI phối lại", lamLaiNhac), { disabled: D.dang_hoi }), h("span", { class: "day" }), nut(CH.ai, moChat)));
+  });
+}
+
 // ---------- Làm lại nhạc ----------
 const coTheLamLai = () => ["cho_duyet", "xong"].includes(D.trang_thai) && "G3G4G5".includes(D.giai_doan) && D.video.length > 0 && !["goi_y", "nghe"].includes(D.nhac.buoc);
-const nutLamLai = () => coTheLamLai() && Object.assign(nutLon(VE.nhac, "Làm lại nhạc", async () => {
-  if (await hop("Làm lại nhạc cho phim này?", h("p", {}, "Mebo gợi ý nhạc, bạn nghe 3 phương án rồi chọn. Kết quả là một bản dựng mới, bản hiện tại giữ nguyên."), ["Hủy", null], ["Làm lại nhạc", true, "chinh"])) { if (await goi("lam_lai_nhac", { ten: D.ten }) !== undefined) xem.buoc = null; }
-}), { disabled: D.dang_hoi });
+async function lamLaiNhac() {
+  if (await hop("Làm lại nhạc cho phim này?", h("p", {}, "Mebo gợi ý nhạc, bạn nghe 3 phương án rồi chọn. Kết quả là một bản dựng mới, bản hiện tại giữ nguyên."), ["Hủy", null], ["Làm lại nhạc", true, "chinh"])) { ngungBai(); if (await goi("lam_lai_nhac", { ten: D.ten }) !== undefined) xem.buoc = xem.tab = null; }
+}

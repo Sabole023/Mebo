@@ -143,6 +143,15 @@ class KhoTang(unittest.TestCase):
         self.assertTrue(any(f == 9 for f, _ in self.ten(["G2"], {"the_loai": "Hài"}, chu)))
         self.assertIn("[gài 1]", self.ghep(["G3"], b))
 
+    def test_recap(self):
+        """Người dùng chọn Recap, hoặc kịch bản cho thấy là phim nhìn lại, thì có trọn file 11; phim khác thì không."""
+        tron = {m.ten for m in K.doc(SKILL) if m.file == 11}
+        self.assertEqual(len(tron), 9)
+        for b, chu in (({"the_loai": "Recap", "nhac": "de_xuat"}, ""), ({"the_loai": "Vlog, Recap", "nhac": "de_xuat"}, "Chuyến đi du lịch"), ({"the_loai": "de_xuat", "nhac": "de_xuat"}, "Recap một năm của công ty")):
+            self.assertEqual({t for f, t in self.ten(["G3"], b, chu) if f == 11}, tron)
+        self.assertTrue(any(f == 11 and t.startswith("4.") for f, t in self.ten(["G2"], {"the_loai": "Recap"}, "")))
+        self.assertFalse(any(f == 11 for f, _ in self.ten(["G3"], {"the_loai": "Vlog"}, "Chuyến đi Hà Giang")))
+
     def test_doc_duoc_file_hai_chu_so(self):
         self.assertTrue(any(m.file == 10 for m in K.doc(SKILL)))
         self.assertTrue(any(f == 10 for f, _ in self.ten(["G3"], {"the_loai": "Vlog"})))
@@ -151,7 +160,7 @@ class KhoTang(unittest.TestCase):
         import shutil
         k = self.da / "skill"
         shutil.copytree(SKILL, k, ignore=shutil.ignore_patterns("scripts", "__pycache__"))
-        for f in (*k.glob("kho-tang/9-*.md"), *k.glob("kho-tang/10-*.md")):
+        for f in (*k.glob("kho-tang/9-*.md"), *k.glob("kho-tang/1[01]-*.md")):
             f.unlink()
         self.assertEqual(K.thieu(k), [])
         (k / "kho-tang/8-moi-noi-va-chon-nhac.md").unlink()

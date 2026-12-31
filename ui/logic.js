@@ -9,7 +9,7 @@ function chonHet(cauHoi, chon) {
 }
 // Mỗi màn đúng một nút đỏ, là việc cần làm tiếp theo.
 function nutChinh({ trang_thai, soHoi, soGhi }) {
-  if (trang_thai === "xong") return soGhi ? { do: "gui_ghi", xam: "mo_ban_cuoi" } : { do: "mo_ban_cuoi", xam: "can_sua" };
+  if (trang_thai === "xong") return soGhi ? { do: "gui_ghi", xam: "sang_xuat" } : { do: "sang_xuat", xam: "can_sua" };
   if (soHoi) return { do: "hoi", xam: "can_sua" };
   return soGhi ? { do: "gui_ghi", xam: "duyet_khong_sua" } : { do: "duyet", xam: "can_sua" };
 }
@@ -59,10 +59,10 @@ function nenHoiHan(han, boMay, ham, ts, D) {
   han = conHieuLuc(han); const u = uocCho(ham, ts, D), x = u?.so?.cao && han[u.so.khung];
   if (x) { const con = Math.max(0, Math.round(100 - x.utilization * 100)); return con < u.so.cao ? con : null; }
   if (boMay !== "antigravity" || !D?.giai_doan) return null;
-  const G = +D.giai_doan[1], tu = ham === "tra_loi" && ts.duyet ? G + 1 : G;
-  if (!["chay", "tra_loi", "dung_nhac", "chon_phuong_an", "khong_nhac", "gui_ghi_chu", "lam_lai_nhac"].includes(ham) || tu > 5) return null;
-  const den = D.muc_duyet === 6 ? tu : [1, 3, 5].find(g => g >= tu);
-  if (!(tu <= 4 && den >= 3) && !["gui_ghi_chu", "lam_lai_nhac"].includes(ham)) return null;
+  const G = +D.giai_doan[1], tu = ham === "tra_loi" && ts.duyet ? G + 1 : Math.min(G, 4); // sau màu là hết việc của AI
+  if (!["chay", "tra_loi", "dung_nhac", "chon_phuong_an", "khong_nhac", "gui_ghi_chu", "lam_lai_nhac"].includes(ham) || tu > 4) return null;
+  const den = D.muc_duyet === 6 ? tu : [1, 3, 4].find(g => g >= tu);
+  if (den < 3 && !["gui_ghi_chu", "lam_lai_nhac"].includes(ham)) return null;
   const con = Math.min(...Object.values(han || {}).map(x => 100 - x.utilization * 100));
   return con < 15 ? Math.max(0, Math.round(con)) : null;
 }

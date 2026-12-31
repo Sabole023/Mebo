@@ -17,7 +17,7 @@ from pathlib import Path
 
 from . import canh, phude, xuat
 from .tep import doc_json, ghi_json
-from .trangthai import APP
+from .trangthai import APP, ban_cuoi
 
 KHUNG = (720, 1080, 1440, 2160)  # cạnh ngắn
 FPS = ("goc", "24", "25", "30", "50", "60")
@@ -291,7 +291,7 @@ class HangCho:
             except OSError:
                 raise LoiXuatPhim(f"Không ghi được vào {noi}") from None
             ra = tam / x["ten"]
-            lenh = ["export", x["_plan"], ra, "--fps", fps, "--size", f"{w}x{h}", "--mbps", mbps(ts, (w, h), float(Fraction(fps))), "--card", ts["nen"], "--aac", ts["aac"],
+            lenh = ["export", x["_plan"], ra, "--fps", phim["fps"], "--fps-ra", fps, "--size", f"{w}x{h}", "--mbps", mbps(ts, (w, h), float(Fraction(fps))), "--card", ts["nen"], "--aac", ts["aac"],
                     *(["--giu-tieng"] if ts["lufs"] is None else ["--lufs", ts["lufs"]]), *(["--h265"] if ts["dang"] == "h265" else ["--prores"] if ts["dang"] == "prores" else []),
                     *(["--bo-phu-de"] if ts["phu_de"] in ("srt", "khong") else []), *(["--bo-nhac"] if x["_khong_nhac"] else []), *(["--tu", ts["tu"], "--den", ts["den"] or phim["dai"]] if ts["tu"] or ts["den"] else [])]
             may = x["_du_an"] / APP / "may/export.json"
@@ -329,7 +329,7 @@ class HangCho:
             raise LoiXuatPhim("File xuất ra bị thiếu. Hãy thử lại")
         if ts["dang"] == "wav":
             return []
-        chu = self._chay(["qc", ra, "--fps", fps, "--size", co, *(["--lufs", ts["lufs"]] if ts["lufs"] else []), *([] if ts["tu"] or ts["den"] else ["--plan", x["_plan"]])], lambda: x["id"] in self._huy, lambda: None)
+        chu = self._chay(["qc", ra, "--fps", fps, "--size", co, *(["--lufs", ts["lufs"]] if ts["lufs"] else []), *([] if ts["tu"] or ts["den"] or Fraction(fps) != Fraction(phim["fps"]) else ["--plan", x["_plan"]])], lambda: x["id"] in self._huy, lambda: None)
         bo = {"Độ lớn tiếng lệch mức đã chọn"} if ts["lufs"] is None else set()
         return [y for y in doc_qc(chu or "", ts["tu"]) if y["chu"] not in bo and not (y["chu"] == "Không có tiếng" and not phim["tieng"])]
 
@@ -393,8 +393,14 @@ def mac_dinh(du_an: Path, video: str, ten: str, rieng: list[dict]) -> dict:
     if noi and not Path(noi).is_dir():
         noi = ""
     return {"phim": phim, "ts": ts, "folder": noi, "goc": str(Path(du_an) / "Export/Final"), "ten": ten,
-            "mau": [{"id": k, "ten": t, "ts": {**GOC, **d}} for k, (t, d) in MAU.items()] + [{"id": f"rieng{i}", "ten": m["ten"], "ts": m["ts"], "rieng": True} for i, m in enumerate(rieng)],
-            "da_xuat": [{**x, "con": Path(x["file"]).is_file()} for x in doc_json(Path(du_an) / F_XONG, [])]}
+            "mau": [{"id": k, "ten": t, "ts": {**GOC, **d}} for k, (t, d) in MAU.items()] + [{"id": f"rieng{i}", "ten": m["ten"], "ts": m["ts"], "rieng": True} for i, m in enumerate(rieng)]}
+
+
+def da_xuat(du_an: Path) -> list[dict]:
+    """Các bản Mebo đã xuất, rồi tới bản cuối do AI xuất ở bản Mebo trước."""
+    ds = doc_json(Path(du_an) / F_XONG, [])
+    co = {Path(x["file"]) for x in ds}
+    return [{**x, "con": Path(x["file"]).is_file()} for x in ds] + [{"file": str(p), "qc": None, "con": True, "video": ""} for p in reversed(ban_cuoi(du_an)) if p not in co]
 
 
 def tinh(ts: dict, phim: dict, folder: str) -> dict:

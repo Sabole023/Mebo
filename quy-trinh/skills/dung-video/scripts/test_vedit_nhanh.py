@@ -114,7 +114,7 @@ class Nhanh(unittest.TestCase):
         for i, (co, thu) in enumerate(((None, None), ("nvidia", {"nvidia": ["-c:v", "bo_nen_khong_co"]}))):
             out = self.g / f"e{i}.mp4"
             with mock.patch.object(vedit, "co_card", lambda: co), mock.patch.object(vedit, "NEN", thu or vedit.NEN), mock.patch("builtins.print"):
-                vedit.export(N(src=str(self.plan), out=str(out), fps="30", size="320x180", mbps=2, lufs=-14, h265=False, card=None))
+                vedit.export(N(src=str(self.plan), out=str(out), fps="30", size="320x180", mbps=2, lufs=-14, h265=False, card=None, prores=False, aac=384, giu_tieng=False, bo_phu_de=False, bo_nhac=False, tu=0, den=0, fps_ra=""))
             self.assertEqual(self.so_khung(out), 180)
 
     def test_chon_ky_nhat_thi_khong_dung_card(self):

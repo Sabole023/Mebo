@@ -19,7 +19,7 @@ HAM = {"cau_hinh", "danh_sach", "do_xoa", "xoa_du_an", "lay_lai_du_an", "xoa_han
        "chon_file", "chon_folder", "kiem_tra_may", "dang_xuat_ai", "tim_ai", "chi_cho_ai", "ban_moi", "cap_nhat", "tin_ban", "da_xem_ban", "mo_lai", "mo_link", "luu", "cac_moc", "ve_moc", "do_chep", "chep", "huy_chep", "do_xuat", "xuat", "mo_xuat", "luu_cai_dat", "dat_ai", "dang_nhap_ai", "kiem_ai", "dat_bo_cuc", "dat_xem_kho", "chon", "xem_clip", "anh_lon", "song_kho", "tien_do", "mau_canh", "song", "cho_doi", "toan_man_hinh", "dong_app"}
 HAM |= {"nhap", "luu_nhap", "tao_nhap", "sua_ho_so", "xem_kich_ban", "doc_nhanh", "huy_doc_nhanh", "xac_nhan", "cac_font", "huy_tin", "sua_tin", "xep_canh", "luu_phu_de",
         "mo_dung", "luu_dung", "bo_dung", "ban_nhe", "song_dung", "khung_net", "tep_kho", "them_anh", "dung_hinh", "phong_chu", "kho_chung", "hieu_ung_rieng", "hoc_hieu_ung", "dung_hoc", "nhan_hieu_ung", "bo_hieu_ung", "lay_kho", "them_kho", "bo_kho", "nghe_phu_de", "doc_srt", "ghi_srt", "xong_dung", "dat_phim", "dat_muc_xem",
-        "xuat_mo", "xuat_tinh", "xuat_them", "xuat_huy", "xuat_don", "xuat_xem", "xuat_luu_mau", "xuat_bo_mau",
+        "tep_nhac", "xuat_mo", "xuat_tinh", "xuat_them", "xuat_huy", "xuat_don", "xuat_xem", "xuat_luu_mau", "xuat_bo_mau",
         "do_may", "nhan_thiet_lap", "bo_thiet_lap", "bo_sung", "tai_bo_sung", "huy_bo_sung", "go_bo_sung"}
 GOC = Path(__file__).resolve().parent.parent
 CHU = (".md", ".csv", ".txt")
@@ -214,7 +214,7 @@ class Api:
             f = p / trangthai.APP / "trang-thai.json"
             return (f if f.exists() else p).stat().st_mtime
         self._nen()
-        return [{**d, "luc": luc(p), "rac": thungrac.doc(p) if d["trong_app"] else None, "bia": bia.co(p), "ten_goi": self.dp.brief(p).get("ten") or d["ten"], "anh": anh(p), "noi": None if p.parent == goc else str(p.parent)}
+        return [{**d, "luc": luc(p), "rac": thungrac.doc(p) if d["trong_app"] else None, "da_xuat": bool(trangthai.ban_cuoi(p)), "bia": bia.co(p), "ten_goi": self.dp.brief(p).get("ten") or d["ten"], "anh": anh(p), "noi": None if p.parent == goc else str(p.parent)}
                 for d in trangthai.danh_sach(goc, self.cd["ngoai"]) for p in [Path(d["duong"])]]
 
     def du_an(self, ten: str) -> dict:
@@ -240,7 +240,7 @@ class Api:
         return {"chon_lai_duoc": self.dp.chon_lai_duoc(da, t), **{k: t[k] for k in ("giai_doan", "trang_thai", "thong_bao", "ket_qua", "muc_duyet", "luot_bat_dau")},
                 "dang_hoi": dang_hoi, "canh": kho, "canh_kb": phanloai.canh_kb(da, kho), "doi_kho": doi_kho, "doi_ma": doi_kho and not source._nhat_ky(da), "mat_chinh": bandung.mat(da, plan) if plan else [], "bo_ma_dung": phanloai.dung_nham(da, plan) if plan else [], "dai": dai, "nhac": {"phan": canhphim.cac_phan(da), "buoc": t["nhac"], **nhac.doc(da)},
                 "ho_so": {**self.dn.trang_thai(da), "thieu": brief.thieu_ho_so(b) if t["trang_thai"] == "nhap" else [], "sua_duoc": self.dp.sua_duoc(da, t)},
-                "phim": canhphim.doc(da, kho), "lech_canh": canhphim.lech(da, plan) if plan else [], "chua_mau": bandung.chua_mau(da, plan) if plan and t["giai_doan"] in ("G4", "G5") else [], "tin_cho": self.dp.tin_cho(da), "kq_ma": dieuphoi.ma_kq(t), "dang_nhan": self.dp._dang_nhan if self.dp.dang_chay == da else None, "phu_de": phude.doc(da),
+                "phim": canhphim.doc(da, kho), "lech_canh": canhphim.lech(da, plan) if plan else [], "nhap": (n["ban"].get("nguon") if (n := bandung.doc_nhap(da)) and n.get("vi") else None), "da_xuat": xuatphim.da_xuat(da), "chua_mau": bandung.chua_mau(da, plan) if plan and t["giai_doan"] in ("G4", "G5") else [], "tin_cho": self.dp.tin_cho(da), "kq_ma": dieuphoi.ma_kq(t), "dang_nhan": self.dp._dang_nhan if self.dp.dang_chay == da else None, "phu_de": phude.doc(da),
                 "ten": ten, "brief": b, "bang": bang, "token": token_dem.bang(da), "da_di_chuyen": bool(source._nhat_ky(da)),
                 "di_chuyen_du": source.da_di_chuyen(da) if (da / "Project/Docs/bang.csv").exists() else False,
                 "video": video,
@@ -633,7 +633,7 @@ class Api:
     def xuat_xem(self, ten: str, file: str, mo: bool = False):
         """Chỉ mở file do chính Mebo xuất ra."""
         p = Path(file)
-        if file not in [x["file"] for x in doc_json(self._du_an(ten) / xuatphim.F_XONG, [])] or not p.is_file():
+        if file not in [x["file"] for x in xuatphim.da_xuat(self._du_an(ten))] or not p.is_file():
             raise LoiApi("Không còn thấy file này")
         if mo:
             os.startfile(p)
@@ -694,6 +694,16 @@ class Api:
         if tt.get("mat"):
             raise LoiApi("Không mở được file này. Có thể file bị hỏng")
         return {"tep": tep, "tt": tt}
+
+    def tep_nhac(self, ten: str, file: str, fps: list[int]) -> dict:
+        """Một bài trong Sound/Music, ghi đường dẫn như trong plan."""
+        da, p = self._du_an(ten), self._file(ten, file)
+        if p.parent != (da / nhac.NHAC).resolve():
+            raise LoiApi("Không thấy bài này trong dự án")
+        r = self._tt_anh(da, p, fps)
+        if r["tt"].get("mat"):
+            raise LoiApi("Không mở được bài này. Có thể file bị hỏng")
+        return r
 
     def _tt_anh(self, da: Path, p: Path, fps: list[int]) -> dict:
         tep = Path(os.path.relpath(p, da / canh.DOCS)).as_posix()

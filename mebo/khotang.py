@@ -63,7 +63,7 @@ NEN = {
     "phim_ai": Nen("Phim AI, hoạt hình", r"phim ai|hoạt hình|animation", DAU_HIEU["ai"][1], (3, 4, 5), "", ((3, "10. "), (6, "4. "))),
 }
 VI = {"nhac": "có nhạc", "nhieu_bai": "có từ hai bài nhạc", "chu": "có chữ, phụ đề", "doc": "khung dọc", "ngan": "phim ngắn, tới một phút", "dai": "phim từ năm phút", "nhieu_noi": "đi qua nhiều cảnh",
-      "log": "source log, HDR hoặc chưa rõ màu", "nhieu_may": "source từ nhiều máy", "nhieu_clip": "có từ 20 clip", "video_mau": "có video mẫu", "hai": "thuộc thể loại Hài do người dùng chọn"}
+      "log": "source log, HDR hoặc chưa rõ màu", "nhieu_may": "source từ nhiều máy", "nhieu_clip": "có từ 20 clip", "video_mau": "có video mẫu", "hai": "thuộc thể loại Hài do người dùng chọn", "recap": "là phim recap, nhìn lại"}
 
 # (file, đầu tên mục, giai đoạn, cần dấu hiệu nào). "" là luôn có. N là bước chọn nhạc.
 BANG = [
@@ -85,6 +85,8 @@ BANG = [
     (8, "7. ", "G3", "doc"), (8, "8. ", "G3", ""), (8, "9. ", "G3", ""),
     (9, "1. ", "G2 G3", "hai"), (9, "2. ", "G2 G3", "hai"), (9, "3. ", "G3", "hai"), (9, "4. ", "G2 G3", "hai"), (9, "5. ", "G3", "hai"), (9, "6. ", "G3", "hai"), (9, "7. ", "G3 G5", "hai"),
     (10, "1. ", "G2 G3", ""), (10, "2. ", "G2 G3", ""), (10, "3. ", "G2 G3", ""), (10, "4. ", "G3", ""),
+    (11, "1. ", "G2 G3", "recap"), (11, "2. ", "G2 G3 N", "recap"), (11, "3. ", "G3", "recap"), (11, "4. ", "G1 G2 G3", "recap"), (11, "5. ", "G3", "recap"),
+    (11, "6. ", "G3", "recap"), (11, "7. ", "G3 N", "recap+nhac"), (11, "8. ", "G3", "recap"), (11, "9. ", "G3", "recap"),
 ]
 # Mẫu dựng của file 5: điểm từ dấu hiệu trong kịch bản, cộng điểm nền của thể loại, rồi lấy ba mẫu hợp nhất
 MAU = {1: "ky_niem ky_niem xuc_dong lop", 2: "mat_mat mat_mat ky_niem", 3: "dai dai", 4: "nhieu_noi", 5: "bung bung mat_mat", 6: "nghe nghe",
@@ -135,7 +137,7 @@ def doc(skill: Path) -> list[Muc]:
 
 
 def thieu(skill: Path) -> list[str]:
-    """Kho tàng riêng của người dùng có thể khác: thiếu mục nào trong bảng chọn thì không dùng bản gọn. File 9 và 10 ra sau nên thiếu cả file thì thôi."""
+    """Kho tàng riêng của người dùng có thể khác: thiếu mục nào trong bảng chọn thì không dùng bản gọn. File 9 trở đi ra sau nên thiếu cả file thì thôi."""
     co = doc(skill)
     ra = [f"{f}: {d}" for f, d, *_ in BANG if (f <= 8 or any(m.file == f for m in co)) and not any(m.file == f and m.ten.startswith(d) for m in co)]
     return ra + [x for x in ("SKILL.md", *(f"quy-trinh/{i}-*.md" for i in range(7))) if not any(Path(skill).glob(x))]
@@ -182,6 +184,7 @@ def tin_hieu(du_an: Path, b: dict) -> dict[str, str]:
     ra = {k: vi for k, (vi, mau) in DAU_HIEU.items() if _tim(mau, chu, khong_dau)}
     nen = chon_nen("" if loai == "de_xuat" else loai, chu, khong_dau)
     ra["nen"] = " ".join(nen)
+    ra |= {"recap": VI["recap"]} if "recap" in nen or re.search(NEN["recap"].loai, loai) else {}
 
     def them(k, dung):
         if dung:

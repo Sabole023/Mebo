@@ -1,7 +1,7 @@
 "use strict";
 // Kho kiểu chữ, hiệu ứng, chuyển cảnh, bộ lọc của màn Tự chỉnh, và bảng chỉnh chúng. Ô mẫu vẽ bằng đúng công thức của phim, lên hình của phim đang làm.
 
-const TP_TAB = { v: "Media", a: "Âm thanh", c: "Chữ", s: "Sticker", f: "Hiệu ứng", n: "Chuyển cảnh", l: "Bộ lọc" }, TP_CO = [192, 120];
+const TP_TAB = { v: "Media", m: "Nhạc", a: "Âm thanh", c: "Chữ", s: "Sticker", f: "Hiệu ứng", n: "Chuyển cảnh", l: "Bộ lọc" }, TP_CO = [192, 120];
 const tpKho = k => k === "f" ? HU_FX : k === "n" ? HU_CHUYEN : k === "l" ? HU_LOC : CV_MAU, tpNhom = (k, x) => k === "l" ? "" : x[1];
 const tpTen = k => (HU_FX[k] || HU_LOC[k] || [k])[0], tpBoDau = s => s.normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/đ/gi, "d").toLowerCase();
 

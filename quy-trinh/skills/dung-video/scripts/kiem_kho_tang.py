@@ -6,15 +6,16 @@ from pathlib import Path
 
 CAN = {"G0": (1, 5), "G1": (3, 4), "G2": (1, 4, 10), "G3": (1, 3, 4, 5, 6, 8, 10), "G4": (2, 4, 7), "G5": (3, 4)}
 HAI = {"G2": (9,), "G3": (9,)}  # them khi the loai trong brief.md co Hai
+RECAP = {"G2": (11,), "G3": (11,)}  # them khi the loai la recap, tong ket
 
 def chuan(s):
     s = unicodedata.normalize("NFC", s).lower()
     return " ".join(re.sub(r"[^\w]+", " ", s).split())
 
-def la_hai(docs):
+def the_loai(docs, mau):
     try: x = unicodedata.normalize("NFC", (Path(docs) / "brief.md").read_text(encoding="utf-8-sig"))
     except OSError: return False
-    return bool(re.search(r"(?im)^[-*\s]*(?:thể loại|kiểu video)\b.*\bhài\b", x))
+    return bool(re.search(r"(?im)^[-*\s]*(?:thể loại|kiểu video)\b.*\b(?:" + mau + r")\b", x))
 
 def main():
     for st in (sys.stdout, sys.stderr): st.reconfigure(encoding="utf-8")
@@ -36,7 +37,7 @@ def main():
         if len(ten) < 4 or not any(ten in h for h in muc[k]): loi.append(f"dong {n}: file {k} khong co muc '{o[2]}'"); continue
         if len(o[3]) < 15: loi.append(f"dong {n}: ghi ro shot, moc giay hoac viec da lam, hoac ly do khong dung"); continue
         co.add(k)
-    can = [k for k in CAN[cong] + (HAI.get(cong, ()) if la_hai(so.parent) else ()) if k <= 8 or k in muc]  # kho tang rieng co the chua co file 9, 10
+    can = [k for k in CAN[cong] + (HAI.get(cong, ()) if the_loai(so.parent, "hài") else ()) + (RECAP.get(cong, ()) if the_loai(so.parent, "recap|tổng kết|highlights?") else ()) if k <= 8 or k in muc]  # kho tang rieng co the chua co file 9 tro di
     loi += [f"thieu dong cho file {k} (bat buoc o {cong})" for k in can if k not in co]
     print("\n".join("FAIL: " + x for x in loi) if loi else f"DAT: {cong} da ghi du file {', '.join(map(str, can))}")
     sys.exit(bool(loi))

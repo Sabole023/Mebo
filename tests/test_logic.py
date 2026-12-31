@@ -96,7 +96,7 @@ class Logic(unittest.TestCase):
 
     def test_nut_chinh(self):
         for ts, do, xam in (({"soHoi": 2, "soGhi": 3}, "hoi", "can_sua"), ({}, "duyet", "can_sua"), ({"soGhi": 2}, "gui_ghi", "duyet_khong_sua"),
-                            ({"trang_thai": "xong"}, "mo_ban_cuoi", "can_sua"), ({"trang_thai": "xong", "soGhi": 1}, "gui_ghi", "mo_ban_cuoi")):
+                            ({"trang_thai": "xong"}, "sang_xuat", "can_sua"), ({"trang_thai": "xong", "soGhi": 1}, "gui_ghi", "sang_xuat")):
             self.assertEqual(self.js("nutChinh", {"trang_thai": "cho_duyet", "soHoi": 0, "soGhi": 0, **ts}), {"do": do, "xam": xam}, ts)
 
     def test_chu_phut(self):

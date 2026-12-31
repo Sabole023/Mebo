@@ -1143,7 +1143,10 @@ def _export(o):
     with tempfile.TemporaryDirectory(dir=out.resolve().parent) as t:
         m = Path(t) / "m.mov"
         if wav: tron_tieng(o, fps, m)
-        elif o.src.lower().endswith(".csv"): preview(SimpleNamespace(plan=o.src, out=m, fps=o.fps, size=o.size, crf=14, doan=o.doan), cach)
+        elif o.src.lower().endswith(".csv"):
+            doi = o.fps_ra and rate(o.fps_ra) != fps; n = Path(t) / "n.mov" if doi else m
+            preview(SimpleNamespace(plan=o.src, out=n, fps=o.fps, size=o.size, crf=14, doan=o.doan), [[*PRORES]] if doi else cach)
+            if doi: nen(cach, probe(n)["dur"], ["-i", n, "-map", "0:v:0", "-map", "0:a:0?", "-vf", f"fps={rate(o.fps_ra)}", "-c:a", "pcm_f32le", "-ar", 48000], [m])  # dung theo fps cua phim roi moi doi, de moi canh giu dung cho so voi nhac
         else: nen(cach, probe(o.src)["dur"], ["-i", o.src, "-map", "0:v:0", "-map", "0:a:0?", "-c:a", "pcm_f32le", "-ar", 48000], [m])
         cuoi = ["-c:a", "pcm_s24le", "-ar", 48000] if wav or pro else ["-c:a", "aac", "-b:a", f"{o.aac}k", "-ar", 48000]; hinh = ["-vn"] if wav else ["-c:v", "copy", *(["-tag:v", "hvc1"] if o.h265 else []), "-movflags", "+faststart"]
         if not probe(m)["a"]: ff("-i", m, "-c", "copy", "-movflags", "+faststart", out); print("OK", out, "(khong co tieng)"); return
@@ -1335,7 +1338,7 @@ cmd(layers, ("plan", {}), ("outdir", {}), FPS, SIZE)
 cmd(preview, ("plan", {}), ("out", {}), FPS, ("--size", dict(default="960x540")), ("--crf", dict(default=20)))
 cmd(match, ("plan", {}), ("out", {}), FPS, ("--raw", dict(action="store_true")), ("--hero", dict(type=int)), ("--shots", {}))
 cmd(export, ("src", {}), ("out", {}), ("--fps", dict(default="30")), SIZE, num("--mbps", 16), num("--lufs", -14), ("--h265", dict(action="store_true")), ("--card", dict(choices=["auto", "khong"])), ("--prores", dict(action="store_true")), ("--aac", dict(type=int, default=384)),
-    ("--giu-tieng", dict(action="store_true")), ("--bo-phu-de", dict(action="store_true")), ("--bo-nhac", dict(action="store_true")), num("--tu", 0), num("--den", 0))
+    ("--giu-tieng", dict(action="store_true")), ("--bo-phu-de", dict(action="store_true")), ("--bo-nhac", dict(action="store_true")), num("--tu", 0), num("--den", 0), ("--fps-ra", dict(default="", help="fps cua file ra khi khac fps cua phim")))
 cmd(pace, ("src", {}), ("--fps", dict(default="30")))
 cmd(qc, ("file", {}), ("--fps", {}), ("--size", {}), ("--plan", {}), num("--lufs", -14))
 cmd(xong, ("plan", {}), ("out", {}), FPS, ("--size", dict(default="960x540")), ("--timeline", {}), ("--name", {}), ("--cho", dict(default="premiere", choices=["premiere", "davinci"])))

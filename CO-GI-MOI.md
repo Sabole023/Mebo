@@ -5,6 +5,11 @@
 - Bên phải lúc đang chạy hiện ngay việc AI đang làm
 - Có nhạc của bạn: chọn mỗi bài dùng cho phần nào của phim, một bài dùng được cho nhiều phần. Không chọn thì AI tự tìm chỗ hợp
 - Nghe thử nhạc của bạn ngay trong app
+- Dựng phim gom hết vào một chỗ, có bốn tab: Xem phim, Timeline, Nhạc, Màu. Thanh dưới còn năm bước
+- Xuất file chỉ còn thông số như phần mềm dựng chuyên nghiệp: mẫu có sẵn, định dạng, khung hình, fps, bitrate, độ lớn tiếng, phụ đề, xuất một đoạn. Mebo tự xuất và tự kiểm, không tốn hạn mức AI
+- Xuất nhiều bản xếp hàng, vừa xuất vừa làm việc khác, không ghi đè bản cũ
+- Tự đổi nhạc trong Timeline, chỗ cắt hình giữ nguyên
+- AI biết cách làm phim recap công ty, nhóm bạn: chia chỗ cho kỷ niệm, nhịp cắt, chữ và tiếng
 
 ## 0.20.0
 - Dựng phim: đánh dấu Đầu đoạn và Cuối đoạn (phím I và O) ở chỗ chưa ưng, rồi chọn Bỏ đoạn này, Đổi cảnh khác, Ngắn lại hoặc viết ý khác. Đánh dấu bao nhiêu đoạn cũng được

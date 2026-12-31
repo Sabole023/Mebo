@@ -84,7 +84,9 @@ class Hang(unittest.TestCase):
         self.assertEqual(sorted(p.name for p in (self.da / "Export/Final").iterdir()), ["Huế_v01.mp4", "Huế_v01.srt", "Huế_v01_khong-nhac.mp4"])
         self.assertIn("Hẹn gặp lại", (self.da / "Export/Final/Huế_v01.srt").read_text("utf-8-sig"))
         self.assertEqual((self.sot(), [y["nang"] for y in ds[0]["qc"] if y["nang"]]), ([], []))
-        self.assertEqual(len(x.mac_dinh(self.da, V, "a", [])["da_xuat"]), 2)
+        self.assertEqual(len(x.da_xuat(self.da)), 2)
+        (self.da / "Export/Final/Cũ.mp4").write_bytes(b"x")  # bản AI xuất trước đây vẫn nằm trong danh sách
+        self.assertEqual([Path(d["file"]).name for d in x.da_xuat(self.da)][-1], "Cũ.mp4")
         self.assertNotIn("_du_an", json.dumps(ds))
 
     def test_xuat_mot_khuc_ra_noi_khac(self):
@@ -123,6 +125,17 @@ class Hang(unittest.TestCase):
         self.assertEqual(self.cho(h)[0]["tt"], "xong")
         self.assertIn("C01.mp4", thay[0])
         self.assertNotIn("@phu-de.srt", thay[0])
+
+    def test_doi_fps_khong_lech_nhip(self):
+        """0,25 giây là 8 khung ở 30 fps mà chỉ 6 khung ở 24 fps: tính lại từng cảnh thì 20 cảnh lệch nhạc 1/3 giây."""
+        ff("-f", "lavfi", "-i", "testsrc2=s=320x180:r=30:d=5.3333", "-f", "lavfi", "-i", "sine=f=300:d=5.3333", "-c:v", "libx264", "-pix_fmt", "yuv420p", "-y", self.da / V)
+        self.plan.write_text("track,file,in,out\n" + "V1+A1,../../Video raw/C01.mp4,1,1.25\n" * 20, encoding="utf-8")
+        self.h.them(self.da, V, {"canh": 720, "fps": "24", "nen": "khong"}, "24")
+        d, = self.cho()
+        self.assertEqual((d["tt"], d["loi"]), ("xong", ""))
+        s = x.soi(Path(d["file"]))
+        self.assertEqual(float(x.Fraction(s["fps"])), 24)
+        self.assertAlmostEqual(s["dai"], 5.333, delta=.06)
 
     def test_khong_ghi_de(self):
         h = self.gia()

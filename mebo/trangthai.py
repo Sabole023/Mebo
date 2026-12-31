@@ -119,6 +119,10 @@ def danh_sach(goc: Path, ngoai=()) -> list[dict]:
 def khoi_phuc(goc: Path, ngoai=()) -> None:
     """Sau khi app bị tắt đột ngột: không dự án nào còn đang chạy thật."""
     for p in _cac_du_an(goc, ngoai):
-        if (p / APP / "trang-thai.json").exists() and (d := doc(p))["trang_thai"] == "dang_chay":
+        if not (p / APP / "trang-thai.json").exists():
+            continue
+        if (d := doc(p))["giai_doan"] == "G5" and d["trang_thai"] != "xong":  # bản cũ để AI xuất; giờ người dùng tự xuất nên AI không còn việc gì
+            ghi(p, {**d, "trang_thai": "xong", "truoc": None, "viec": None, "soat": None, "thong_bao": ""})
+        elif d["trang_thai"] == "dang_chay":
             ghi(p, {**d, "trang_thai": d["truoc"] or "tam_dung", "truoc": None,
                     "thong_bao": "App đã tắt khi đang chạy. Bấm Chạy tiếp để làm nốt."})

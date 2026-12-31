@@ -2,7 +2,7 @@
 // Tab Chỉnh màu: một cảnh lớn kéo vạch so trước và sau, bên dưới là dải mọi cảnh.
 
 const MAU = { khoa: "", canh: [], so: 0, phan: 50, ghi: null };
-const laMau = g => g === "G4" && !xem.phim && D.video.length > 0;
+const laMau = g => "G3G4".includes(g) && tabDung() === "mau" && D.video.length > 0;
 const mauVideo = () => D.trang_thai === "dang_chay" ? "" : video; // đang chạy thì xem kế hoạch AI vừa viết
 
 const chuaMau = () => D.trang_thai === "dang_chay" ? "Chưa chỉnh màu" : "Giữ màu gốc";
@@ -46,6 +46,7 @@ function veMauLon() {
     const o = h("input", { type: "text", "aria-label": "Nội dung ghi chú", placeholder: `Cảnh ${c.so} cần sửa gì? Ví dụ: da hơi xanh`, oninput: () => (MAU.ghi = o.value) }), bo = () => { MAU.ghi = null; veMauLon(); }; o.value = MAU.ghi;
     thay(ten, h("form", { class: "ghi", onsubmit: async e => { e.preventDefault(); if (await goi("them_ghi_chu", { ten: D.ten, video, giay: c.giua, loi: `Màu cảnh ${c.so}: ${o.value.trim()}` }) !== undefined) { bao("Đã lưu ghi chú"); bo(); } } }, o, h("button", { class: "chinh" }, "Lưu"), h("button", { type: "button", onclick: bo }, "Bỏ")));
     o.onkeydown = e => { if (e.key === "Escape") { e.stopPropagation(); bo(); } }; o.focus();
-  } else thay(ten, h("b", {}, `Cảnh ${c.so}`), h("span", {}, c.ten), ghiChu.length > 0 && h("small", { class: "mo", title: ghiChu.map(g => g.loi).join("\n") }, `${ghiChu.length} ghi chú`), h("button", { type: "button", onclick: ghiMau, title: "Phím M" }, "Ghi chú cảnh này"));
+  } else thay(ten, h("b", {}, `Cảnh ${c.so}`), h("span", {}, c.ten), ghiChu.length > 0 && h("small", { class: "mo", title: ghiChu.map(g => g.loi).join("\n") }, `${ghiChu.length} ghi chú`), h("button", { type: "button", onclick: ghiMau, title: "Phím M" }, "Ghi chú cảnh này"),
+    $(".man") && h("button", { type: "button", "aria-pressed": String(!!xem.mauTo), onclick: () => { xem.mauTo = !xem.mauTo; $(".man").classList.toggle("mau-to", xem.mauTo); veMauLon(); } }, xem.mauTo ? "Thu lại" : "Phóng to"));
 }
 function ghiMau() { if (MAU.canh[MAU.so]) { MAU.ghi ??= ""; veMauLon(); } }

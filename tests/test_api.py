@@ -352,6 +352,21 @@ class TestXuatPhim(Nen):
         mo.assert_called_once()
         self.assertFalse(self.api.goi("xuat_xem", {"ten": self.ten, "file": str(self.src), "mo": True})["ok"])
 
+    def test_bai_trong_du_an(self):
+        f = self.da / "Sound/Music/bài.wav"
+        f.parent.mkdir(parents=True, exist_ok=True)
+        subprocess.run(["ffmpeg", "-v", "error", "-y", "-f", "lavfi", "-i", "sine=d=2", str(f)], check=True)
+        d = self.g("tep_nhac", ten=self.ten, file="Sound/Music/bài.wav", fps=[30, 1])
+        self.assertEqual((d["tep"], round(d["tt"]["giay"])), ("../../Sound/Music/bài.wav", 2))
+        for sai in ("C1.mp4", "Sound/Music/khong.wav", "../x.wav"):
+            self.assertFalse(self.api.goi("tep_nhac", {"ten": self.ten, "file": sai, "fps": [30, 1]})["ok"], sai)
+
+    def test_ban_nhap_chua_tao_phim(self):
+        self.assertIsNone(self.g("du_an", ten=self.ten)["nhap"])
+        m = self.g("mo_dung", **self.k)
+        self.g("luu_dung", ten=self.ten, nhap={"ban": m["ban"], "lich": [{}], "vi": 1})
+        self.assertEqual(self.g("du_an", ten=self.ten)["nhap"], self.k["video"])
+
     def test_nen_ky_cua_ban_truoc(self):
         self.api.cd["ban_cuoi"] = "ky"
         self.assertEqual(self.g("xuat_mo", **self.k)["ts"]["nen"], "khong")

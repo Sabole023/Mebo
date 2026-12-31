@@ -127,6 +127,15 @@ class TrangThai(unittest.TestCase):
         self.viet(cong="G4", trang_thai="xong")
         self.assertEqual(tt.doc_cho_duyet(self.da, 0)["trang_thai"], "xong")
 
+    def test_du_an_cu_do_o_buoc_xuat(self):  # bản trước để AI xuất
+        for cu, moi in (("cho_duyet", "xong"), ("tam_dung", "xong"), ("loi", "xong"), ("dang_chay", "xong"), ("xong", "xong")):
+            tt.ghi(self.da, {**tt.doc(self.da), "giai_doan": "G5", "trang_thai": cu, "truoc": None})
+            tt.khoi_phuc(self.goc)
+            self.assertEqual(tt.doc(self.da)["trang_thai"], moi)
+        tt.ghi(self.da, {**tt.doc(self.da), "giai_doan": "G4", "trang_thai": "cho_duyet"})
+        tt.khoi_phuc(self.goc)
+        self.assertEqual(tt.doc(self.da)["trang_thai"], "cho_duyet")
+
     def test_danh_sach(self):
         for t in ("_ThuVien", "Backup", "002_Cu_010126"):
             (self.goc / t).mkdir()

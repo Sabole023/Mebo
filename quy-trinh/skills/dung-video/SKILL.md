@@ -64,6 +64,9 @@ Script chỉ kiểm việc ghi chép. Ghi một phương pháp mà không làm t
 | 8 | `8-moi-noi-va-chon-nhac.md` | Mối nối, nối tiếng, cảnh lặp, chọn đoạn nhạc, câu mở đầu |
 | 9 | `9-hai.md` | Phim hài: kiểu miếng cười, nhịp gài, nghỉ, chốt, phản ứng, tiếng, lỗi mất cười |
 | 10 | `10-goc-may-theo-y.md` | Đọc câu kịch bản ra cỡ cảnh, góc, chuyển động, thời gian giữ |
+| 11 | `11-recap.md` | Recap công ty, nhóm bạn: khung truyện, nhịp, chia chỗ cho kỷ niệm, đồ họa, chữ, nhạc, tiếng |
+
+**File 11 chỉ dùng khi phim là recap, tổng kết, nhìn lại:** đọc ở G2 và G3, ghi vào bảng như file khác.
 
 **File 9 chỉ dùng khi người dùng chọn Hài** trong dòng Thể loại của `brief.md` (ví dụ "Vlog + Hài"): đọc thêm ở G2 và G3, ghi vào bảng như file khác. Người dùng không chọn thì không đọc, không tự thêm miếng hài. Thấy phim hợp thì hỏi ở cổng kế tiếp.
 

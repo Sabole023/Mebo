@@ -7,22 +7,28 @@ const TD_MUC = { nhe: "Nhẹ", vua: "Vừa", net: "Nét" }, TD_COT = 150, TD_HIN
 const tdB = () => TD.S.ban, tdFps = () => tdB().fps[0] / tdB().fps[1], tdDuoc = () => !TD.xem;
 const tdCacTep = () => { const f = TD.X?.f ?? 0; return [...new Set(tdB().clip.filter(c => !dbRong(c)).sort((a, b) => Math.abs(a.dau - f) - Math.abs(b.dau - f)).map(dbKhoa))]; };
 
+let tdDangMo = false; // đang nạp thì lần vẽ lại màn không mở thêm lần nữa
 async function moDung(moi = false) {
-  const d = $("#tu-chinh"), ten = D.ten, vid = video; if (d.open) return;
-  const m = await goi("mo_dung", { ten, video: vid, moi: moi === true }); if (!m || D?.ten !== ten) return;
+  if (tdDangMo || TD) return; tdDangMo = true;
+  try { await moDung_(moi); } finally { tdDangMo = false; }
+  if (!TD && dangTl()) { xem.tab = "phim"; veDuAn(); }
+}
+async function moDung_(moi) {
+  const d = $("#tu-chinh"), ten = D.ten, vid = video, dau = xem.khoDau; xem.khoDau = null;
+  const m = await goi("mo_dung", { ten, video: vid, moi: moi === true }); if (!m || D?.ten !== ten || !dangTl()) return;
   if (m.nhap_cu !== undefined) {
     const v = await hop("Bạn đang chỉnh dở bản khác", h("p", {}, `Bản nháp của ${tenFile(m.nhap_cu)} chưa tạo thành phim.`), ["Hủy", null], ["Bỏ nháp, chỉnh bản này", "moi"], D.video.includes(m.nhap_cu) && ["Chỉnh tiếp bản nháp", "cu", "chinh"]);
-    if (v === "moi") return moDung(true); if (v === "cu") { chonBan(m.nhap_cu); return moDung(); } return;
+    if (v === "moi") return moDung_(true); if (v === "cu") { banXem[buocXem()] = { moi: cacBan()[0], chon: video = m.nhap_cu }; return moDung_(); } return;
   }
   $("#giua-man video")?.pause();
-  await hhNap(ten);
-  TD = { ten, video: vid, S: { ban: m.ban, lich: m.lich, vi: m.vi }, lut: m.lut, nhe: {}, song: {}, anh: {}, chon: new Set(), z: 0, hut: true, X: null, tuDong: m.muc === "tu_dong", muc: m.muc === "tu_dong" ? "vua" : m.muc, phim: m.phim, xem: D.trang_thai === "dang_chay" || D.dang_hoi, luu: null, tab: "v", tc: "hinh", rieng: new Set(), lop: null, noi: null, pdHet: true, phong: [] };
+  await hhNap(ten); if (D?.ten !== ten || !dangTl()) return;
+  TD = { ten, video: vid, S: { ban: m.ban, lich: m.lich, vi: m.vi }, lut: m.lut, nhe: {}, song: {}, anh: {}, chon: new Set(), z: 0, hut: true, X: null, tuDong: m.muc === "tu_dong", muc: m.muc === "tu_dong" ? "vua" : m.muc, phim: m.phim, xem: D.trang_thai === "dang_chay" || D.dang_hoi, luu: null, tab: dau || "v", tc: "hinh", rieng: new Set(), lop: null, noi: null, pdHet: true, phong: [] };
   const cv = h("canvas", { id: "td-hinh", "aria-label": "Màn xem" });
-  thay(d, h("div", { class: "td-dau" }, h("button", { type: "button", class: "co-hinh", onclick: dongDung }, hinh(VE.lui), h("span", {}, "Quay lại")), h("h1", {}, D.brief.ten || ten), h("span", { id: "td-luu", class: "mo" }), h("i", { class: "td-gian" }),
-      h("select", { id: "td-muc", "aria-label": "Độ nét lúc xem", title: "Độ nét lúc xem. Phim tạo ra luôn nét đủ.", onchange: e => datMucDung(e.target.value) }), nut("Tạo phim", xongDung, "chinh")),
-    h("div", { class: "td-ba" }, h("section", { id: "td-kho" }), h("section", { class: "td-man" }, h("div", { class: "td-san" }, cv, h("p", { id: "td-cho", hidden: true })), h("div", { id: "td-dk" })), h("section", { id: "td-tc" })),
+  thay($("#dung-phai"), h("span", { id: "td-luu", class: "mo" }),
+      h("select", { id: "td-muc", "aria-label": "Độ nét lúc xem", title: "Độ nét lúc xem. Phim tạo ra luôn nét đủ.", onchange: e => datMucDung(e.target.value) }), nut("Tạo phim", xongDung, "chinh"));
+  thay(d, h("div", { class: "td-ba" }, h("section", { id: "td-kho" }), h("section", { class: "td-man" }, h("div", { class: "td-san" }, cv, h("p", { id: "td-cho", hidden: true })), h("div", { id: "td-dk" })), h("section", { id: "td-tc" })),
     h("section", { id: "td-tl" }, h("div", { id: "td-cc" }), h("div", { id: "td-cuon" }, h("div", { id: "td-trong" }))));
-  d.oncancel = e => e.preventDefault(); d.showModal(); const T = TD;
+  d.oncancel = e => e.preventDefault(); d.show(); datTl(); const T = TD; // nằm trong trang: thanh trên, các tab và thanh bước vẫn bấm được
   T.X = taoXem(cv, () => ({ B: T.S.ban, lut: T.lut, rieng: T.rieng, duong: (c, loai) => { const p = T.nhe[dbKhoa(c)]?.[loai]; return p ? media(T.ten, p) : null; } }), { nhip: tdNhip, doi: () => { tdVeDk(); tdNhip(TD.X.f); }, tut: () => tdTut(), net: async (tep, giay) => media(T.ten, await goiThang("khung_net", { ten: T.ten, tep, giay })) });
   if (!T.X) { dongDung(); return bao("Máy này chưa bật được phần vẽ hình (WebGL). Cập nhật Windows và driver card hình rồi thử lại.", true); }
   if (T.tuDong) { const g = T.X.may(), ms = T.X.thu(); T.muc = m.nhan <= 4 || /swiftshader|basic render|llvmpipe/i.test(g) || ms > 12 ? "nhe" : m.nhan >= 8 && ms < 2 ? "net" : "vua"; }
@@ -32,7 +38,7 @@ async function moDung(moi = false) {
   tdNoiChuot(); tdNoiKhung($(".td-san", d)); veKhoDung(); veDung(); tdLuu(); laySoNhe(); tcLayPhong();
 }
 function dongDung() {
-  const T = TD, d = $("#tu-chinh"); if (!T) return; clearTimeout(T.hen); if (T.ban_ghi) tdGhi(); T.X?.dong(); T.mayMau?.dong(); TD = null; if (d.open) d.close(); thay(d); goiThang("ban_nhe", { ten: T.ten, tep: [], muc: "nhe" }).catch(() => {});
+  const T = TD, d = $("#tu-chinh"); if (!T) return; clearTimeout(T.hen); if (T.ban_ghi) tdGhi(); T.X?.dong(); T.mayMau?.dong(); TD = null; if (d.open) d.close(); thay(d); const p = $("#dung-phai"); if (p) thay(p); tkThoi(); T.dang?.then(() => { if (!TD && D?.ten === T.ten && xem.trang === "du_an") taiDuAn(); }); goiThang("ban_nhe", { ten: T.ten, tep: [], muc: "nhe" }).catch(() => {});
 }
 async function laySoNhe() { // bản nhẹ làm xong tới đâu thì hiện tới đó
   const T = TD; if (!T || T.hoi) return; T.hoi = true;
@@ -55,12 +61,13 @@ function lamDung(ten, va, gop = false) { // gop: kéo thanh trượt liên tục
 function tdDoi(S, am = false) { TD.gop = null; TD.S = S; const co = new Set(S.ban.clip.map(c => c.id)); TD.chon = new Set([...TD.chon].filter(i => co.has(i))); if (!co.has(TD.noi)) TD.noi = null; TD.ban_ghi = true; clearTimeout(TD.hen); TD.hen = setTimeout(tdGhi, 250); tdLuu(); am && TD.X.chay ? TD.X.lopAm() : TD.X.lai(); TD.X.lopAm(); veDung(); if (tdCacTep().some(t => !TD.nhe[t])) laySoNhe(); tcNapHet(); }
 function tdGhi() { const T = TD; if (!T) return; T.ban_ghi = false; const { tep, ...ban } = T.S.ban; T.dang = goiThang("luu_dung", { ten: T.ten, nhap: { ban, lich: T.S.lich, vi: T.S.vi } }).then(() => { T.loi = false; if (TD === T) tdLuu(); }, e => { T.loi = T.ban_ghi = true; if (TD === T) { tdLuu(); T.hen = setTimeout(tdGhi, 3000); } }); return T.dang; }
 function tdLuu() { $("#td-luu").textContent = TD.xem ? "Chỉ xem, AI đang làm" : `${tenFile(TD.video).replace(/\.mp4$/i, "")}${TD.loi ? ", chưa lưu được, đang thử lại" : TD.S.vi || TD.S.lich.length ? TD.ban_ghi ? ", đang lưu" : ", đã tự lưu" : ""}`; $("#td-luu").classList.toggle("loi", !!TD.loi); }
+const dangXemPhim = () => xem.trang === "du_an" && laPhim(buocXem());
 async function xongDung() {
   if (!tdDuoc()) return bao("Chờ AI làm xong rồi mới tạo phim được"); if (!TD.S.vi) return bao("Bạn chưa đổi gì trên bản này");
   if (!await hop("Tạo phim từ bản đã chỉnh?", h("p", {}, "Mebo làm ra một bản mới, bản cũ còn nguyên. AI sẽ làm tiếp trên bản mới này."), ["Chỉnh tiếp", null], ["Tạo phim", true, "chinh"])) return;
   const T = TD; T.X.dung(); clearTimeout(T.hen); await tdGhi(); const { tep, ...ban } = T.S.ban, d = $("#tu-chinh"); d.classList.add("ban"); $("#td-cho").hidden = false; $("#td-cho").textContent = "Đang tạo phim";
   d.append($("#chep")); const v = await goi("xong_dung", { ten: T.ten, ban: { ...ban, tep: {} } }); document.body.append($("#chep")); d.classList.remove("ban"); if (TD === T) $("#td-cho").hidden = true;
-  if (v === undefined) return; T.ban_ghi = false; dongDung(); await taiDuAn(); if (D?.video.includes(v)) chonBan(v); bao(`Đã tạo ${tenFile(v)}`);
+  if (v === undefined) return; T.ban_ghi = false; if (TD === T) { dongDung(); xem.tab = "phim"; } if (D?.ten !== T.ten) return; await taiDuAn(); if (D?.video.includes(v) && dangXemPhim()) chonBan(v); bao(`Đã tạo ${tenFile(v)}`);
 }
 const tdChonDs = () => [...TD.chon], tdNhay = huong => { const m = [...new Set([0, dbPhim(tdB()), ...tdB().clip.filter(c => c.lop === "V1").map(c => c.dau)])].sort((a, b) => a - b), f = TD.X.f; TD.X.toi(huong < 0 ? m.filter(x => x < f).at(-1) ?? 0 : m.find(x => x > f) ?? f); tdDuoi(); };
 const TD_LENH = {
@@ -73,7 +80,7 @@ const TD_LENH = {
 const TD_LAP = ["lui1", "toi1", "lui10", "toi10", "truoc", "sau", "to", "nho", "hoan_tac", "lam_lai"];
 function tdBuoc(n) { TD.X.dung(); TD.X.toi(TD.X.f + n); tdDuoi(); }
 document.addEventListener("keydown", e => {
-  if (!TD || $("#hop").open || $("#tu-chinh").classList.contains("ban")) return; const o = e.target.closest?.("input:not([type=range]), textarea");
+  if (!TD || $("dialog[open]:not(#tu-chinh)") || !$("#chuyen").hidden || $("#tu-chinh").classList.contains("ban") || e.target.closest?.("#buoc, header, .dung-dau") && ["Enter", " ", "Tab"].includes(e.key)) return; const o = e.target.closest?.("input:not([type=range]), textarea");
   if (o) { if (e.key === "Escape") { e.preventDefault(); o.blur(); } return; }
   const l = phimLenh(TD.phim, phimCua(e)); if (!l) { if (e.code === "Escape") e.preventDefault(); return; } e.preventDefault(); e.stopPropagation(); if (e.repeat && !TD_LAP.includes(l)) return; TD_LENH[l]();
 }, true);
@@ -183,15 +190,17 @@ function tdToc(c, khoa_) { // tốc độ: nút có sẵn, ô gõ số và tua n
 
 // ---------- Kho ----------
 function veKhoDung() {
-  const phep = "cfnl".includes(TD.tab), tim = phep ? `Tìm ${TP_TAB[TD.tab].toLowerCase()}` : TD.tab === "s" ? "Tìm sticker" : TD.tab === "a" ? "Tìm âm thanh" : "Tìm clip", e = $("#td-kho"), o = h("input", { id: "td-tim", type: "text", placeholder: tim, "aria-label": tim, oninput: () => ve() }), ds = h("div", { class: "td-luoi" + (phep ? " phep" : "") });
-  const ve = () => { if (phep) { thay(ds, tpLuoi(TD.tab, o.value.trim())); return tpXepMau(ds, TD.tab); } if (TD.tab === "s") { const ds_ = tkO("hinh", o.value.trim()); return thay(ds, ds_.length ? ds_ : h("p", { class: "mo" }, o.value.trim() ? "Không có sticker nào tên như vậy" : "Bấm Thêm để đưa PNG, GIF của bạn vào đây")); } const q = o.value.trim().toLowerCase(), chung = TD.tab === "a" ? tkO("am", o.value.trim()) : [], am_ = TD.tab === "a", dung = new Set(tdB().clip.map(c => tenFile(c.tep))), kho = D.canh.filter(c => (c.loai === "tieng") === am_ && (!q || `${c.ten} ${c.file} ${c.ma_day}`.toLowerCase().includes(q))).sort((a, b) => (b.chon === true) - (a.chon === true)), co = new Set(D.canh.map(c => c.file_nay));
+  const phep = "cfnl".includes(TD.tab), tim = phep ? `Tìm ${TP_TAB[TD.tab].toLowerCase()}` : TD.tab === "s" ? "Tìm sticker" : TD.tab === "a" ? "Tìm âm thanh" : TD.tab === "m" ? "Tìm bài" : "Tìm clip", e = $("#td-kho"), o = h("input", { id: "td-tim", type: "text", placeholder: tim, "aria-label": tim, oninput: () => ve() }), ds = h("div", { class: "td-luoi" + (phep ? " phep" : "") });
+  const ve = () => { if (phep) { thay(ds, tpLuoi(TD.tab, o.value.trim())); return tpXepMau(ds, TD.tab); } if (TD.tab === "s") { const ds_ = tkO("hinh", o.value.trim()); return thay(ds, ds_.length ? ds_ : h("p", { class: "mo" }, o.value.trim() ? "Không có sticker nào tên như vậy" : "Bấm Thêm để đưa PNG, GIF của bạn vào đây")); } if (TD.tab === "m") { const q = o.value.trim().toLowerCase(), l = D.nhac.file.filter(f => !q || f.ten.toLowerCase().includes(q)); return thay(ds, l.length ? l.map(f => h("div", { class: "td-the tieng", title: f.ten, "data-nhac": f.file }, h("i", { class: "td-khung" }, hinh(VE.nhac), h("small", { class: "so" }, phut(f.dai))), h("span", {}, f.ten), h("button", { type: "button", class: "td-them", title: "Thêm vào chỗ kim", "aria-label": `Thêm ${f.ten} vào chỗ kim` }, hinh("M5 12h14M12 5v14")))) : h("p", { class: "mo" }, q ? "Không có bài nào tên như vậy" : "Bấm Thêm để đưa nhạc của bạn vào")); }
+    const q = o.value.trim().toLowerCase(), chung = TD.tab === "a" ? tkO("am", o.value.trim()) : [], am_ = TD.tab === "a", dung = new Set(tdB().clip.map(c => tenFile(c.tep))), kho = D.canh.filter(c => (c.loai === "tieng") === am_ && (!q || `${c.ten} ${c.file} ${c.ma_day}`.toLowerCase().includes(q))).sort((a, b) => (b.chon === true) - (a.chon === true)), co = new Set(D.canh.map(c => c.file_nay));
     const khac = Object.entries(tdB().tep).filter(([k, t]) => k !== DB_TRONG && !co.has(t.ten) && !t.mat && (am_ ? !t.hinh : t.hinh) && (!q || t.ten.toLowerCase().includes(q)));
     const the = (tt, anh, ten, giay) => h("div", { class: "td-the" + (am_ ? " tieng" : ""), title: ten, ...tt }, h("i", { class: "td-khung" }, anh, giay > 0 && h("small", { class: "so" }, phut(Math.max(1, giay)))), h("span", {}, ten), h("button", { type: "button", class: "td-them", title: "Thêm vào chỗ kim", "aria-label": `Thêm ${ten} vào chỗ kim` }, hinh("M5 12h14M12 5v14")));
     thay(ds, kho.map(c => { const k = h("i", { class: "k-khung" }); if (c.anh) datKhung(k, c); return the({ "data-kho": c.id }, c.anh ? k : hinh(am_ ? VE.nhac : VE.phat), `${c.ma_day ? c.ma_day + " " : ""}${c.ten}`, c.giay); }), khac.map(([t, x]) => the({ "data-tep": t }, hinh(am_ ? VE.nhac : HINH_L["Chữ"]), x.ten.replace(/\.\w+$/, ""), x.giay)), chung, !kho.length && !khac.length && !chung.length && h("p", { class: "mo" }, q ? "Không có clip nào tên như vậy" : "Chưa có file nào")); };
-  if (phep && TD.tab !== "c") tpHinhMau(); thay(e, h("div", { class: "bp-tab td-kieu" }, Object.entries(TP_TAB).map(([k, chu]) => h("button", { type: "button", "aria-pressed": String(TD.tab === k), onclick: () => { TD.tab = k; veKhoDung(); } }, chu))), h("div", { class: "td-timvathem" }, o, "fn".includes(TD.tab) && h("button", { type: "button", class: "co-hinh", title: "AI viết hiệu ứng mới theo một link", onclick: () => hhHoc(TD.tab) }, hinh("M12 5v14M5 12h14"), h("span", {}, "Từ link")), "as".includes(TD.tab) && h("button", { type: "button", class: "co-hinh", onclick: tkThem }, hinh("M12 5v14M5 12h14"), h("span", {}, "Thêm")), TD.tab === "v" && h("button", { type: "button", class: "co-hinh", onclick: tdThemAnh }, hinh("M12 5v14M5 12h14"), h("span", {}, "Thêm ảnh")), TD.tab === "c" && h("button", { type: "button", class: "co-hinh", onclick: tcMoPd }, hinh(HINH_L["Phụ đề"]), h("span", {}, "Phụ đề"))), ds); ve();
+  if (phep && TD.tab !== "c") tpHinhMau(); thay(e, h("div", { class: "bp-tab td-kieu" }, Object.entries(TP_TAB).map(([k, chu]) => h("button", { type: "button", "aria-pressed": String(TD.tab === k), onclick: () => { TD.tab = k; veKhoDung(); } }, chu))), h("div", { class: "td-timvathem" }, o, "fn".includes(TD.tab) && h("button", { type: "button", class: "co-hinh", title: "AI viết hiệu ứng mới theo một link", onclick: () => hhHoc(TD.tab) }, hinh("M12 5v14M5 12h14"), h("span", {}, "Từ link")), "as".includes(TD.tab) && h("button", { type: "button", class: "co-hinh", onclick: tkThem }, hinh("M12 5v14M5 12h14"), h("span", {}, "Thêm")), TD.tab === "m" && h("button", { type: "button", class: "co-hinh", onclick: async () => { await themNhac(await goi("chon_file")); await taiDuAn(); if (TD?.tab === "m") veKhoDung(); } }, hinh("M12 5v14M5 12h14"), h("span", {}, "Thêm")), TD.tab === "v" && h("button", { type: "button", class: "co-hinh", onclick: tdThemAnh }, hinh("M12 5v14M5 12h14"), h("span", {}, "Thêm ảnh")), TD.tab === "c" && h("button", { type: "button", class: "co-hinh", onclick: tcMoPd }, hinh(HINH_L["Phụ đề"]), h("span", {}, "Phụ đề"))), ds); ve();
 }
 async function tdThem(the, f, lop) { // từ kho vào timeline
   if (!tdDuoc()) return bao("AI đang làm việc nên chỉ xem được"); let tep = the.dataset.tep; const T = TD;
+  if (the.dataset.nhac) { const r = await goi("tep_nhac", { ten: T.ten, file: the.dataset.nhac, fps: tdB().fps }); if (!r || TD !== T) return; tep = r.tep; T.S.ban.tep[tep] = r.tt; }
   if (the.dataset.chung) { const r = await goi("lay_kho", { ten: T.ten, ma: the.dataset.chung, fps: tdB().fps }); if (!r || TD !== T) return; tep = r.tep; T.S.ban.tep[tep] = r.tt; }
   const stk = the.dataset.chung && !!T.S.ban.tep[tep].hinh, dai = Math.round(3 * tdB().fps[0] / tdB().fps[1]); if (stk && (!lop || lop === "V1")) lop = dbLopTrong(tdB().clip, "V", Math.round(f), dai, "V2"); // sticker nằm trên hình chính
   if (!tep) { const r = await goi("tep_kho", { ten: T.ten, id: the.dataset.kho, fps: tdB().fps }); if (!r || TD !== T) return; tep = r.tep; T.S.ban.tep[tep] = r.tt; }

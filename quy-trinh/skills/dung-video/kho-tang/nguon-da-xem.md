@@ -94,3 +94,11 @@ Chỉ đọc chữ, không xem video và không chạy mã. Nội dung viết l�
 | [viral-video-edit-skills](https://github.com/BusyBee3333/viral-video-edit-skills), BusyBee3333, giấy phép MIT | Chọn đoạn nhạc, độ dài shot theo sức nhạc, câu mở đầu |
 
 Tìm thấy hai nguồn này qua danh bạ [GPT-code-video-skills](https://github.com/zhenbai123/GPT-code-video-skills).
+
+## Recap, ngày 31/12/2026
+
+Đếm chỗ cắt bằng máy và nhìn 48 khung rải đều, không nghe tiếng. Phim dài hơn 5 phút chỉ xem 4 đến 5 phút đầu. Dùng cho file 11.
+
+- **Nhìn đủ khung và đếm cắt:** [Days Of Summer](https://youtu.be/m0FYJ3s67hg), [japan trip](https://youtu.be/t6wk92_EJbI), [Sam Whitney](https://youtu.be/BZKa3LUGb94), [Embassy, No Cap](https://youtu.be/JHAMDySVJ-0), [CREATIVE](https://youtu.be/1HGx0tDFxLA), [Cee-Roo 2025](https://youtu.be/XA9DQZ5dAVM), Elliott Sauvage [2024](https://youtu.be/G7EkOG59uQQ) và [2025](https://youtu.be/0xn9G755VY0), [Oakville](https://youtu.be/ugrq-usgF4s), [SOCL](https://youtu.be/wpo7lzDhiAw), [Man Carrying Thing](https://youtu.be/uOAy3xaaPNI), [Zafago](https://youtu.be/kRStQi6-PrQ), [Rikkei Đà Nẵng](https://youtu.be/f0Si10Tju2o), [M Production](https://youtu.be/ggsKbqWL9RA).
+- **Chỉ đếm cắt:** [Luke Holliday](https://youtu.be/xNdICsktmqg), [Cee-Roo 2024](https://youtu.be/cct1EzHu-lY), [Minh Travel](https://youtu.be/RrIAqU4O2tw), [Bolt](https://youtu.be/04e7VnPd8aE), [chuyến đi kiểu MV](https://youtu.be/R3EFwwO3j5Y).
+- **Đọc lời giảng, một phần hoặc trọn:** [Steve Daniel](https://youtu.be/QADmwda1_Sg), [event recaps](https://youtu.be/AafV8Crfv6Y), [5 Tips](https://youtu.be/PlWMWQAqs2A), [3 Sound Design Secrets](https://youtu.be/tzfzkTAQsnE), [ba lượt làm tiếng](https://youtu.be/9jBic4IDfxA), [phim du lịch](https://youtu.be/t3kdZuhJ6mY).
