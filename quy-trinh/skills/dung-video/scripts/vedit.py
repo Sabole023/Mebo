@@ -610,7 +610,27 @@ def san(c, fps, h0, h1, kho):  # lam san doan doi toc do hoac anh (them h0, h1 f
     else: os.utime(q)
     c.update(goc=dict(p=p, a=c["a"], d=c["d"], toc=c["toc"]), p=q, d=probe(q), a=h0, end=n)
 
-def load(plan, fps, noi=None):  # plan.csv: track,file,in,out,start,fade,lut,gain,note,muc,toc   (giay; fade = so frame)
+def san_hinh(c, fps, h0, h1, kho, co, nen_mau, may_ve):  # ve san clip co cot hinh thanh khung hinh cua phim, bang dung cong thuc cua man xem
+    W, H = co; d, p, n = c["d"], c["p"], c["n"] + h0 + h1; st = p.stat(); hinh, v = c["chinh"], d["v"]; ngoai = c["lop"] != "V1"; lut = Path(c["lut"]).read_bytes() if c["lut"] and nen_mau else b""
+    k = hashlib.md5(json.dumps(["h2", str(p), st.st_size, st.st_mtime_ns, hinh, c["a"] - h0, h0, n, str(fps), W, H, ngoai, hashlib.md5(lut).hexdigest(), hashlib.md5((Path(__file__).parent / "hinhve.js").read_bytes()).hexdigest()]).encode()).hexdigest()[:20]; q = kho / f"{re.sub('_[0-9a-f]{20}$', '', p.stem)[:40]}_{k}.mov"
+    if not q.exists():
+        kho.mkdir(parents=True, exist_ok=True); tam = q.with_name(f"tam-{os.getpid()}-{q.name}"); cube = kho / f"tam-{k}.cube"
+        to = max([float(x) for m in re.findall(r"(?:^|\s)co:(\S+)", hinh) for x in re.findall(r"(?:^|>)([\d.]+)", m)] or [1]); vua = max if "vua:kin" in hinh.split() else min
+        s = min(1, vua(W / d["w"], H / d["h"]) * to); w, h = (max(2, math.ceil(x * s / 2) * 2) for x in (d["w"], d["h"]))
+        g = "setparams=colorspace=bt709:color_primaries=bt709:color_trc=bt709," if v.get("pix_fmt", "").startswith("yuv") and v.get("color_space", "unknown") in ("unknown", "bt709") else ""
+        if lut: cube.write_bytes(lut)
+        loc = f"{g}scale={w}:{h}:flags=bicubic,{f'format=gbrap10le,lut3d={cube.name},' if lut else ''}format=rgba"
+        ma = ["-c:v", "prores_ks", "-profile:v", 4444 if ngoai else 3, "-vendor", "apl0", "-vf", f"scale=out_color_matrix=bt709:out_range=tv,format={'yuva444p10le' if ngoai else 'yuv422p10le'},setsar=1", "-color_range", "tv", "-colorspace", "bt709", "-color_primaries", "bt709", "-color_trc", "bt709"]
+        lenh = lambda *a: ["ffmpeg", "-v", "error", "-y", *map(str, a)]
+        try:
+            may_ve().ve(lenh("-nostdin", "-ss", f"{float((c['a'] - h0) / fps):.6f}", "-i", p.resolve(), "-map", "0:v:0", "-frames:v", n, "-vf", loc, "-pix_fmt", "rgba", "-f", "rawvideo", "-"), w, h, d["w"], d["h"], W, H, n, fps, hinh, -h0 / float(fps), ngoai,
+                        lenh("-f", "rawvideo", "-pix_fmt", "rgba", "-s", f"{W}x{H}", "-r", fps, "-i", "-", *ma, tam.resolve()), cwd=kho)
+            os.replace(tam, q)
+        finally: tam.unlink(missing_ok=True); cube.unlink(missing_ok=True)
+    else: os.utime(q)
+    c.setdefault("goc", dict(p=p, a=c["a"], d=d, toc=c["toc"])); c.update(p=q, d=probe(q), a=h0, end=n, lut=None if nen_mau else c["lut"])
+
+def load(plan, fps, noi=None, co=None, nen_mau=True):  # plan.csv: track,file,in,out,start,fade,lut,gain,note,muc,toc,hinh; co: khung cua phim, khong co thi bo qua cot hinh; nen_mau: ap LUT luon vao doan ve san   (giay; fade = so frame)
     base, cache, tracks, err = Path(plan).resolve().parent, {}, {}, []
     fr = lambda s: round(Fraction(str(s)) * fps)
     with open(plan, encoding="utf-8-sig", newline="") as f: rows = list(csv.DictReader(f))
@@ -632,7 +652,7 @@ def load(plan, fps, noi=None):  # plan.csv: track,file,in,out,start,fade,lut,gai
             L = tracks.setdefault(t, []); prev = L[-1] if L else None; tail = prev["at"] + prev["n"] if prev else 0
             if at is None: at = fr(r["start"]) if r.get("start") else tail
             c = dict(p=p, d=d, a=a, n=b - a, at=at, fade=int(r.get("fade") or 0) if t[0] == "V" or "+" not in r["track"] else 0, end=end, row=i,
-                     lut=r.get("lut") and str((base / r["lut"]).resolve()), gain=r.get("gain") or "0", note=r.get("note", ""), muc=muc, toc=toc, anh=anh, hinh=t[0] == "V")
+                     lut=r.get("lut") and str((base / r["lut"]).resolve()), gain=r.get("gain") or "0", note=r.get("note", ""), muc=muc, toc=toc, anh=anh, hinh=t[0] == "V", lop=t, chinh=r.get("hinh") or "")
             if at < tail: err.append(f"dong {i}: chong len clip truoc tren {t}")
             if t == "V1" and at > tail: print(f"CANH BAO dong {i}: V1 trong {at - tail} frame")
             if t[0] == "V":
@@ -647,11 +667,27 @@ def load(plan, fps, noi=None):  # plan.csv: track,file,in,out,start,fade,lut,gai
                 elif min(c["n"], prev["n"]) < c["fade"] + prev["fade"] // 2: err.append(f"dong {i}: clip qua ngan so voi dissolve")
             L.append(c)
     if err: sys.exit("LOI PLAN:\n" + "\n".join(err))
-    lam = [(c, c["fade"] // 2 if c["hinh"] else 0, L[j + 1]["fade"] // 2 if c["hinh"] and j + 1 < len(L) else 0) for L in tracks.values() for j, c in enumerate(L) if c["toc"] != 1 or c["anh"]]
-    if lam:
+    lam = [(c, c["fade"] // 2 if c["hinh"] else 0, L[j + 1]["fade"] // 2 if c["hinh"] and j + 1 < len(L) else 0) for L in tracks.values() for j, c in enumerate(L)]
+    ve = [x for x in lam if co and x[0]["hinh"] and x[0]["chinh"]]; lam = [x for x in lam if x[0]["toc"] != 1 or x[0]["anh"]]
+    if lam or ve:
         app = noi_app(plan); kho = Path(noi).resolve() if noi else (app or base) / "san"  # noi: folder project dang xuat, doan lam san phai di kem
         with ThreadPoolExecutor(2) as ex: list(ex.map(lambda x: san(x[0], fps, x[1], x[2], kho), lam))
-        if not noi: don_kho(kho, {c["p"].stem for c, *_ in lam}, 20 * 10**9)
+        giu, dung = {c["p"].stem for c, *_ in lam}, []
+        if ve:
+            if str(Path(__file__).parent) not in sys.path: sys.path.insert(0, str(Path(__file__).parent))
+            import vehinh
+            if co == "dau": d = tracks["V1"][0]["d"]; co = (d["w"], d["h"])
+            def may_ve():  # mo Edge khi that su co doan phai ve, dung chung cho moi doan
+                if not dung: dung.append(vehinh.May())
+                return dung[0]
+            try:
+                for i, (c, h0, h1) in enumerate(ve): san_hinh(c, fps, h0, h1, kho.resolve(), co, nen_mau, may_ve); giu.add(c["p"].stem); may("ghep", i + 1, len(ve) + 1)
+            finally:
+                for m in dung: m.dong()
+        if noi:  # folder project chi giu ban cuoi cua moi doan
+            for q in {c["p"] for c, *_ in lam} | set(kho.glob("*.mov")):
+                if q.parent.resolve() == kho.resolve() and re.search("_[0-9a-f]{20}$", q.stem) and q not in {c["p"] for L in tracks.values() for c in L}: q.unlink(missing_ok=True)
+        else: don_kho(kho, giu, 20 * 10**9)
     return dict(sorted(tracks.items(), key=lambda t: (t[0][0] != "V", int(t[0][1:]))))
 
 def levels(tr, fps):  # gain "=-27": tu do am luong doan do va dua ve -27 dB trung binh (tang toi da 18 dB)
@@ -691,7 +727,7 @@ def build(o):
         if not o.root: return p
         if home not in p.parents: sys.exit(f"LOI: {p} nam ngoai {home}, khong doi sang --root duoc")
         return (PureWindowsPath if re.match(r"[A-Za-z]:", o.root) else Path)(o.root) / p.relative_to(home).as_posix()
-    tr_all = levels(load(o.plan, fps, o.tieng), fps); tieng_san([c for n, L in tr_all.items() if n[0] == "A" for c in L], fps, o.tieng)
+    tr_all = levels(load(o.plan, fps, o.tieng, tuple(map(int, o.size.split("x"))) if o.size else "dau", o.cho != "davinci"), fps); tieng_san([c for n, L in tr_all.items() if n[0] == "A" for c in L], fps, o.tieng)
     so_tc = lambda c: round(ot.from_timecode(c["d"]["tc"], R).value) if c["d"]["tc"] else 0
     for name, L in tr_all.items():
         tr = S.Track(name=name, kind=S.TrackKind.Video if name[0] == "V" else S.TrackKind.Audio); cur = 0
@@ -723,7 +759,7 @@ def build(o):
     print("OK", out.with_suffix(".otio"), "+ .xml + .bang.csv |", f"{tl.duration().value / R:.2f}s")
 
 def preview(o, final=None, tr=None):  # final: tham so hinh cua export, tieng giu nguyen dai dong
-    fps = rate(o.fps); tr = tr or levels(load(o.plan, fps), fps); w, h = map(int, o.size.split("x")); sec = lambda n: f"{float(n / fps):.6f}"
+    fps = rate(o.fps); w, h = map(int, o.size.split("x")); tr = tr or levels(load(o.plan, fps, co=(w, h)), fps); sec = lambda n: f"{float(n / fps):.6f}"
     enc = ["-c:v", "libx264", "-crf", o.crf, "-preset", "veryfast" if int(o.crf) > 18 else "medium", "-pix_fmt", "yuv420p", "-video_track_timescale", 90000]
     # moi manh cung mot nhan mau: nhan doi giua chung thi FFmpeg khoi dong lai bo ghep, chu tre dan va tieng lech
     nhan = ["-color_range", "tv", "-color_primaries", "bt709", "-color_trc", "bt709", "-colorspace", "bt709",
@@ -797,7 +833,7 @@ def nen(cach, giay, vao, ra, cwd=None):  # thu tung cach nen: card dang ban hoac
             print("card khong nen duoc, chuyen sang CPU")
 
 def layers(o):  # moi track mot file, cung bat dau o giay 0 va dai bang V1, de tha vao CapCut la khop
-    fps = rate(o.fps); tr = levels(load(o.plan, fps), fps); w, h = o.size.split("x"); out = Path(o.outdir); out.mkdir(parents=True, exist_ok=True)
+    fps = rate(o.fps); w, h = o.size.split("x"); tr = levels(load(o.plan, fps, co=(int(w), int(h))), fps); out = Path(o.outdir); out.mkdir(parents=True, exist_ok=True)
     cuoi = tr["V1"][-1]; n = cuoi["at"] + cuoi["n"]; sec = lambda x: f"{float(x / fps):.6f}"
     def ten(t, L):
         if t[0] == "V": return "Chữ" if t != "V1" and all(re.match(r"T\d+_", c["p"].name) or c["note"].startswith("CHU") for c in L) else "Hình"

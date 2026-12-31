@@ -2,6 +2,7 @@
 // Các thao tác dựng, tính bằng khung hình, không đụng tới trang (tests/test_dungloi.py).
 // Mỗi thao tác trả về bản vá { id: clip mới | null nếu bỏ }, hoặc null nếu không làm được. Hoàn tác là bản vá ngược.
 
+if (typeof module !== "undefined") globalThis.hvDoiGio = require("./hinhve.js").hvDoiGio;
 const dbDai = c => c.ra - c.vao, dbCuoi = c => c.dau + c.ra - c.vao;
 const dbToc_ = c => c.toc || 1, dbKhung = (B, c) => { const f = B.tep[c.tep]; return f ? Math.floor(f.khung / Math.abs(dbToc_(c)) + 1e-6) : 0; }; // clip đổi tốc độ: vao, ra tính theo khung trên phim, nên độ dài luôn là ra - vao; tua ngược thì đếm từ cuối file
 const dbKhoa = c => dbToc_(c) === 1 ? c.tep : `${c.tep}|${dbToc_(c)}`; // tên bản xem nhẹ của clip này
@@ -135,6 +136,7 @@ const dbToc = (B, ids, toc) => dbLam(B, L => { // giữ đúng đoạn hình đa
     if (!day && !dbTrong(L.ds, c.lop, c.dau, dai, [id])) return false;
     if (day) dbDay(L, cuoi, dai - dai0, dbNhom(B, [id]));
     c.vao = toc < 0 ? k - dau - dai : dau; c.ra = c.vao + dai; c.toc = toc; L.tay.add(id); lam++;
+    if (c.hinh) c.hinh = hvDoiGio(c.hinh, 0, dai / dai0);
     if (c.muc) c.muc = c.muc.split(/\s+/).filter(Boolean).map(m => { const [t, v] = m.split(":"); return `${dbGiay(+t * dai / dai0)}:${v}`; }).filter((m, i, x) => !i || +m.split(":")[0] > +x[i - 1].split(":")[0]).join(" ");
   }
   return lam > 0;
@@ -147,7 +149,7 @@ const dbCat = (B, f, ids = []) => dbLam(B, L => {
   const nhom = {};
   for (const c of ds) {
     if (c.lop[0] === "A") { c.muc = dbMucFade(c, fps); c.fade = 0; }
-    const k = f - c.dau, muc = c.muc, dai = dbDai(c), m = L.them({ ...c, vao: c.vao + k, dau: f, fade: 0, muc: dbCatMuc(muc, k / fps, (dai - k) / fps), noi: c.noi ? nhom[c.noi] ??= ++L.noi : 0 });
+    const k = f - c.dau, muc = c.muc, dai = dbDai(c), m = L.them({ ...c, vao: c.vao + k, dau: f, fade: 0, muc: dbCatMuc(muc, k / fps, (dai - k) / fps), hinh: hvDoiGio(c.hinh || "", k / fps), noi: c.noi ? nhom[c.noi] ??= ++L.noi : 0 });
     c.ra = c.vao + k; c.muc = dbCatMuc(muc, 0, k / fps); L.tay.add(c.id);
   }
 });
@@ -164,7 +166,7 @@ const dbTia = (B, id, dau, f) => dbLam(B, L => {
   const cuoi = dbCuoi(c);
   if (chinh) dbDay(L, cuoi, dau ? -n : n, n < 0 === dau ? [] : cung.map(x => x.id));
   for (const x of cung) {
-    if (dau) { if (x.muc && n > 0) x.muc = dbCatMuc(x.muc, n / fps, (dbDai(x) - n) / fps); else if (x.muc) x.muc = x.muc.split(/\s+/).map(m => { const [t, v] = m.split(":"); return `${dbGiay(+t - n / fps)}:${v}`; }).join(" "); x.vao += n; if (!chinh) x.dau += n; }
+    if (dau) { if (x.muc && n > 0) x.muc = dbCatMuc(x.muc, n / fps, (dbDai(x) - n) / fps); else if (x.muc) x.muc = x.muc.split(/\s+/).map(m => { const [t, v] = m.split(":"); return `${dbGiay(+t - n / fps)}:${v}`; }).join(" "); x.vao += n; if (x.hinh) x.hinh = hvDoiGio(x.hinh, n / fps); if (!chinh) x.dau += n; }
     else x.ra += n;
     L.tay.add(x.id);
   }

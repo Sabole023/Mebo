@@ -30,7 +30,7 @@ class Toc(unittest.TestCase):
     def tearDownClass(cls): cls._t.cleanup()
 
     def lam(self, *dong, ten="r"):
-        cot = ["track", "file", "in", "out", "start", "fade", "lut", "gain", "note", "muc", "toc"]
+        cot = ["track", "file", "in", "out", "start", "fade", "lut", "gain", "note", "muc", "toc", "hinh"]
         with open(self.t / "p.csv", "w", encoding="utf-8-sig", newline="") as f:
             w = csv.DictWriter(f, cot, restval=""); w.writeheader(); w.writerows(dong)
         r = subprocess.run(["python", "-X", "utf8", str(Path(vedit.__file__)), "preview", "p.csv", f"{ten}.mp4", "--fps", "30", "--size", "64x36", "--crf", "4"], cwd=self.t, capture_output=True, text=True, encoding="utf-8")
@@ -63,6 +63,15 @@ class Toc(unittest.TestCase):
         goc = giua("")
         for toc in ("2", "-1"):
             with self.subTest(toc=toc): self.assertLessEqual(np.abs(giua(toc) - goc).max(), 1)
+
+    def test_hinh(self):
+        ff("-f", "lavfi", "-i", "color=0xB87840:s=64x36:r=30:d=2,scale=out_color_matrix=bt709:out_range=tv,format=yuv420p", "-c:v", "libx264", "-crf", 4, *NHOM, self.t / "n.mp4"); ff("-f", "lavfi", "-i", "color=0x2040A0:s=64x36:r=30:d=2,scale=out_color_matrix=bt709:out_range=tv,format=yuv420p", "-c:v", "libx264", "-crf", 4, *NHOM, self.t / "x.mp4")
+        p = self.lam(dict(track="V1", file="x.mp4", **{"in": "0", "out": "1"}), dict(track="V1", file="n.mp4", **{"in": "0.5", "out": "1.5"}, fade="6", hinh="co:0.5 x:0.25"), dict(track="V2", file="n.mp4", **{"in": "0", "out": "1"}, start="0", hinh="co:0.25@0~deu>0.75@1~deu mo:1"))
+        b = subprocess.run(["ffmpeg", "-v", "error", "-i", str(p), "-pix_fmt", "rgb24", "-f", "rawvideo", "-"], capture_output=True).stdout; F = np.frombuffer(b, np.uint8).reshape(-1, 36, 64, 3).astype(int); self.assertEqual(len(F), 60)
+        gan = lambda f, y, x, m: self.assertLess(np.abs(F[f, y, x] - m).max(), 9, (f, y, x, F[f, y, x]))
+        nau, xanh = [184, 120, 64], [32, 64, 160]; rong = [int((np.abs(F[f, 18] - nau).max(axis=1) < 60).sum()) for f in (1, 14, 26)]
+        for a, b in zip(rong, (17, 31, 44)): self.assertAlmostEqual(a, b, delta=3)
+        gan(1, 2, 2, xanh); gan(10, 18, 32, nau); gan(45, 18, 48, nau); gan(45, 18, 10, [0, 0, 0]); gan(45, 3, 48, [0, 0, 0])
 
     def test_anh(self):
         p = self.lam(dict(track="V1", file="m.mp4", **{"in": "0", "out": "2"}), dict(track="V2", file="a.png", **{"in": "0", "out": "1"}, start="0.5"))

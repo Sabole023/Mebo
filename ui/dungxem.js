@@ -1,28 +1,19 @@
 "use strict";
 // Bộ xem trước của màn Tự chỉnh: ghép các lớp bằng card hình, tiếng phát theo từng mẫu và làm đồng hồ cho hình.
 
-const XEM_CAO = { nhe: 360, vua: 540, net: 720 }, XEM_VS = "#version 300 es\nin vec2 p;uniform vec4 o;out vec2 u;void main(){u=vec2(p.x,1.-p.y);gl_Position=vec4(o.xy+p*o.zw,0,1);}",
-  XEM_FS = "#version 300 es\nprecision highp float;precision highp sampler3D;in vec2 u;uniform sampler2D h;uniform sampler3D l;uniform float a,n;out vec4 r;void main(){if(a<0.){r=vec4(0,0,0,-a);return;}vec4 c=texture(h,u);if(n>0.)c.rgb=texture(l,(clamp(c.rgb,0.,1.)*(n-1.)+.5)/n).rgb;r=vec4(c.rgb,c.a*a);}";
+const XEM_CAO = { nhe: 360, vua: 540, net: 720 };
 const xemTre = ms => new Promise(r => setTimeout(r, ms));
 
 function xemGl(cv) {
   const g = cv.getContext("webgl2", { alpha: false, antialias: false, depth: false }); if (!g) return null;
-  const P = g.createProgram(); for (const [k, s] of [[g.VERTEX_SHADER, XEM_VS], [g.FRAGMENT_SHADER, XEM_FS]]) { const x = g.createShader(k); g.shaderSource(x, s); g.compileShader(x); g.attachShader(P, x); }
-  g.linkProgram(P); if (!g.getProgramParameter(P, g.LINK_STATUS)) return null; g.useProgram(P);
-  g.bindBuffer(g.ARRAY_BUFFER, g.createBuffer()); g.bufferData(g.ARRAY_BUFFER, new Float32Array([0, 0, 1, 0, 0, 1, 1, 1]), g.STATIC_DRAW);
-  const p = g.getAttribLocation(P, "p"); g.enableVertexAttribArray(p); g.vertexAttribPointer(p, 2, g.FLOAT, false, 0, 0); g.enable(g.BLEND); g.blendFuncSeparate(g.SRC_ALPHA, g.ONE_MINUS_SRC_ALPHA, g.ONE, g.ONE_MINUS_SRC_ALPHA);
-  const U = Object.fromEntries(["o", "h", "l", "a", "n"].map(k => [k, g.getUniformLocation(P, k)])); g.uniform1i(U.h, 0); g.uniform1i(U.l, 1);
+  const V = hvGl(g); if (!V) return null; const { kieu } = V; g.enable(g.BLEND); g.blendFuncSeparate(g.SRC_ALPHA, g.ONE_MINUS_SRC_ALPHA, g.ONE, g.ONE_MINUS_SRC_ALPHA);
   g.pixelStorei(g.UNPACK_PREMULTIPLY_ALPHA_WEBGL, false); g.pixelStorei(g.UNPACK_ALIGNMENT, 1);
-  const kieu = (dich) => { for (const [k, v] of [[g.TEXTURE_WRAP_S, g.CLAMP_TO_EDGE], [g.TEXTURE_WRAP_T, g.CLAMP_TO_EDGE], [g.TEXTURE_WRAP_R, g.CLAMP_TO_EDGE], [g.TEXTURE_MIN_FILTER, g.LINEAR], [g.TEXTURE_MAG_FILTER, g.LINEAR]]) if (dich === g.TEXTURE_3D || k !== g.TEXTURE_WRAP_R) g.texParameteri(dich, k, v); };
   const G = { g, tex() { const t = g.createTexture(); g.activeTexture(g.TEXTURE0); g.bindTexture(g.TEXTURE_2D, t); kieu(g.TEXTURE_2D); g.texImage2D(g.TEXTURE_2D, 0, g.RGBA, 1, 1, 0, g.RGBA, g.UNSIGNED_BYTE, new Uint8Array(4)); return t; },
     nap(t, x) { g.activeTexture(g.TEXTURE0); g.bindTexture(g.TEXTURE_2D, t); g.texImage2D(g.TEXTURE_2D, 0, g.RGBA, g.RGBA, g.UNSIGNED_BYTE, x); },
     lut({ n, so }) { const t = g.createTexture(), a = new Uint8Array(n ** 3 * 4); for (let i = 0; i < n ** 3; i++) { for (let k = 0; k < 3; k++) a[i * 4 + k] = Math.round(Math.min(1, Math.max(0, so[i * 3 + k])) * 255); a[i * 4 + 3] = 255; }
       g.activeTexture(g.TEXTURE1); g.bindTexture(g.TEXTURE_3D, t); kieu(g.TEXTURE_3D); g.texImage3D(g.TEXTURE_3D, 0, g.RGBA8, n, n, n, 0, g.RGBA, g.UNSIGNED_BYTE, a); return { t, n }; },
     xoa() { g.viewport(0, 0, cv.width, cv.height); g.clearColor(0, 0, 0, 1); g.clear(g.COLOR_BUFFER_BIT); },
-    den(a) { g.uniform4f(U.o, -1, -1, 2, 2); g.uniform1f(U.a, -a); g.drawArrays(g.TRIANGLE_STRIP, 0, 4); },
-    ve(t, w, h, a = 1, lut = null) { const k = Math.min(cv.width / w, cv.height / h), x = w * k / cv.width, y = h * k / cv.height; // nằm trọn trong khung, giống lúc tạo phim
-      g.activeTexture(g.TEXTURE0); g.bindTexture(g.TEXTURE_2D, t); if (lut) { g.activeTexture(g.TEXTURE1); g.bindTexture(g.TEXTURE_3D, lut.t); }
-      g.uniform4f(U.o, -x, -y, 2 * x, 2 * y); g.uniform1f(U.a, a); g.uniform1f(U.n, lut ? lut.n : 0); g.drawArrays(g.TRIANGLE_STRIP, 0, 4); } };
+    den: a => V.den(a, cv.width, cv.height), ve: (t, w, h, a = 1, lut = null, s) => V.ve(t, w, h, cv.width, cv.height, { a, lut, s }) }; // không có s thì nằm trọn trong khung
   return G;
 }
 
@@ -76,6 +67,7 @@ function taoXem(cv, lay, bao) {
     return ra;
   }
   const luc = (c, f) => Math.max(0, dbPhat(B(), c, c.vao + f - c.dau) / fps()) + .008, laAnh = c => !!B().tep[c.tep]?.anh, dong_ = ds => ds.filter(([c]) => !laAnh(c)), khoaNet = (c, f) => `${c.tep}|${dbGoc(B(), c, c.vao + f - c.dau)}`;
+  let hinhDoc = new Map(); const docHinh = chu => { let o = hinhDoc.get(chu); if (!o) { if (hinhDoc.size > 200) hinhDoc = new Map(); hinhDoc.set(chu, o = hvDoc(chu)); } return o; };
   const anh = new Map(); // ảnh tĩnh: nạp một lần, dùng cho mọi khung
   function anhCua(c) { const src = lay().duong(c, "hinh"); if (!src) return null; let x = anh.get(src); if (!x) { anh.set(src, x = { t: G.tex(), w: 0, h: 0 }); const i = new Image(); i.onload = () => { if (!song) return; G.nap(x.t, i); x.w = i.naturalWidth; x.h = i.naturalHeight; can = true; if (!chay) ve(); }; i.src = src; } return x.w ? x : null; }
   function oCua(c) { // trình phát của clip này
@@ -95,7 +87,7 @@ function taoXem(cv, lay, bao) {
       else if (x?.co) [t, w, h] = [x.t, x.v.videoWidth || 16, x.v.videoHeight || 9]; else { thieu = true; continue; }
       if (c.lut && lut[c.lut] && !luts.has(c.lut)) luts.set(c.lut, G.lut(lut[c.lut]));
       const mo = a < 1 && c.lop === "V1"; if (mo) { G.den(a); G.g.blendFunc(G.g.SRC_ALPHA, G.g.ONE); } // hình sau cộng vào phần hình trước đã nhạt đi, viền đen cũng mờ theo
-      G.ve(t, w, h, a, luts.get(c.lut) || null); if (mo) G.g.blendFuncSeparate(G.g.SRC_ALPHA, G.g.ONE_MINUS_SRC_ALPHA, G.g.ONE, G.g.ONE_MINUS_SRC_ALPHA);
+      G.ve(t, w, h, a, luts.get(c.lut) || null, c.hinh ? hvTai(docHinh(c.hinh), (F - c.dau) / fps()) : undefined); if (mo) G.g.blendFuncSeparate(G.g.SRC_ALPHA, G.g.ONE_MINUS_SRC_ALPHA, G.g.ONE, G.g.ONE_MINUS_SRC_ALPHA);
     }
     return !thieu;
   }

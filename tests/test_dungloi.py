@@ -5,7 +5,7 @@ import unittest
 from pathlib import Path
 
 F = Path(__file__).parent.parent / "ui/dungloi.js"
-DAU = f"const d = require({json.dumps(str(F))}), assert = require('assert');" + r"""
+DAU = f"const DL = {json.dumps(str(F))}, d = require(DL), assert = require('assert');" + r"""
 const clip = (id, lop, tep, vao, ra, dau, x = {}) => ({ id, lop, tep, vao, ra, dau, fade: 0, gain: "0", db: 0, muc: "", lut: "", note: "", noi: 0, giu: false, cot: {}, ...x });
 const TEP = { a: { khung: 100, hinh: true, tieng: true }, b: { khung: 200, hinh: true, tieng: true }, c: { khung: 60, hinh: true, tieng: false }, n: { khung: 900, hinh: false, tieng: true }, s: { khung: 20, hinh: false, tieng: true } };
 const mau = () => ({ fps: [30, 1], tep: TEP, clip: [clip(1, "V1", "a", 10, 60, 0, { noi: 1 }), clip(2, "A1", "a", 10, 60, 0, { noi: 1 }), clip(3, "V1", "b", 20, 90, 50, { noi: 2, fade: 10 }), clip(4, "A1", "b", 20, 90, 50, { noi: 2 }),
@@ -66,6 +66,12 @@ B = ap(mau(), d.dbToc(mau(), [1], -1)); assert.deepStrictEqual(lay(B, "V1")[0], 
 B = ap(B, d.dbToc(B, [1], 1)); assert.deepStrictEqual(lay(B, "V1"), lay(mau(), "V1"));
 assert.strictEqual(d.dbToc(mau(), [1], 0), null); assert.strictEqual(d.dbToc(mau(), [1], 11), null);
 B = ap(mau(), d.dbToc(mau(), [6], .25)); assert.deepStrictEqual(lay(B, "V2"), [["c", 0, 80, 60]]); assert.deepStrictEqual(lay(B, "V1"), lay(mau(), "V1"));""")
+
+    def test_cat_clip_co_keyframe(self):
+        self.js("""const hv = require(require('path').join(require('path').dirname(require.resolve(DL)), 'hinhve.js')); const M = mau(); M.clip[0].hinh = "co:1@0~deu>2@1~deu mo:0.5"; const co = (B, id, t) => hv.hvTai(hv.hvDoc(B.clip.find(c => c.id === id).hinh), t).co;
+let B = ap(M, d.dbCat(M, 20)); const m = B.clip.find(c => c.lop === "V1" && c.dau === 20); assert(Math.abs(co(B, m.id, 0) - co(M, 1, 20 / 30)) < .001 && m.hinh.includes("mo:0.5"));
+B = ap(M, d.dbTia(M, 1, true, 15)); assert(Math.abs(co(B, 1, 0) - 1.5) < .001);
+B = ap(M, d.dbToc(M, [1], 2)); assert(Math.abs(co(B, 1, .25) - 1.5) < .001);""")
 
     def test_khung_goc(self):
         self.js("""const B = mau(), c = B.clip[0], x = (toc, v) => [d.dbPhat(B, { ...c, toc }, v), d.dbGoc(B, { ...c, toc }, v), d.dbKhoa({ ...c, toc })];
