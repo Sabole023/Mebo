@@ -32,6 +32,11 @@ class LoiApi(Exception):
     pass
 
 
+def _tu_docs(da: Path, p) -> str:
+    """Đường dẫn ghi như trong plan. Tên rút gọn kiểu RUNNER~1 và tên đầy đủ phải về cùng một cách viết trước khi so."""
+    return Path(os.path.relpath(Path(p).resolve(), (da / canh.DOCS).resolve())).as_posix()
+
+
 class Api:
     def __init__(self, f_cai_dat: Path, tao_lenh=None):
         self._f, self._tao_lenh = Path(f_cai_dat), tao_lenh
@@ -687,7 +692,7 @@ class Api:
         if not (d := phanloai.file_goc(da).get(id)) or not Path(d["file"]).is_file():
             raise LoiApi("Không thấy file gốc. Kiểm tra ổ chứa source")
         try:
-            tep = Path(os.path.relpath(d["file"], da / canh.DOCS)).as_posix()
+            tep = _tu_docs(da, d["file"])
         except ValueError:  # khác ổ
             tep = Path(d["file"]).as_posix()
         tt = bandung.thong_tin(da, [tep], bandung.Fraction(*fps))[tep]
@@ -706,7 +711,7 @@ class Api:
         return r
 
     def _tt_anh(self, da: Path, p: Path, fps: list[int]) -> dict:
-        tep = Path(os.path.relpath(p, da / canh.DOCS)).as_posix()
+        tep = _tu_docs(da, p)
         return {"tep": tep, "tt": bandung.thong_tin(da, [tep], bandung.Fraction(*fps))[tep]}
 
     def them_anh(self, ten: str, fps: list[int]) -> list[dict]:

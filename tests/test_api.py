@@ -352,6 +352,19 @@ class TestXuatPhim(Nen):
         mo.assert_called_once()
         self.assertFalse(self.api.goi("xuat_xem", {"ten": self.ten, "file": str(self.src), "mo": True})["ok"])
 
+    @unittest.skipUnless(sys.platform == "win32", "tên rút gọn 8.3 chỉ có trên Windows")
+    def test_ten_rut_gon(self):
+        """Folder đưa vào bằng tên rút gọn vẫn ra đường dẫn ngắn như trong plan."""
+        import ctypes
+        from mebo.api import _tu_docs
+        dai = Path(self.da) / "Sound/Thu muc ten rat dai"
+        dai.mkdir(parents=True)
+        b = ctypes.create_unicode_buffer(600)
+        if not ctypes.windll.kernel32.GetShortPathNameW(str(dai), b, 600) or "~" not in Path(b.value).name:
+            self.skipTest("ổ này tắt tên rút gọn")
+        self.assertEqual(_tu_docs(Path(b.value).parent.parent, dai / "a.wav"), "../../Sound/Thu muc ten rat dai/a.wav")
+        self.assertEqual(_tu_docs(self.da, Path(b.value) / "a.wav"), "../../Sound/Thu muc ten rat dai/a.wav")
+
     def test_bai_trong_du_an(self):
         f = self.da / "Sound/Music/bài.wav"
         f.parent.mkdir(parents=True, exist_ok=True)
