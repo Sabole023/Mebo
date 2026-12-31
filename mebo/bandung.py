@@ -42,7 +42,7 @@ def soi(p: Path) -> dict | None:
     w, h = (int(v.get("width") or 0), int(v.get("height") or 0)) if v else (0, 0)
     if v and any(int(canh._so(x.get("rotation"))) % 180 for x in v.get("side_data_list", [])):
         w, h = h, w
-    return {"hinh": bool(v), "tieng": bool(a), "giay": giay, "w": w, "h": h, "trong": bool(v and re.search(r"^(yuva|gbrap|rgba|argb|bgra|abgr|ya)", v.get("pix_fmt") or "")), "fps": (v or {}).get("r_frame_rate", ""), **({"mau709": True} if v and not anh and (v.get("pix_fmt") or "").startswith("yuv") and v.get("color_space", "unknown") in ("unknown", "bt709") else {}), **({"anh": True} if anh else {})}
+    return {"hinh": bool(v), "tieng": bool(a), "giay": giay, "w": w, "h": h, "trong": bool(v and re.search(r"^(yuva|gbrap|rgba|argb|bgra|abgr|ya|pal8)", v.get("pix_fmt") or "")), "fps": (v or {}).get("r_frame_rate", ""), **({"mau709": True} if v and not anh and (v.get("pix_fmt") or "").startswith("yuv") and v.get("color_space", "unknown") in ("unknown", "bt709") else {}), **({"anh": True} if anh else {})}
 
 
 def _nhip(fps: str) -> Fraction:

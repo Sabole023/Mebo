@@ -47,6 +47,7 @@ class Kho(unittest.TestCase):
         kho.them(self.r, [str(self.d / "tải về")])
         kho.cho_ai(self.d / "phim", self.r)
         docs = self.d / "phim/Project/Docs"
+        self.assertTrue(bandung.soi(docs / "kho/sticker/chu-ha.png")["trong"], "PNG bảng màu phải giữ nền trong")
         dong = [x.split(" | ") for x in (docs / "kho/danh-sach.txt").read_text("utf-8").splitlines()[1:]]
         self.assertGreater(len(dong), 90)
         self.assertEqual([x[1] for x in dong[:2]], ["Hết hồn", "mèo"])

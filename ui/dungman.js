@@ -194,7 +194,7 @@ async function tdThem(the, f, lop) { // từ kho vào timeline
   if (the.dataset.chung) { const r = await goi("lay_kho", { ten: T.ten, ma: the.dataset.chung, fps: tdB().fps }); if (!r || TD !== T) return; tep = r.tep; T.S.ban.tep[tep] = r.tt; }
   const stk = the.dataset.chung && !!T.S.ban.tep[tep].hinh, dai = Math.round(3 * tdB().fps[0] / tdB().fps[1]); if (stk && (!lop || lop === "V1")) lop = dbLopTrong(tdB().clip, "V", Math.round(f), dai, "V2"); // sticker nằm trên hình chính
   if (!tep) { const r = await goi("tep_kho", { ten: T.ten, id: the.dataset.kho, fps: tdB().fps }); if (!r || TD !== T) return; tep = r.tep; T.S.ban.tep[tep] = r.tt; }
-  const cu = new Set(tdB().clip.map(c => c.id)); if (lamDung("Thêm clip", dbThem(tdB(), tep, f, lop, "", stk ? { dai, hinh: "co:0.3" } : {}))) { TD.chon = new Set(tdB().clip.filter(c => !cu.has(c.id)).map(c => c.id)); tdChonDoi(); }
+  const cu = new Set(tdB().clip.map(c => c.id)); if (lamDung("Thêm clip", dbThem(tdB(), tep, f, lop, TK_DS?.find(x => x.ma === the.dataset.chung)?.ten ?? "", stk ? { dai, hinh: "co:0.3" } : {}))) { TD.chon = new Set(tdB().clip.filter(c => !cu.has(c.id)).map(c => c.id)); tdChonDoi(); }
 }
 
 // ---------- Chuột ----------
