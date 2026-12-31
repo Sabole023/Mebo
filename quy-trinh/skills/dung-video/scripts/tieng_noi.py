@@ -217,6 +217,20 @@ def viet_srt(ds) -> str:
     return "\n".join(f"{i}\n{moc(a)} --> {moc(b)}\n{c}\n" for i, (a, b, c) in enumerate(ds, 1))
 
 
+ANH_TRONG = bytes.fromhex("89504e470d0a1a0a0000000d494844520000000200000002080600000072b60d240000000b4944415478da636040070000120001e4558de70000000049454e44ae426082")  # hình 2x2 trong suốt: chữ và lớp hiệu ứng trong plan đều trỏ vào anh/trong.png
+
+
+def bung(f: Path) -> list[tuple[float, float, str, str]]:
+    """Dòng plan có chu=@phu-de.srt: từng câu [đầu, cuối, lời, giây bắt đầu của từng từ]. Mốc từng từ nằm ở file .tu.json cạnh nó, chỉ dùng khi còn khớp lời."""
+    f, tu = Path(f), doc_json(Path(f).with_suffix(".tu.json")) or []
+    chu, ra = f.read_bytes().decode("utf-8-sig", "replace"), []
+    tu = [x for x in tu if isinstance(x, list) and len(x) == 3]
+    for a, b, loi in doc_srt(chu):
+        t, w = [x for x in tu if a - .05 <= x[0] < b], loi.split()
+        ra.append((a, b, loi, ",".join(f"{max(0, x[0] - a):.3f}".rstrip("0").rstrip(".") or "0" for x in t) if [str(x[2]) for x in t] == w else ""))
+    return ra
+
+
 def gom(tu: list[list], dai: int) -> list[tuple[float, float, str]]:
     """Từng từ [đầu, cuối, chữ, số clip] trên phim thành các dòng: ngắt ở cuối câu, chỗ nghỉ, chỗ cắt cảnh hoặc khi đủ dài."""
     ra, nay = [], []
@@ -268,6 +282,7 @@ def srt(o):
                     tu.append([dat + (max(x, a) - a) / toc, dat + (min(y, b) - a) / toc, w, i])
     dong = gom(sorted(tu, key=lambda x: x[0]), o.dai)
     ghi(Path(o.out), viet_srt(dong))
+    ghi(Path(o.out).with_suffix(".tu.json"), json.dumps([[round(x[0], 3), round(x[1], 3), x[2]] for x in tu], ensure_ascii=False))
     print(f"{o.out}: {len(dong)} dong. Whisper co the nghe nham hoac bia chu cho chi co nhac: xoa dong vo ly, sua ten rieng theo kich ban, roi de nguoi dung soat")
 
 

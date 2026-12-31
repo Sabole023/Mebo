@@ -15,11 +15,11 @@ from pathlib import Path
 from typing import Callable
 
 from . import brief as B
-from . import bandung, bo_may, canh, canhphim, claude_code, ghichu, khotang, kichban, locgiong, luu, macanh, nhac, nhom, phanloai, phude, source, tiendo, token_dem, trangthai
+from . import bandung, bo_may, canh, canhphim, claude_code, ghichu, khotang, kichban, locgiong, luu, macanh, nhac, nhom, phanloai, phong, phude, source, tiendo, token_dem, trangthai
 from .tep import doc_json, ghi_chu, ghi_json
 from .trangthai import APP, GIAI_DOAN
 
-CONG_CU = ("vedit.py", "vehinh.py", "hinhve.js", "nhac.py", "tieng_noi.py", "kiem_kho_tang.py")
+CONG_CU = ("vedit.py", "vehinh.py", "hinhve.js", "hieuung.js", "chuve.js", "nhac.py", "tieng_noi.py", "kiem_kho_tang.py")
 CHO, CHAT = f"{APP}/cho-gui.json", f"{APP}/chat-truoc"  # tin nằm chờ; dàn ý trước tin nhắn gần nhất
 DAN_Y = ("Project/Docs/dan-y.md", "Project/Docs/kiem-source.md", canhphim.F)  # những gì tin nhắn ở Phân tích được phép sửa
 DA_GUI = f"{APP}/ho-so-da-gui.json"  # hồ sơ AI đã biết, để lần sau chỉ gửi phần vừa sửa
@@ -279,6 +279,12 @@ class DieuPhoi:
         if not all((Path(du_an) / "Project/Docs" / f).exists() for f in CONG_CU):  # dự án tạo từ bản trước
             self._chep_cong_cu(du_an)
         ghi_json(Path(du_an) / APP / "cong-cu.json", self.cong_cu(self.brief(du_an)))
+        self.phong(du_an)
+
+    def phong(self, du_an: Path) -> list[dict]:
+        ds = phong.tat_ca(self.cd["thu_vien"], bool(self.brief(du_an).get("thuong_mai")))
+        phong.ghi(du_an, ds)
+        return ds
 
     def _chep_cong_cu(self, du_an: Path) -> None:
         for f in CONG_CU:

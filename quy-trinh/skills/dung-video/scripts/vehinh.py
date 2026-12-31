@@ -1,29 +1,54 @@
-"""vehinh.py: ve clip co cot `hinh` (vi tri, co, xoay, mau, keyframe) bang dung cong thuc hinhve.js ma man xem cua Mebo dung.
+"""vehinh.py: ve clip co cot `hinh`, hieu ung, chuyen canh va chu bang dung cong thuc (hinhve.js, hieuung.js, chuve.js) ma man xem cua Mebo dung.
 Mo Microsoft Edge chay an, dua tung khung hinh vao, nhan khung da ve ra roi giao FFmpeg nen. Chi mo cong tren may nay, dung xong thi tat."""
-import json, os, queue, secrets, shutil, subprocess as sp, sys, tempfile, threading
+import hashlib, json, os, queue, secrets, shutil, subprocess as sp, sys, tempfile, threading
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
+from urllib.parse import unquote
 
 AN = getattr(sp, "CREATE_NO_WINDOW", 0)
-TRANG = """<!doctype html><meta charset=utf-8><script src="hinhve.js"></script><script>
+TEP = ("hinhve.js", "hieuung.js", "chuve.js")
+TRANG = """<!doctype html><meta charset=utf-8>""" + "".join(f'<script src="{t}"></script>' for t in TEP) + """<script>
 (async () => { try {
   const cv = document.createElement("canvas"), g = cv.getContext("webgl2", { antialias: false, depth: false }), V = g && hvGl(g); if (!V) throw "May khong ve duoc WebGL2";
-  g.pixelStorei(g.UNPACK_ALIGNMENT, 1); g.pixelStorei(g.PACK_ALIGNMENT, 1); const F = g.createFramebuffer(), dich = g.createTexture(), t = g.createTexture(); for (const x of [dich, t]) { g.bindTexture(g.TEXTURE_2D, x); V.kieu(g.TEXTURE_2D); }
+  g.pixelStorei(g.UNPACK_ALIGNMENT, 1); g.pixelStorei(g.PACK_ALIGNMENT, 1); const F = g.createFramebuffer(), dich = g.createTexture(), t = g.createTexture(), t2 = g.createTexture(), M = huGl(g, V); for (const x of [dich, t, t2]) { g.bindTexture(g.TEXTURE_2D, x); V.kieu(g.TEXTURE_2D); }
+  const giay = new OffscreenCanvas(2, 2), G = giay.getContext("2d", { willReadFrequently: true }), coPhong = new Map();
+  const phong = ten => { if (!coPhong.has(ten)) coPhong.set(ten, Promise.all([[0, "400"], [1, "700"]].map(async ([i, weight]) => { const r = await fetch("phong/" + encodeURIComponent(ten) + "/" + i); if (r.status !== 200) return; const f = new FontFace(ten, await r.arrayBuffer(), { weight }); await f.load(); document.fonts.add(f); }))); return coPhong.get(ten); };
   for (;;) {
-    const r = await fetch("viec"); if (r.status !== 200) return; const v = await r.json(), { w, h, w0, h0, W, H, n, fps, t0, trong } = v, o = hvDoc(v.hinh), lay = async () => { const b = await (await fetch("khung/" + v.id)).arrayBuffer(); return b.byteLength ? new Uint8Array(b) : null; };
-    g.bindTexture(g.TEXTURE_2D, dich); g.texImage2D(g.TEXTURE_2D, 0, g.RGBA8, W, H, 0, g.RGBA, g.UNSIGNED_BYTE, null); g.bindFramebuffer(g.FRAMEBUFFER, F); g.framebufferTexture2D(g.FRAMEBUFFER, g.COLOR_ATTACHMENT0, g.TEXTURE_2D, dich, 0); g.viewport(0, 0, W, H);
-    let sau = lay(), gui = Promise.resolve();
-    for (let i = 0; i < n; i++) { const b = await sau; sau = i + 1 < n ? lay() : null; g.activeTexture(g.TEXTURE0); g.bindTexture(g.TEXTURE_2D, t); if (b) g.texImage2D(g.TEXTURE_2D, 0, g.RGBA, w, h, 0, g.RGBA, g.UNSIGNED_BYTE, b);
-      const s = hvTai(o, t0 + i / fps); g.clearColor(0, 0, 0, trong ? 0 : 1); g.clear(g.COLOR_BUFFER_BIT); if (trong && s.nen !== "mo") g.disable(g.BLEND); else { g.enable(g.BLEND); g.blendFuncSeparate(g.SRC_ALPHA, g.ONE_MINUS_SRC_ALPHA, g.ONE, g.ONE_MINUS_SRC_ALPHA); }
-      V.ve(t, w0, h0, W, H, { s, dao: true, net: Math.min(w, h) }); const ra = new Uint8Array(W * H * 4); g.readPixels(0, 0, W, H, g.RGBA, g.UNSIGNED_BYTE, ra); await gui; gui = fetch("ra/" + v.id, { method: "POST", body: ra }); }
+    const r = await fetch("viec"); if (r.status !== 200) return; const v = await r.json(), { loai, w, h, w0, h0, W, H, n, fps, t0 = 0, trong } = v, o = hvDoc(v.hinh || ""), fx = huDoc(v.fx || "");
+    const lay = async () => { const b = await (await fetch("khung/" + v.id)).arrayBuffer(); return b.byteLength ? new Uint8Array(b) : null; }, nap = (x, w, h, b) => { g.activeTexture(g.TEXTURE0); g.bindTexture(g.TEXTURE_2D, x); if (b) g.texImage2D(g.TEXTURE_2D, 0, g.RGBA, w, h, 0, g.RGBA, g.UNSIGNED_BYTE, b); };
+    M.co(W, H, v.phim || [W, H]); g.activeTexture(g.TEXTURE0); g.bindTexture(g.TEXTURE_2D, dich); g.texImage2D(g.TEXTURE_2D, 0, g.RGBA8, W, H, 0, g.RGBA, g.UNSIGNED_BYTE, null); const D = { t: dich };
+    const cau = (v.cau || []).map(c => ({ ...c, o: cvDoc(c.kieu), h: hvDoc(c.hinh) })); for (const c of cau) await phong(cvPhong(c.o)); if (cau.length) { giay.width = W; giay.height = H; }
+    let gui = Promise.resolve(), cu = null, sau = loai !== "chu" ? lay() : null; const day = (b, ma) => { gui = fetch("ra/" + v.id, { method: "POST", body: b }); };
+    const veChu = i => { const c = cau.find(c => i >= c.dau && i < c.dau + c.n), T = c && (i - c.dau) / fps, dai = c && c.n / fps, s = c?.hinh ? hvTai(c.h, T) : null, k = c ? [cau.indexOf(c), s && [s.x, s.y, s.co, s.xoay, s.mo], cvDung(c.o, T, dai) ? "" : i].join("|") : "";
+      if (k === cu) return false; cu = k; G.setTransform(1, 0, 0, 1, 0, 0); G.clearRect(0, 0, W, H); if (c) cvVe(G, W, H, c.chu, c.o, T, dai, s); return true; };
+    const doc = () => { M.vao(D); const ra = new Uint8Array(W * H * 4); g.readPixels(0, 0, W, H, g.RGBA, g.UNSIGNED_BYTE, ra); return ra; };
+    for (let i = 0; i < n; i++) {
+      let ra; const T = t0 + i / fps;
+      if (loai === "chu") {
+        const doi = veChu(i); if (!fx.length) ra = doi ? G.getImageData(0, 0, W, H).data : new Uint8Array(0);
+        else { if (doi) { g.activeTexture(g.TEXTURE0); g.bindTexture(g.TEXTURE_2D, t); g.texImage2D(g.TEXTURE_2D, 0, g.RGBA, g.RGBA, g.UNSIGNED_BYTE, giay); } const x = M.fx(M.ve(() => V.ve(t, W, H, W, H), true), fx, T); M.ra(x, D); M.tra(x); ra = doc(); }
+      } else {
+        const b = await sau; sau = i + 1 < n ? lay() : null;
+        if (loai === "clip") { nap(t, w, h, b); const s = hvTai(o, T);
+          if (fx.length) { const x = M.fx(M.ve(() => V.ve(t, w0, h0, W, H, { s, net: Math.min(w, h) }), trong), fx, T); M.ra(x, D, !trong); M.tra(x); }
+          else { M.vao(D); M.sach(trong); if (trong && s.nen !== "mo") g.disable(g.BLEND); else { g.enable(g.BLEND); M.thuong(); } V.ve(t, w0, h0, W, H, { s, dao: true, net: Math.min(w, h) }); g.enable(g.BLEND); }
+        } else { const nua = W * H * 4; nap(t, W, H, b && b.subarray(0, nua)); let x = M.ve(() => V.ve(t, W, H, W, H), false);
+          if (loai === "lop") x = M.fx(x, fx, T); else { nap(t2, W, H, b && b.subarray(nua)); const y = M.ve(() => V.ve(t2, W, H, W, H), loai === "hoa"), z = loai === "hoa" ? M.hoa(v.hoa, x, y) : M.chuyen(v.chuyen, x, y, i / n); M.tra(x); M.tra(y); x = z; }
+          M.ra(x, D, true); M.tra(x); }
+        ra = doc();
+      }
+      await gui; day(ra);
+    }
     await gui; const e = g.getError(); await fetch("het/" + v.id, { method: "POST", body: e ? "WebGL " + e : "" });
   }
-} catch (e) { fetch("hong", { method: "POST", body: String(e && e.message || e) }); } })();
+} catch (e) { fetch("hong", { method: "POST", body: String(e && e.stack || e) }); } })();
 </script>"""
+DAU_JS = hashlib.md5(b"".join((Path(__file__).parent / t).read_bytes() for t in TEP if (Path(__file__).parent / t).is_file())).hexdigest()  # cong thuc doi thi doan da ve khong dung lai
 
 
 class May:
-    def __init__(self):
+    def __init__(self, phong=None):  # phong: {ten: [file thuong, file dam]}
+        self.phong = phong or {}
         self.viec, self.dang, self.loi, self.ma = queue.Queue(), {}, "", secrets.token_urlsafe(18)
         may = self
 
@@ -38,7 +63,8 @@ class May:
             def do_GET(self):
                 p = self.tach()
                 if p == ["trang.html"]: self.tra(TRANG.encode(), kieu="text/html; charset=utf-8")
-                elif p == ["hinhve.js"]: self.tra((Path(__file__).parent / "hinhve.js").read_bytes(), kieu="text/javascript; charset=utf-8")
+                elif p and len(p) == 1 and p[0] in TEP: self.tra((Path(__file__).parent / p[0]).read_bytes(), kieu="text/javascript; charset=utf-8")
+                elif p and p[0] == "phong" and len(p) == 3 and (f := may.phong.get(unquote(p[1]))) and p[2] in "01" and Path(f[int(p[2])]).is_file(): self.tra(Path(f[int(p[2])]).read_bytes())
                 elif p == ["viec"]:
                     v = may.viec.get()
                     self.tra(json.dumps(v).encode()) if v else self.tra(ma=204)
@@ -64,31 +90,33 @@ class May:
         self.loi = chu or "khong ro"
         for d in list(self.dang.values()): d["loi"] = self.loi; d["xong"].set()
 
-    def ve(self, doc, w, h, w0, h0, W, H, n, fps, hinh, t0, trong, ghi, cwd=None):
-        """doc: lenh FFmpeg cho ra rawvideo rgba w x h (da thu nho tu w0 x h0, xep hinh theo ti le goc); ghi: lenh FFmpeg nhan rawvideo rgba W x H."""
-        a = sp.Popen(doc, stdout=sp.PIPE, stderr=sp.PIPE, stdin=sp.DEVNULL, creationflags=AN, cwd=cwd); b = sp.Popen(ghi, stdin=sp.PIPE, stdout=sp.DEVNULL, stderr=sp.PIPE, creationflags=AN)
-        noi = {0: b"", 1: b""}; doc_loi = [threading.Thread(target=lambda i, f: noi.__setitem__(i, f.read()[-1500:]), args=x, daemon=True) for x in ((0, a.stderr), (1, b.stderr))]
+    def ve(self, doc, co, ghi, n, fps, cwd=None, **viec):
+        """doc: lenh FFmpeg cho ra rawvideo rgba, moi khung co byte (None neu khong can hinh vao); ghi: lenh FFmpeg nhan rawvideo rgba W x H; viec: loai, W, H... cho trang ve."""
+        a = sp.Popen(doc, stdout=sp.PIPE, stderr=sp.PIPE, stdin=sp.DEVNULL, creationflags=AN, cwd=cwd) if doc else None; b = sp.Popen(ghi, stdin=sp.PIPE, stdout=sp.DEVNULL, stderr=sp.PIPE, creationflags=AN, cwd=cwd)
+        noi = {0: b"", 1: b""}; doc_loi = [threading.Thread(target=lambda i, f: noi.__setitem__(i, f.read()[-1500:]), args=x, daemon=True) for x in (*([(0, a.stderr)] if a else []), (1, b.stderr))]
         for x in doc_loi: x.start()
-        dem = [0, 0]
+        dem, truoc = [0 if a else 1, 0], [b""]
         def lay():
-            k = a.stdout.read(w * h * 4); dem[0] += len(k) == w * h * 4
-            return k if len(k) == w * h * 4 else b""  # het hinh thi giu khung cuoi
+            k = a.stdout.read(co); dem[0] += len(k) == co
+            return k if len(k) == co else b""  # het hinh thi giu khung cuoi
         def ra(k):
-            dem[1] += 1
+            dem[1] += 1; k = truoc[0] = k or truoc[0]  # goi rong: giong khung truoc
             try: b.stdin.write(k)
             except OSError: pass
         d = {"doc": lay, "ghi": ra, "xong": threading.Event(), "loi": ""}; ma = secrets.token_hex(6); self.dang[ma] = d
         if self.loi: d["loi"] = self.loi; d["xong"].set()
-        self.viec.put(dict(id=ma, w=w, h=h, w0=w0, h0=h0, W=W, H=H, n=n, fps=float(fps), t0=t0, hinh=hinh, trong=trong)); cu, im = -1, 0
+        self.viec.put(dict(id=ma, n=n, fps=float(fps), **viec)); cu, im = -1, 0
         while not d["xong"].wait(1):
             im = 0 if dem[1] != cu else im + 1; cu = dem[1]
             if self.p.poll() is not None or im > 60: d["loi"] = d["loi"] or "Edge dung giua chung"; break
         del self.dang[ma]
         try: b.stdin.close()
         except OSError: pass
-        a.kill(); a.wait(); b.wait()
+        if a: a.kill(); a.wait()
+        b.wait()
         for x in doc_loi: x.join(2)
-        if d["loi"] or b.returncode or not dem[0] or dem[1] != n: sys.exit(f"LOI: khong ve duoc clip da chinh hinh ({d['loi'] or (noi[1] if b.returncode else noi[0]).decode('utf-8', 'replace').strip()[-400:] or f'{dem[1]}/{n} khung'})")
+        for f in ([a.stdout, a.stderr] if a else []) + [b.stderr]: f.close()
+        if d["loi"] or b.returncode or not dem[0] or dem[1] != n: sys.exit(f"LOI: khong ve duoc hinh ({d['loi'] or (noi[1] if b.returncode else noi[0]).decode('utf-8', 'replace').strip()[-400:] or f'{dem[1]}/{n} khung'})")
 
     def dong(self):
         self.viec.put(None)

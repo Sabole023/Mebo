@@ -9,13 +9,13 @@ from concurrent.futures import ThreadPoolExecutor
 from fractions import Fraction
 from pathlib import Path, PureWindowsPath
 
-from . import canh
-from .tep import doc_json, ghi_json
+from . import canh, phude, source
+from .tep import doc_json, ghi_chu, ghi_json
 
 APP = f"{canh.DOCS}/app"
 NHAP, TAY = f"{APP}/dung-nhap.json", f"{APP}/tu-chinh.json"
 COT = ["track", "file", "in", "out", "start", "fade", "lut", "gain", "note", "muc"]
-THEM = ["toc", "hinh", "lopdb"]  # chỉ ghi khi có clip dùng tới, để plan cũ giữ nguyên dạng
+THEM = ["toc", "hinh", "lopdb", "fx", "chuyen", "chu", "kieu"]  # chỉ ghi khi có clip dùng tới, để plan cũ giữ nguyên dạng
 ANH = {".jpg", ".jpeg", ".png", ".webp", ".bmp", ".gif", ".tif", ".tiff"}
 _AN = getattr(subprocess, "CREATE_NO_WINDOW", 0)
 _LOP = re.compile(r"[VA][1-9]\d?")
@@ -53,6 +53,13 @@ def _nhip(fps: str) -> Fraction:
     if not 1 <= x <= 240:
         raise LoiDung("Tốc độ khung hình của bản này không hợp lệ")
     return x
+
+
+def tao_trong(du_an: Path) -> None:
+    p = Path(du_an) / canh.DOCS / canh.TRONG
+    if not p.is_file():
+        p.parent.mkdir(parents=True, exist_ok=True)
+        p.write_bytes(source._nap(str(phude._T)).ANH_TRONG)
 
 
 def _tim(docs: Path, tep: str) -> Path:
@@ -112,7 +119,9 @@ def _db(docs: Path, d: dict) -> float:
 def doc_plan(du_an: Path, plan: str, fps: Fraction) -> dict:
     """{"clip": [...], "tep": {...}}. Dòng "V1+A1" thành hai clip nối nhau (cùng noi)."""
     docs = Path(du_an) / canh.DOCS
-    dong = [d for d in canh._doc(docs / plan) if d.get("track") and d.get("file")]
+    tao_trong(du_an)
+    dong = canh.bung(docs, [d for d in canh._doc(docs / plan) if d.get("track") and d.get("file")])
+    dong = [{**d, "file": canh.TRONG} if canh.loai_lop(d) else d for d in dong]
     tep = thong_tin(du_an, list(dict.fromkeys(d["file"] for d in dong)), fps)
     with ThreadPoolExecutor(4) as ex:
         db = list(ex.map(lambda d: _db(docs, d) if "A" in d["track"].upper() else 0.0, dong))
@@ -149,7 +158,7 @@ def doc_plan(du_an: Path, plan: str, fps: Fraction) -> dict:
             n += 1
             if t[0] == "A" and d.get("lopdb") and t not in chung:
                 chung[t] = {"db": 0 if d["lopdb"] == "tat" else max(-60, min(18, canh._so(d["lopdb"]))), "tat": d["lopdb"] == "tat"}
-            clip.append({"id": n, "lop": t, "tep": d["file"], "vao": a, "ra": b, "dau": dau, "toc": toc, "hinh": (d.get("hinh") or "") if t[0] == "V" else "", "fade": int(canh._so(d.get("fade"))) if t[0] == "V" or len(lop) == 1 else 0,
+            clip.append({"id": n, "lop": t, "tep": d["file"], "vao": a, "ra": b, "dau": dau, "toc": toc, **{k: (d.get(k) or "") if t[0] == "V" else "" for k in ("hinh", "fx", "chuyen", "kieu")}, "chu": (d.get("chu") or "").replace("\\n", "\n") if t[0] == "V" else "", "fade": int(canh._so(d.get("fade"))) if t[0] == "V" or len(lop) == 1 else 0,
                          "gain": d.get("gain") or "0", "db": db[i] if t[0] == "A" else 0, "muc": d.get("muc") or "", "lut": d.get("lut") or "", "note": d.get("note") or "", "noi": i + 1 if len(lop) > 1 else 10**6 + int(d["noi"]) if (d.get("noi") or "").isdigit() else 0,
                          "giu": bool(d.get("giu")), "cot": {k: v for k, v in d.items() if k not in COT and k not in THEM and k not in ("giu", "noi") and v}})
             cuoi[t] = dau + b - a
@@ -182,13 +191,45 @@ def kiem(ban: dict) -> str:
         return "Lớp Hình đang trống"
     for ds in lop.values():
         ds.sort(key=lambda c: c["dau"])
+        if any(canh.loai_lop({**c, "file": c["tep"]}) for c in ds) and ds[0]["lop"] == "V1":
+            return "Chữ và lớp hiệu ứng không nằm trên lớp Hình được"
         if any(a["dau"] + a["ra"] - a["vao"] > b["dau"] for a, b in zip(ds, ds[1:])):
             return "Có hai clip đè lên nhau"
     return ""
 
 
-def dong_plan(ban: dict) -> tuple[list[str], list[dict]]:
-    fps = Fraction(*ban["fps"])
+def la_pd(c: dict) -> bool:
+    return bool(c.get("chu")) and "pd:1" in (c.get("kieu") or "").split()
+
+
+def _bo_gio(kieu: str) -> str:
+    return " ".join(x for x in kieu.split() if not x.startswith("gio:"))
+
+
+def cau_pd(ban: dict, ds: list[dict] | None = None) -> tuple[list, list]:
+    """Các câu phụ đề theo giây trên phim, và mốc từng từ đã nghe được."""
+    fps, cau, tu = Fraction(*ban["fps"]), [], []
+    for c in sorted(filter(la_pd, ban["clip"]) if ds is None else ds, key=lambda c: c["dau"]):
+        a, b = float(c["dau"] / fps), float((c["dau"] + c["ra"] - c["vao"]) / fps)
+        cau.append([a, b, c["chu"]])
+        gio = next((x[4:].split(",") for x in c["kieu"].split() if x.startswith("gio:")), [])
+        w = c["chu"].split()
+        if len(gio) == len(w):
+            m = [round(a + canh._so(x), 3) for x in gio]
+            tu += [[x, y, z] for x, y, z in zip(m, [*m[1:], round(b, 3)], w)]
+    return cau, tu
+
+
+def dong_plan(ban: dict, srt: str = "") -> tuple[list[str], list[dict]]:
+    """srt: tên file để gom các câu phụ đề cùng kiểu vào; rỗng thì mỗi câu một dòng. Câu gom được nằm ở ban["_srt"]."""
+    fps, gom = Fraction(*ban["fps"]), {}
+    if srt:
+        nhom = {}
+        for c in ban["clip"]:
+            if la_pd(c) and not c.get("hinh") and not c.get("fx"):
+                nhom.setdefault((c["lop"], _bo_gio(c["kieu"])), []).append(c)
+        if nhom and len(lon := max(nhom.values(), key=len)) > 1:
+            gom = {"lop": lon[0]["lop"], "kieu": _bo_gio(lon[0]["kieu"]), "id": {c["id"] for c in lon}, "ds": lon, "giu": any(c["giu"] for c in lon), "den": max(c["dau"] + c["ra"] - c["vao"] for c in lon)}
 
     def s(n):
         return f"{float(n / fps):.6f}".rstrip("0").rstrip(".")
@@ -200,8 +241,10 @@ def dong_plan(ban: dict) -> tuple[list[str], list[dict]]:
         k = int(ban["tep"][c["tep"]]["khung"] / abs(t) + Fraction(1, 10**6))
         a, b = (c["vao"], c["ra"]) if t > 0 else (k - c["ra"], k - c["vao"])
         return s(a * abs(t)), s(b * abs(t))
-    ds = sorted(ban["clip"], key=lambda c: (c["dau"], c["lop"][0] != "V", int(c["lop"][1:])))
+    ds = sorted((c for c in ban["clip"] if not gom or c["id"] not in gom["id"]), key=lambda c: (c["dau"], c["lop"][0] != "V", int(c["lop"][1:])))
     ra, da = [], set()
+    if gom:
+        ra.append({"track": gom["lop"], "file": canh.TRONG, "in": "0", "out": s(gom["den"]), "start": "0", "note": "Phụ đề", "chu": f"@{srt}", "kieu": gom["kieu"], "giu": "x" if gom["giu"] else ""})
 
     def lopdb(t):  # tắt thì mức đang đặt không giữ, bật lại là 0
         x = (ban.get("lop") or {}).get(t) or {}
@@ -214,13 +257,23 @@ def dong_plan(ban: dict) -> tuple[list[str], list[dict]]:
         tieng = cap or c
         da |= {c["id"], *([cap["id"]] if cap else [])}
         ra.append({"track": f"{c['lop']}+{cap['lop']}" if cap else c["lop"], "file": c["tep"], "in": vr(c)[0], "out": vr(c)[1], "start": s(c["dau"]), "fade": c["fade"] or "", "lut": c["lut"],
-                   "gain": tieng["gain"] if tieng["gain"] != "0" else "", "note": c["note"], "muc": tieng["muc"], **c["cot"], **({"toc": f"{c['toc']:g}"} if (c.get("toc") or 1) != 1 else {}), **({"hinh": c["hinh"]} if c.get("hinh") else {}), **({"lopdb": g} if tieng["lop"][0] == "A" and (g := lopdb(tieng["lop"])) else {}), "giu": "x" if c["giu"] or (cap and cap["giu"]) else "", **({"noi": str(c["noi"])} if c["noi"] and not cap else {})})
+                   "gain": tieng["gain"] if tieng["gain"] != "0" else "", "note": c["note"], "muc": tieng["muc"], **c["cot"], **({"toc": f"{c['toc']:g}"} if (c.get("toc") or 1) != 1 else {}), **{k: c[k].replace("\n", "\\n") for k in ("hinh", "fx", "chuyen", "chu", "kieu") if c.get(k)}, **({"lopdb": g} if tieng["lop"][0] == "A" and (g := lopdb(tieng["lop"])) else {}), "giu": "x" if c["giu"] or (cap and cap["giu"]) else "", **({"noi": str(c["noi"])} if c["noi"] and not cap else {})})
     them = list(dict.fromkeys(k for d in ra for k in d if k not in COT and k != "giu"))
     return [*COT, *them, "giu"], ra
 
 
 def ghi_plan(ban: dict, f: Path) -> None:
-    cot, dong = dong_plan(ban)
+    f = Path(f)
+    srt = f"phu-de_{f.stem.removeprefix('plan_')}.srt"
+    cot, dong = dong_plan(ban, srt)
+    if dong and (dong[0].get("chu") or "") == f"@{srt}":
+        kieu, lop = dong[0]["kieu"], dong[0]["track"]
+        cau, tu = cau_pd(ban, [c for c in ban["clip"] if la_pd(c) and not c.get("hinh") and not c.get("fx") and c["lop"] == lop and _bo_gio(c["kieu"]) == kieu])
+        ghi_chu(f.parent / srt, source._nap(str(phude._T)).viet_srt(cau))
+        if tu:
+            ghi_json(f.parent / srt.replace(".srt", ".tu.json"), tu)
+        else:
+            (f.parent / srt.replace(".srt", ".tu.json")).unlink(missing_ok=True)
     tam = Path(f).with_suffix(".tam")
     with open(tam, "w", encoding="utf-8-sig", newline="") as h:
         w = csv.DictWriter(h, cot, restval="")
@@ -276,7 +329,7 @@ def loi_nhan(du_an: Path) -> str:
         return ""
     bo = f" Người dùng đã bỏ: {', '.join(d['bo'][:12])}; đừng đưa lại." if d.get("bo") else ""
     return (f"\nNgười dùng đã tự chỉnh bản dựng trong Mebo: {d['video']}, kế hoạch Project/Docs/{d['plan']}. Nếu chưa có bản nào mới hơn thì plan.csv chính là nó: làm tiếp từ đó, đừng dựng lại từ bản cũ. "
-            f"Dòng có giu=x là người dùng đã chỉnh: giữ nguyên track, file, in, out, toc, hinh, trừ khi ghi chú của họ nói tới. Giữ cột giu, lopdb và mọi cột khác. Chỉnh màu thì chỉ đổi cột lut, và chỉnh cả đoạn mới thêm chưa có lut.{bo}")
+            f"Dòng có giu=x là người dùng đã chỉnh: giữ nguyên track, file, in, out, toc, hinh, fx, chuyen, chu, kieu, trừ khi ghi chú của họ nói tới. Giữ cột giu, lopdb và mọi cột khác. Chỉnh màu thì chỉ đổi cột lut, và chỉnh cả đoạn mới thêm chưa có lut.{bo}")
 
 
 def mat(du_an: Path, plan: str) -> list[str]:
@@ -285,8 +338,12 @@ def mat(du_an: Path, plan: str) -> list[str]:
     if not d or d["plan"] == plan:
         return []
 
+    def loi(x):  # phụ đề gom trong file: so theo lời, để AI đổi tên file thì không bị coi là mất
+        c = x.get("chu") or ""
+        return (docs / c[1:]).read_text("utf-8-sig", "replace").replace("\r", "") if c.startswith("@") and (docs / c[1:]).is_file() else c
+
     def khoa(x):
-        return {(t, _tim(docs, x["file"]), round(canh._so(x.get("in")), 2), round(canh._so(x.get("out")), 2), round(canh._so(x.get("toc"), 1), 3), " ".join(sorted((x.get("hinh") or "").split())) if t[0] == "V" else "") for t in x["track"].upper().split("+")}
+        return {(t, _tim(docs, x["file"]), round(canh._so(x.get("in")), 2), round(canh._so(x.get("out")), 2), round(canh._so(x.get("toc"), 1), 3), *((*(" ".join(sorted((x.get(k) or "").split())) for k in ("hinh", "fx", "kieu")), x.get("chuyen") or "", loi(x)) if t[0] == "V" else ())) for t in x["track"].upper().split("+")}
 
     def lop(p):  # âm lượng cả lớp, mỗi lớp lấy ở dòng đầu có ghi
         ra = {}
@@ -336,6 +393,8 @@ def tao_phim(du_an: Path, ban: dict, lenh, huy) -> str:
         os.replace(tam, du_an / f"Export/Preview/{ten}.mp4")
     except BaseException:
         plan.unlink(missing_ok=True)
+        for d in (".srt", ".tu.json"):
+            (docs / f"phu-de_{ten}{d}").unlink(missing_ok=True)
         tam.unlink(missing_ok=True)
         raise
     goc = Path(ban["nguon"]).stem
@@ -344,5 +403,7 @@ def tao_phim(du_an: Path, ban: dict, lenh, huy) -> str:
     nhap = docs / "plan.csv.tam"
     nhap.write_bytes(plan.read_bytes())
     os.replace(nhap, docs / "plan.csv")
+    if any(la_pd(c) for c in ban["clip"]):  # phụ đề người dùng vừa sửa trong màn dựng là bản đã soát
+        phude.luu(du_an, cau_pd(ban)[0])
     bo_nhap(du_an)
     return f"Export/Preview/{ten}.mp4"

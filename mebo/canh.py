@@ -6,12 +6,14 @@ import unicodedata
 from pathlib import Path, PureWindowsPath
 
 DOCS = "Project/Docs"
+TRONG = "anh/trong.png"  # chữ và lớp hiệu ứng không có file hình riêng, đều trỏ vào ảnh trong suốt này
 
 
 def _doc(f: Path) -> list[dict]:
     try:
         with open(f, encoding="utf-8-sig", newline="") as h:
-            return [{k: (v or "").strip() for k, v in d.items() if isinstance(k, str) and not isinstance(v, list)} for d in csv.DictReader(h)]
+            ds = [{k: (v or "").strip() for k, v in d.items() if isinstance(k, str) and not isinstance(v, list)} for d in csv.DictReader(h)]
+        return [{**d, "file": TRONG} if d.get("track") and not d.get("file") and (d.get("chu") or d.get("fx")) else d for d in ds]
     except (OSError, ValueError, csv.Error):
         return []
 
@@ -86,13 +88,39 @@ def cac_ban(du_an: Path, video: list[str]) -> dict:
     return {"ban": {v: p for v, p in ban.items() if p in plan}, "plan": plan}
 
 
+def bung(docs: Path, dong: list[dict]) -> list[dict]:
+    """Dòng phụ đề chu=@file.srt thành mỗi câu một dòng, xếp theo giờ trên lớp của nó."""
+    if not any((d.get("chu") or "").startswith("@") for d in dong):
+        return dong
+    from . import source
+    m, ra, lop_ = source._nap(str(Path(__file__).parent.parent / "quy-trinh/skills/dung-video/scripts/tieng_noi.py")), [], set()
+    for d in dong:
+        if not (d.get("chu") or "").startswith("@"):
+            ra.append(d)
+            continue
+        f, goc = Path(docs) / d["chu"][1:], _so(d.get("start"))
+        lop_.add(d["track"].upper())
+        for a, b, loi, gio in m.bung(f) if f.is_file() else []:
+            ra.append({**d, "in": "0", "out": f"{b - a:.6f}", "start": f"{goc + a:.6f}", "chu": loi.replace("\n", "\\n"), "kieu": " ".join(x for x in (*(y for y in (d.get("kieu") or "").split() if not y.startswith(("gio:", "pd:"))), "pd:1", f"gio:{gio}" if gio else "") if x)})
+    rieng = [d for d in ra if d["track"].upper() in lop_]
+    return [d for d in ra if d["track"].upper() not in lop_] + sorted(rieng, key=lambda d: _so(d.get("start")))
+
+
+def loai_lop(d: dict) -> str:
+    """pd: câu phụ đề, chu: chữ, hu: lớp hiệu ứng, rỗng: hình bình thường."""
+    if d.get("chu"):
+        return "pd" if "pd:1" in (d.get("kieu") or "").split() else "chu"
+    return "hu" if PureWindowsPath(d["file"]).name == "trong.png" else ""
+
+
 def lop(du_an: Path, plan: str = "plan.csv") -> dict:
     """Các lớp của kế hoạch theo giây, tính chỗ đặt như vedit.py build. `tep` là đường dẫn AI viết, chỉ dùng trong máy."""
     ra, co = {}, {PureWindowsPath(c["file"]).stem.lower(): c for c in kho(du_an)}
-    for d in _doc(Path(du_an) / DOCS / plan):
+    for d in bung(Path(du_an) / DOCS, [d for d in _doc(Path(du_an) / DOCS / plan) if d.get("track") and d.get("file")]):
         a, b = _so(d.get("in") or 0, -1), _so(d.get("out"), -1)
-        if a < 0 or b <= a or not d.get("track") or not d.get("file"):
+        if a < 0 or b <= a:
             continue
+        loai = loai_lop(d)
         ten = PureWindowsPath(d["file"]).stem
         goc = next((co[k] for k in sorted(co, key=len, reverse=True) if ten.lower() == k or ten.lower().startswith(k + "_")), None)
         dau = None
@@ -102,7 +130,7 @@ def lop(du_an: Path, plan: str = "plan.csv") -> dict:
             truoc = ra.setdefault(t, [])
             if dau is None:
                 dau = _so(d["start"], 0) if d.get("start") else truoc[-1]["dau"] + truoc[-1]["dai"] if truoc else 0
-            truoc.append({"dau": round(dau, 3), "dai": round((b - a) / toc(d), 3), "ten": _ten(d.get("note") or "") or _ten(ten) or ten, "anh": goc["anh"] if goc and t[0] == "V" else None, "goc": goc["file"] if goc else None,
+            truoc.append({"dau": round(dau, 3), "dai": round((b - a) / toc(d), 3), "ten": d["chu"].replace("\\n", " ") if d.get("chu") else _ten(d.get("note") or "") or ("Hiệu ứng" if loai else _ten(ten)) or ten, **({"loai": loai} if loai else {}), "anh": goc["anh"] if goc and t[0] == "V" else None, "goc": goc["file"] if goc else None,
                           "file": PureWindowsPath(d["file"]).name, "vao": round(a, 3), "gain": _so(d.get("gain")), "muc": _muc(d.get("muc") or ""), "tep": d["file"]})
     return ra
 

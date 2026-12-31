@@ -1,9 +1,9 @@
 "use strict";
 // Công thức hình của một clip: vị trí, cỡ, xoay, cắt khung, màu, keyframe. Màn xem và lúc tạo phim (vehinh.py) cùng dùng file này, nên hai bên giống nhau.
 
-const HV_GOC = { x: 0, y: 0, co: 1, xoay: 0, mo: 1, sang: 0, tuong: 0, am: 0, bao: 0, ct: 0, cl: 0, cp: 0, cd: 0, lat: "", vua: "tron", nen: "den" }; // ct cl cp cd: cắt mép trên, trái, phải, dưới
+const HV_GOC = { x: 0, y: 0, co: 1, xoay: 0, mo: 1, sang: 0, tuong: 0, am: 0, bao: 0, ct: 0, cl: 0, cp: 0, cd: 0, lat: "", vua: "tron", nen: "den", hoa: "thuong" }; // ct cl cp cd: cắt mép trên, trái, phải, dưới
 const HV_HAN = { x: [-3, 3], y: [-3, 3], co: [.05, 10], xoay: [-3600, 3600], mo: [0, 1], sang: [-1, 1], tuong: [-1, 1], am: [-1, 1], bao: [-1, 1], ct: [0, .9], cl: [0, .9], cp: [0, .9], cd: [0, .9] };
-const HV_CHU = { lat: ["", "n", "d", "nd"], vua: ["tron", "kin"], nen: ["den", "mo"] }, HV_NHIP = { deu: x => x, vao: x => x * x, ra: x => 1 - (1 - x) * (1 - x), em: x => x * x * (3 - 2 * x) };
+const HV_CHU = { lat: ["", "n", "d", "nd"], vua: ["tron", "kin"], nen: ["den", "mo"], hoa: ["thuong", "nhan", "sang", "chong", "cong", "toi"] }, HV_NHIP = { deu: x => x, vao: x => x * x, ra: x => 1 - (1 - x) * (1 - x), em: x => x * x * (3 - 2 * x) };
 const hvSo = x => String(+(+x).toFixed(4)), hvHan = (k, v) => Math.min(HV_HAN[k][1], Math.max(HV_HAN[k][0], v));
 
 function hvDoc(chu) { // "co:1@0~em>1.2@2 mo:0.8" thành { co: [[0, 1, "em"], [2, 1.2, "em"]], mo: .8 }; chỗ viết sai thì bỏ qua
@@ -47,10 +47,10 @@ function hvGl(g) { // dùng trên một WebGL2 có sẵn; null nếu máy không
   const kieu = dich => { for (const k of [g.TEXTURE_WRAP_S, g.TEXTURE_WRAP_T, ...(dich === g.TEXTURE_3D ? [g.TEXTURE_WRAP_R] : [])]) g.texParameteri(dich, k, g.CLAMP_TO_EDGE); for (const k of [g.TEXTURE_MIN_FILTER, g.TEXTURE_MAG_FILTER]) g.texParameteri(dich, k, g.LINEAR); };
   const goc0 = hvTai({}, 0);
   return { kieu,
-    den(a, W, H) { g.uniform2f(U.khung, W, H); g.uniform2f(U.co, W, H); g.uniform2f(U.doi, 0, 0); g.uniform3f(U.goc, 0, 0, 1); g.uniform4f(U.cat, 0, 0, 0, 0); g.uniform1f(U.lat, 1); g.uniform1f(U.a, -a); g.drawArrays(g.TRIANGLE_STRIP, 0, 4); },
+    den(a, W, H) { g.useProgram(P); g.uniform2f(U.khung, W, H); g.uniform2f(U.co, W, H); g.uniform2f(U.doi, 0, 0); g.uniform3f(U.goc, 0, 0, 1); g.uniform4f(U.cat, 0, 0, 0, 0); g.uniform1f(U.lat, 1); g.uniform1f(U.a, -a); g.drawArrays(g.TRIANGLE_STRIP, 0, 4); },
     // t: hình w x h (net: cạnh ngắn thật của ảnh đưa vào, khi nó đã thu nhỏ), vẽ vào khung W x H. s: thông số từ hvTai. dao: lật dọc để đọc điểm ảnh ra đúng chiều
     ve(t, w, h, W, H, { s = goc0, a = 1, lut = null, dao = false, net = Math.min(w, h) } = {}) {
-      g.activeTexture(g.TEXTURE0); g.bindTexture(g.TEXTURE_2D, t); if (lut) { g.activeTexture(g.TEXTURE1); g.bindTexture(g.TEXTURE_3D, lut.t); g.activeTexture(g.TEXTURE0); }
+      g.useProgram(P); g.activeTexture(g.TEXTURE0); g.bindTexture(g.TEXTURE_2D, t); if (lut) { g.activeTexture(g.TEXTURE1); g.bindTexture(g.TEXTURE_3D, lut.t); g.activeTexture(g.TEXTURE0); }
       const tron = Math.min(W / w, H / h), kin = Math.max(W / w, H / h), to = (k, nhoe) => { g.uniform2f(U.co, w * k, h * k); g.uniform1f(U.nhoe, nhoe); g.drawArrays(g.TRIANGLE_STRIP, 0, 4); };
       g.uniform2f(U.khung, W, H); g.uniform1f(U.lat, dao ? -1 : 1); g.uniform1f(U.n, lut ? lut.n : 0); g.uniform4f(U.mau, s.sang, s.tuong, s.am, s.bao); g.uniform2f(U.lap, s.lat.includes("n") ? 1 : 0, s.lat.includes("d") ? 1 : 0); g.uniform1f(U.a, a);
       if (s.nen === "mo") { g.generateMipmap(g.TEXTURE_2D); g.texParameteri(g.TEXTURE_2D, g.TEXTURE_MIN_FILTER, g.LINEAR_MIPMAP_LINEAR); g.uniform2f(U.doi, 0, 0); g.uniform3f(U.goc, 0, 0, 1); g.uniform4f(U.cat, 0, 0, 0, 0); g.uniform1f(U.bien, 0); to(kin * 1.1, Math.max(.01, Math.log2(net / 36))); g.texParameteri(g.TEXTURE_2D, g.TEXTURE_MIN_FILTER, g.LINEAR); }
@@ -58,4 +58,4 @@ function hvGl(g) { // dùng trên một WebGL2 có sẵn; null nếu máy không
     } };
 }
 
-if (typeof module !== "undefined") module.exports = { HV_GOC, HV_HAN, hvHan, hvCoMax, hvDoc, hvDoiGio, hvGhi, hvTai };
+if (typeof module !== "undefined") module.exports = { HV_GOC, HV_HAN, hvGiua, hvSo, hvHan, hvCoMax, hvDoc, hvDoiGio, hvGhi, hvTai };

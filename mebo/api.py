@@ -10,7 +10,7 @@ import webbrowser
 from pathlib import Path
 from urllib.parse import urlsplit
 
-from . import bandung, bia, bo_may, bo_sung, brief, caidat, canh, canhphim, capnhat, dieuphoi, ghichu, kichban, locgiong, luu, mau, nhac, phanloai, phude, song, source, tai_lieu, thungrac, token_dem, trangthai, xem, xuat, xemnhe
+from . import bandung, bia, bo_may, bo_sung, brief, caidat, canh, canhphim, capnhat, dieuphoi, ghichu, kichban, locgiong, luu, mau, nhac, phanloai, phong, phude, song, source, tai_lieu, thungrac, token_dem, trangthai, xem, xuat, xemnhe
 from .tep import doc_json, ghi_json
 
 HAM = {"cau_hinh", "danh_sach", "do_xoa", "xoa_du_an", "lay_lai_du_an", "xoa_han_du_an", "chon_lai_source", "dat_ma", "du_an", "kiem_brief", "dem_source", "tao", "chay", "tam_dung", "tra_loi", "hoi",
@@ -18,7 +18,7 @@ HAM = {"cau_hinh", "danh_sach", "do_xoa", "xoa_du_an", "lay_lai_du_an", "xoa_han
        "duyet_source", "dua_ve", "them_ghi_chu", "xoa_ghi_chu", "nghe_giong", "dat_loc_giong", "gui_ghi_chu", "doc_chu", "hien_file",
        "chon_file", "chon_folder", "kiem_tra_may", "dang_xuat_ai", "tim_ai", "chi_cho_ai", "ban_moi", "cap_nhat", "tin_ban", "da_xem_ban", "mo_lai", "mo_link", "luu", "cac_moc", "ve_moc", "do_chep", "chep", "huy_chep", "do_xuat", "xuat", "mo_xuat", "luu_cai_dat", "dat_ai", "dang_nhap_ai", "kiem_ai", "dat_bo_cuc", "dat_xem_kho", "chon", "xem_clip", "anh_lon", "song_kho", "tien_do", "mau_canh", "song", "cho_doi", "toan_man_hinh", "dong_app"}
 HAM |= {"nhap", "luu_nhap", "tao_nhap", "sua_ho_so", "mo_kich_ban", "doc_nhanh", "huy_doc_nhanh", "xac_nhan", "cac_font", "huy_tin", "sua_tin", "xep_canh", "luu_phu_de",
-        "mo_dung", "luu_dung", "bo_dung", "ban_nhe", "song_dung", "khung_net", "tep_kho", "them_anh", "dung_hinh", "xong_dung", "dat_phim", "dat_muc_xem",
+        "mo_dung", "luu_dung", "bo_dung", "ban_nhe", "song_dung", "khung_net", "tep_kho", "them_anh", "dung_hinh", "phong_chu", "doc_srt", "ghi_srt", "xong_dung", "dat_phim", "dat_muc_xem",
         "bo_sung", "tai_bo_sung", "huy_bo_sung", "go_bo_sung"}
 GOC = Path(__file__).resolve().parent.parent
 CHU = (".md", ".csv", ".txt")
@@ -338,6 +338,37 @@ class Api:
         ds = kichban.cac_font(self.cd["thu_vien"], thuong_mai)
         self._font.update({f["ma"]: Path(f["tep"]) for f in ds})
         return [{k: f[k] for k in ("ma", "ten")} for f in ds]
+
+    def phong_chu(self, ten: str) -> list[dict]:
+        """Các phông cho phần chữ. Ghi luôn cho lúc tạo phim biết file nằm đâu."""
+        da = self._du_an(ten)
+        ds = self.dp.phong(da)
+        self._font.update({phong.ma(x[k]): x[k] for x in ds for k in ("thuong", "dam")})
+        return [{"ten": x["ten"], "kem": x["kem"], "thuong": phong.ma(x["thuong"]), "dam": phong.ma(x["dam"])} for x in ds]
+
+    def doc_srt(self, ten: str) -> list[list] | None:
+        """Người dùng chọn file phụ đề trên máy: [[giây đầu, giây cuối, lời]]."""
+        self._du_an(ten)
+        f = next(iter(self._hop_thoai("OPEN", False, ("Phụ đề (*.srt)",))), None)
+        if not f:
+            return None
+        if not (ds := phude.doc_file(f)):
+            raise LoiApi("Không đọc được câu nào trong file này")
+        return [list(x) for x in ds]
+
+    def ghi_srt(self, ten: str, dong: list) -> str | None:
+        self._du_an(ten)
+        chu = phude.thanh_srt(dong)
+        if not self.cua_so:
+            raise LoiApi("Chỉ lưu được file khi mở bằng cửa sổ app")
+        import webview
+        f = self.cua_so.create_file_dialog(webview.FileDialog.SAVE, save_filename="phu-de.srt", file_types=("Phụ đề (*.srt)",))
+        if not f:
+            return None
+        p = Path(f if isinstance(f, str) else f[0])
+        p = p if p.suffix.lower() == ".srt" else p.with_name(p.name + ".srt")
+        p.write_text(chu, encoding="utf-8-sig", newline="\n")
+        return p.name
 
     def tep_font(self, ma: str) -> Path | None:
         """Chỉ những file đã liệt kê ở trên mới được đưa cho trang."""

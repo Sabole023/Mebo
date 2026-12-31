@@ -69,6 +69,33 @@ class BanDung(unittest.TestCase):
         bo = ("id", "noi")
         self.assertEqual(sorted([{k: x for k, x in c.items() if k not in bo} for c in lai["clip"]], key=str), sorted([{k: x for k, x in c.items() if k not in bo} for c in ban["clip"]], key=str))
 
+    def test_hieu_ung_chuyen_canh_chu_va_phu_de(self):
+        cot = "track,file,in,out,start,fade,note,hinh,fx,chuyen,chu,kieu".split(",")
+        (self.docs / "phu-de.srt").write_text("1\n00:00:00,500 --> 00:00:01,500\nXin chào cả nhà\n\n2\n00:00:02,000 --> 00:00:03,000\nHai dòng\nđây nè\n", "utf-8")
+        (self.docs / "phu-de.tu.json").write_text('[[0.5,0.7,"Xin"],[0.7,0.9,"chào"],[0.9,1.1,"cả"],[1.1,1.5,"nhà"]]', "utf-8")
+        with open(self.docs / "plan_Edit_001.csv", "w", encoding="utf-8-sig", newline="") as f:
+            csv.writer(f).writerows([cot, ["V1+A1", "../../Video raw/A1.mp4", "0", "3", "", "", "", "", "rung vhs:0.5"], ["V1+A1", "../../Video raw/A2.mp4", "0", "3", "", "10", "", "", "", "gat_trai:giu"],
+                                     ["V2", "", "0", "2", "1", "", "Cũ", "", "phim_cu"], ["V3", "", "0", "1", "0.5", "", "", "co:1.2", "", "", "Chợ\\nsớm, \"vui\"", "k:meme"], ["V4", "", "0", "3", "0", "", "", "", "", "", "@phu-de.srt", "k:pd_gon"]])
+        ban = B.mo(self.da, "Export/Preview/Edit_001.mp4")
+        L = {l: [c for c in ban["clip"] if c["lop"] == l] for l in ("V1", "V2", "V3", "V4")}
+        self.assertEqual((L["V1"][0]["fx"], L["V1"][1]["chuyen"], L["V1"][1]["fade"]), ("rung vhs:0.5", "gat_trai:giu", 10))
+        self.assertEqual((L["V2"][0]["fx"], L["V2"][0]["tep"], L["V3"][0]["chu"], L["V3"][0]["hinh"]), ("phim_cu", canh.TRONG, 'Chợ\nsớm, "vui"', "co:1.2"))
+        self.assertEqual([(c["dau"], c["ra"] - c["vao"], c["chu"]) for c in L["V4"]], [(15, 30, "Xin chào cả nhà"), (60, 30, "Hai dòng\nđây nè")])
+        self.assertIn("gio:0,0.2,0.4,0.6", L["V4"][0]["kieu"])
+        self.assertEqual(B.kiem(ban), "")
+        self.assertEqual({c.get("loai") for c in canh.lop(self.da, "plan_Edit_001.csv")["V4"]}, {"pd"})
+        f = self.docs / "plan_Edit_002.csv"
+        B.ghi_plan(ban, f)
+        dong = canh._doc(f)
+        self.assertEqual([d["chu"] for d in dong if d.get("chu", "").startswith("@")], ["@phu-de_Edit_002.srt"])
+        self.phim(self.da, f.name, "Edit_002")
+        lai = B.mo(self.da, "Export/Preview/Edit_002.mp4")
+        gon = lambda b: sorted(({k: x for k, x in c.items() if k not in ("id", "noi", "note")} for c in b["clip"]), key=str)
+        self.assertEqual(gon(lai), gon(ban))
+        L["V4"][1]["kieu"] += " mau:ff0000"  # một câu chỉnh riêng thì đứng riêng, câu kia vẫn còn
+        B.ghi_plan(ban, f)
+        self.assertEqual(sorted(d["chu"] for d in canh._doc(f) if d["track"] == "V4"), ["Hai dòng\\nđây nè", "Xin chào cả nhà"])
+
     def test_toc_do_va_anh(self):
         ff("-f", "lavfi", "-i", "color=blue:s=80x60", "-frames:v", 1, self.docs / "anh.png")
         with open(self.docs / "plan_Edit_001.csv", "w", encoding="utf-8-sig", newline="") as f:
